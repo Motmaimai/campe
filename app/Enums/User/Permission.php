@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enums\User;
+
+/**
+ * Capabilities checked by policies. Role → permission mapping lives in
+ * UserRole::permissions(). Branch scope is checked separately.
+ *
+ * @see docs/SECURITY_AND_PERMISSIONS.md
+ */
+enum Permission: string
+{
+    case BranchesManage = 'branches.manage';
+    case BranchesUpdate = 'branches.update';
+    case ScenesManage = 'scenes.manage';
+    case UsersManage = 'users.manage';
+    case StaffManage = 'staff.manage';
+    case MasterDataManage = 'master_data.manage';
+    case CatalogManage = 'catalog.manage';
+    case MenuManage = 'menu.manage';
+    case AccommodationManage = 'accommodation.manage';
+    case ReservationsView = 'reservations.view';
+    case ReservationsManage = 'reservations.manage';
+    case ReservationsCheckIn = 'reservations.check_in';
+    case OrdersView = 'orders.view';
+    case OrdersProcess = 'orders.process';
+    case PaymentsView = 'payments.view';
+    case PaymentsRecordOffline = 'payments.record_offline';
+    case RefundsCreate = 'refunds.create';
+    case ReviewsModerate = 'reviews.moderate';
+    case ReportsBranch = 'reports.branch';
+    case ReportsGlobal = 'reports.global';
+    case AuditView = 'audit.view';
+    case SettingsManage = 'settings.manage';
+}

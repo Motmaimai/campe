@@ -1,47 +1,74 @@
-<laravel-boost-guidelines>
-# Laravel Application
+# AGENTS.md — Implementation guidelines for coding agents
 
-This repository contains a Laravel application. Complete the following setup before working on the user's request.
+These conventions apply to every change in this repository. Architecture
+rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
 
-## Prerequisites
+## Before editing
+- Inspect existing code first: search `app/Services`, `app/Enums`, and
+  `app/Models` for an existing concept before creating a new one.
+- Check `docs/DATABASE_DESIGN.md` before adding a table or column.
+- Never make destructive schema changes (dropping columns/tables, changing
+  types with data loss) without documenting the impact and getting approval.
+  Always add a new migration; never edit a migration that has shipped.
 
-Verify that PHP and Composer are available:
+## PHP conventions
+- `declare(strict_types=1);` at the top of every file in `app/`, `database/`,
+  `tests/`.
+- Final classes for Services, DTOs and Policies unless extension is intended.
+- Constructor property promotion and readonly properties for DTOs
+  (`app/Data`).
+- Models: `#[Fillable]` / `#[Hidden]` attributes, `casts()` method, enum
+  casts for every status column, typed relationship return types.
+- Business errors extend `App\Exceptions\Domain\DomainException`; their
+  messages are safe to show to end users.
+- Run `vendor/bin/pint` before committing.
 
-```sh
-php -v
-composer -V
-```
+### Services
+- Live in `app/Services/{Domain}/`. One responsibility per class
+  (`ReservationService` creates/transitions reservations;
+  `BranchAvailabilityService` only answers availability questions).
+- Public methods receive models/DTOs/scalars, never `Request`.
+- Methods that write more than one row wrap work in `DB::transaction()`.
+- A Service method that acts on behalf of a staff user receives the acting
+  `User` and authorizes branch scope itself (defence in depth).
 
-If either command is unavailable, detect the user's operating system and install the prerequisites with the appropriate command:
+### Livewire
+- Components in `app/Livewire/{Area}/`; views in `resources/views/livewire/`.
+- Lock server-controlled properties with `#[Locked]` (ids, branch).
+- Validate with `#[Validate]` or `$this->validate()`; authorize with
+  `$this->authorize()` before calling a Service.
+- Catch `DomainException` and surface `$e->getMessage()` as a form error.
 
-macOS:
+### Filament
+- One shared resource per aggregate; roles differ by policy and query
+  scope, not by duplicated resources.
+- Override `getEloquentQuery()` with `->forUserScope(auth()->user())`.
+- Status changes are Filament `Action`s that call Services — never
+  `->toggleable()` edits of status columns or editable `status` selects.
+- Branch selects use `BranchScope::options($user)` and are hidden/disabled
+  for single-branch users; Services re-check the value.
 
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/mac/8.5)"
-```
+### Blade / frontend
+- Use the components in `resources/views/components` (`x-button`,
+  `x-badge`, `x-input`, `x-empty-state`, …) and tokens defined in
+  `resources/css/app.css`. Do not hard-code hex colors in templates.
+- No queries in views. Eager-load in the entry point.
+- Every interactive view needs loading (`wire:loading`), empty, error and
+  success states.
+- Heavy JS (Three.js, MapLibre) is loaded with dynamic `import()` only on
+  pages that use it.
+- Accessibility: semantic landmarks, labelled inputs, visible focus rings
+  (`focus-visible:ring`), `alt` text, honour `prefers-reduced-motion`.
 
-Windows PowerShell:
+## Tests
+- PHPUnit feature tests under `tests/Feature/{Domain}`; unit tests for pure
+  logic under `tests/Unit`.
+- Use factories; never production data. Factory states for roles
+  (`User::factory()->superAdmin()`, `->branchAdmin($branch)`, `->staff($branch)`).
+- Required for any change: happy path, invalid input, authorization (incl.
+  cross-branch), and state-transition rejection where relevant.
+- Run `php artisan test` and report the real result.
 
-```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://php.new/install/windows/8.5'))
-```
-
-Linux:
-
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/linux/8.5)"
-```
-
-After installation, ask the user to restart their terminal. If the agent needs the restarted shell to continue, ask the user to reopen their terminal and rerun their original prompt.
-
-## Agent Setup
-
-Install Laravel Boost from the application root before making application changes:
-
-```sh
-composer require laravel/boost --dev
-php artisan boost:install
-```
-
-Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
-</laravel-boost-guidelines>
+## Commits
+- Small, focused commits with descriptive messages. Do not commit `.env`,
+  credentials or build output (`public/build`).

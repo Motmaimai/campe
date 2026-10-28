@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enums\User;
+
+use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasLabel;
+
+enum UserRole: string implements HasColor, HasLabel
+{
+    case SuperAdmin = 'super_admin';
+    case BranchAdmin = 'branch_admin';
+    case BranchStaff = 'branch_staff';
+    case Customer = 'customer';
+
+    /**
+     * The single source of truth for what each role may do.
+     *
+     * @return list<Permission>
+     */
+    public function permissions(): array
+    {
+        return match ($this) {
+            self::SuperAdmin => Permission::cases(),
+            self::BranchAdmin => [
+                Permission::BranchesUpdate,
+                Permission::ScenesManage,
+                Permission::StaffManage,
+                Permission::MenuManage,
+                Permission::AccommodationManage,
+                Permission::ReservationsView,
+                Permission::ReservationsManage,
+                Permission::ReservationsCheckIn,
+                Permission::OrdersView,
+                Permission::OrdersProcess,
+                Permission::PaymentsView,
+                Permission::PaymentsRecordOffline,
+                Permission::RefundsCreate,
+                Permission::ReviewsModerate,
+                Permission::ReportsBranch,
+            ],
+            self::BranchStaff => [
+                Permission::ReservationsView,
+                Permission::ReservationsCheckIn,
+                Permission::OrdersView,
+                Permission::OrdersProcess,
+            ],
+            self::Customer => [],
+        };
+    }
+
+    public function hasPermission(Permission $permission): bool
+    {
+        return in_array($permission, $this->permissions(), true);
+    }
+
+    /** Roles whose data access is limited to their assigned branches. */
+    public function isBranchScoped(): bool
+    {
+        return in_array($this, [self::BranchAdmin, self::BranchStaff], true);
+    }
+
+    public function canAccessAdmin(): bool
+    {
+        return $this !== self::Customer;
+    }
+
+    /**
+     * Roles this role may assign to other users.
+     *
+     * @return list<self>
+     */
+    public function assignableRoles(): array
+    {
+        return match ($this) {
+            self::SuperAdmin => self::cases(),
+            self::BranchAdmin => [self::BranchStaff],
+            default => [],
+        };
+    }
+
+    public function getLabel(): string
+    {
+        return match ($this) {
+            self::SuperAdmin => 'Super Admin',
+            self::BranchAdmin => 'Branch Admin',
+            self::BranchStaff => 'Branch Staff',
+            self::Customer => 'Customer',
+        };
+    }
+
+    public function getColor(): string
+    {
+        return match ($this) {
+            self::SuperAdmin => 'danger',
+            self::BranchAdmin => 'warning',
+            self::BranchStaff => 'info',
+            self::Customer => 'gray',
+        };
+    }
+}

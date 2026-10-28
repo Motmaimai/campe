@@ -1,47 +1,52 @@
-<laravel-boost-guidelines>
-# Laravel Application
+# CLAUDE.md — Campe architecture rules
 
-This repository contains a Laravel application. Complete the following setup before working on the user's request.
+Campe is a premium camping & coffee hospitality platform (public site, 3D
+branch explorer, reservations, drink ordering, three-level admin). Read
+`docs/ARCHITECTURE.md` and `docs/SECURITY_AND_PERMISSIONS.md` before
+changing domain code. Implementation conventions for agents are in
+`AGENTS.md`.
 
-## Prerequisites
+## Stack
+Laravel 13 · PHP 8.3 · Livewire 4 · Filament 5 · Tailwind 4 · Vite 8 ·
+Three.js · MapLibre · PHPUnit 12 · MySQL (SQLite in tests).
 
-Verify that PHP and Composer are available:
+## Non-negotiable rules
+1. **Layering:** Controller / Livewire / Filament → Service → Model → View.
+   Business rules (pricing, availability, state transitions, multi-table
+   writes, authorization of `branch_id` inputs) live in `app/Services`.
+   Filament forms/actions call the same Services as the public site.
+2. **Enums own status strings.** Never write `'confirmed'` etc. as literals;
+   use `App\Enums\...`. Transition tables live on the enum
+   (`canTransitionTo()`); Services enforce them and throw
+   `App\Exceptions\Domain\InvalidStateTransition`.
+3. **Server is the source of truth** for prices, totals, availability and
+   payment status. Never trust browser-submitted amounts or a return URL.
+4. **Branch isolation:** any query over branch-owned data must be scoped with
+   `forUserScope($user)` or an explicit accessible-branch check. Add a
+   cross-branch test for every new branch-scoped feature.
+5. **Money** uses `decimal(12,2)` + `App\Support\Money`; never floats.
+6. **Dates:** reservations are half-open `[check_in, check_out)`. Timestamps
+   are UTC; business dates use the branch timezone.
+7. **Transactions + locks** for bookings (`lockForUpdate` on the
+   accommodation type), orders and payment state changes. Idempotency keys
+   on reservation/order creation; `(provider, event_id)` for webhooks.
+8. **Audit** sensitive actions through `AuditLogger`.
+9. **No fake data presented as real:** demo seeders are guarded from
+   production; the 3D demo scene is labeled as a demonstration; dashboards
+   only show database-derived metrics; the sandbox payment gateway refuses
+   to run in production.
+10. Never claim tests pass without running `php artisan test`.
 
-```sh
-php -v
-composer -V
+## Commands
+```bash
+composer install && npm install
+php artisan migrate --seed          # demo data only outside production
+composer dev                        # server + queue + vite
+php artisan test                    # full suite (SQLite in-memory)
+vendor/bin/pint                     # code style
+npm run build
 ```
 
-If either command is unavailable, detect the user's operating system and install the prerequisites with the appropriate command:
-
-macOS:
-
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/mac/8.5)"
-```
-
-Windows PowerShell:
-
-```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://php.new/install/windows/8.5'))
-```
-
-Linux:
-
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/linux/8.5)"
-```
-
-After installation, ask the user to restart their terminal. If the agent needs the restarted shell to continue, ask the user to reopen their terminal and rerun their original prompt.
-
-## Agent Setup
-
-Install Laravel Boost from the application root before making application changes:
-
-```sh
-composer require laravel/boost --dev
-php artisan boost:install
-```
-
-Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
-</laravel-boost-guidelines>
+## Keep in sync
+When an architectural decision changes, update this file, `AGENTS.md` and
+the relevant `docs/*.md` in the same change.

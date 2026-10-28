@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/** Immutable snapshot written by OrderService. */
+class OrderItem extends Model
+{
+    protected $guarded = ['*'];
+
+    protected function casts(): array
+    {
+        return [
+            'unit_price' => 'decimal:2',
+            'line_total' => 'decimal:2',
+            'quantity' => 'integer',
+        ];
+    }
+
+    /** @return BelongsTo<Order, $this> */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    /** @return HasMany<OrderItemModifier, $this> */
+    public function modifiers(): HasMany
+    {
+        return $this->hasMany(OrderItemModifier::class);
+    }
+}

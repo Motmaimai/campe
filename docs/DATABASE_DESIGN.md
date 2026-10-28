@@ -1,0 +1,111 @@
+# Database Design
+
+MySQL 8 / MariaDB in production (InnoDB, `utf8mb4`). Migrations live in
+`database/migrations`. Conventions:
+
+- Money: `decimal(12,2)`, currency `char(3)` on financial records (`VND`).
+- Timestamps: UTC. Calendar dates (stays, rate ranges): `DATE`, written as
+  `Y-m-d` through `App\Casts\DateOnly`.
+- Status columns: `varchar` holding an `App\Enums\*` backed value (no DB
+  `ENUM`, so adding a state is a code change, not a table rebuild).
+- Public identifiers: `slug` (branches, provinces) or `code` (reservations,
+  orders, payments `reference`). Numeric ids never appear in public URLs.
+- Deletion policy is explicit per foreign key (see tables). Anything with
+  financial history uses `RESTRICT`; branches are deactivated, not deleted.
+
+## Entity overview
+
+```
+provinces 1─* branches 1─* branch_opening_hours
+                  │  *─* amenities (amenity_branch)
+                  │  1─* branch_images
+                  │  *─* users (branch_user)        ← branch membership / tenant scope
+                  │  1─1 branch_scenes 1─* scene_hotspots ─? accommodation_types / units
+                  │  1─* accommodation_types 1─* accommodation_units
+                  │            │  1─* accommodation_rates
+                  │            │  *─* amenities (accommodation_type_amenity)
+                  │  1─* reservations 1─* reservation_nights
+                  │            │  *─* accommodation_units (reservation_units)
+                  │  1─* branch_menu_items *─1 products 1─* product_variants
+                  │                               │  1─* modifier_groups 1─* modifier_options
+                  │  1─* orders 1─* order_items 1─* order_item_modifiers
+                  │  1─* reviews (1─1 reservation)
+payments (morph: reservation | order) 1─* refunds
+payment_events (webhook ledger)        audit_logs
+```
+
+## Geography & branches
+
+| Table | Purpose / key constraints |
+|---|---|
+| `provinces` | The 34 provincial-level units effective 1 July 2025. `code char(2) UNIQUE` is the official stable identifier (Decision 19/2025/QĐ-TTg); `slug UNIQUE`; `type` (`ProvinceType`), `region` (`Region`). Seeded idempotently by code. Wards are stored as free text on branches because ward-level data changes frequently and is not used for logic. |
+| `branches` | `slug UNIQUE`, `province_id → provinces RESTRICT`, `status` (`BranchStatus`), `type` (`BranchType`), coordinates `decimal(10,7)`, `timezone`, check-in/out times, policies, capability flags (`accepts_reservations`, `accepts_orders`, `offers_site_delivery`). Indexes `(status, province_id)`, `(status, is_featured)` serve discovery. |
+| `branch_opening_hours` | One row per weekday, `UNIQUE(branch_id, day_of_week)`, `CASCADE`. |
+| `amenities` / `amenity_branch` | Master list with `scope` (`AmenityScope`); composite PK pivot, `CASCADE`. |
+| `branch_images` | Gallery, ordered by `sort_order`, `CASCADE`. Files on the `public` disk. |
+| `branch_user` | Membership of Branch Admin/Staff. `UNIQUE(branch_id, user_id)`, `assigned_by → users NULL ON DELETE`. Single-branch rule enforced by `BranchStaffService`. |
+| `audit_logs` | Append-only (`created_at` only). `action`, nullable morph subject, actor, branch, JSON `properties` (descriptive only, never a source of truth). |
+
+## Accommodation & reservations
+
+| Table | Purpose / key constraints |
+|---|---|
+| `accommodation_types` | Sellable product per branch: `kind`, `max_guests`, `base_price` (per unit per night), `status`. `UNIQUE(branch_id, slug)`; `branch_id RESTRICT`. |
+| `accommodation_units` | Physical units. `UNIQUE(accommodation_type_id, code)`. Only `status = active` units count as sellable inventory. `RESTRICT` delete (retire instead). |
+| `accommodation_rates` | Seasonal/special-date prices: `[starts_on, ends_on]` inclusive, optional `weekdays` JSON filter (pricing configuration, not financial record), `priority` (highest wins). Index `(type, starts_on, ends_on)`. |
+| `reservations` | One booking of `quantity` units of one type for `[check_in, check_out)`. Snapshot of guest details and totals. `code UNIQUE`, `UNIQUE(user_id, idempotency_key)`. Indexes `(branch_id, status, check_in)` for arrivals, `(accommodation_type_id, status)`, `(status, hold_expires_at)` for the hold expiry job. All FKs `RESTRICT`. |
+| `reservation_nights` | One row per occupied night: `quantity` and `unit_price` snapshot. Doubles as the inventory ledger: occupancy(type, date) = Σ quantity of nights whose reservation is *occupying*. `UNIQUE(reservation_id, date)`, index `(accommodation_type_id, date)`. Rows are written once with the reservation and never edited (date changes = cancel + rebook), so they cannot drift from the parent. |
+| `reservation_units` | Physical unit assignment (at check-in or by an admin). Overlap with other occupying reservations is checked by `RoomInventoryService::freeUnits()` under a type-row lock. |
+
+**Occupying** = status `confirmed` or `checked_in`, or `pending_payment`
+with `hold_expires_at > now()`. Expired holds stop occupying immediately,
+whether or not the expiry command has run yet.
+
+**Concurrency:** `ReservationService::book()` runs in a transaction and
+takes `SELECT … FOR UPDATE` on the `accommodation_types` row before
+re-computing availability and inserting. Concurrent bookings for the same
+type are serialized; different types proceed in parallel.
+
+## Menu & orders
+
+| Table | Purpose / key constraints |
+|---|---|
+| `menu_categories` | Global categories. |
+| `products` | `branch_id NULL` = shared catalog item (Super Admin); set = exclusive to that branch (`CASCADE` with the branch). `slug UNIQUE`. |
+| `product_variants` | Size etc. with an absolute `price`; `sku UNIQUE`. |
+| `modifier_groups` / `modifier_options` | Per-product option groups (`selection` single/multiple, `is_required`, `max_selections`) and options with `price_delta`. |
+| `branch_menu_items` | What a branch sells and current availability. `UNIQUE(branch_id, product_id)`. A branch may list shared products and its own exclusives only (enforced in `MenuService` and re-checked in pricing). |
+| `orders` | `code UNIQUE`, `UNIQUE(user_id, idempotency_key)`, `status` (`OrderStatus`), `type` (`OrderType`), totals snapshot. Index `(branch_id, status, created_at)` serves the live queue and daily reports. |
+| `order_items` | Immutable snapshot: product name, variant name, SKU, unit price, quantity, line total, note. Product/variant FKs are informational (`NULL ON DELETE`). |
+| `order_item_modifiers` | Snapshot of group/option names and price deltas. |
+
+## Payments
+
+| Table | Purpose / key constraints |
+|---|---|
+| `payments` | One row per payment *attempt* for a morph `payable` (`reservation` / `order`, enforced morph map). `reference UNIQUE` (shown to customers for transfers), `UNIQUE(gateway, provider_reference)`, `branch_id` for scoping/reporting. Payment status lives **only** here; reservations/orders never store a copy. |
+| `payment_events` | Webhook ledger, `UNIQUE(gateway, event_id)` → each provider event is applied at most once. Raw payload kept for reconciliation. |
+| `refunds` | Refund records against a payment (`RESTRICT`). Refunded amount is always `Σ succeeded refunds` — no denormalized counter. |
+
+## Experience & reviews
+
+| Table | Purpose / key constraints |
+|---|---|
+| `branch_scenes` | One per branch (`UNIQUE branch_id`). `is_demonstration` (true until a surveyed model exists; displayed to visitors), `environment` preset, optional `model_path` (GLB), default camera. |
+| `scene_hotspots` | Positioned points of interest (`kind`), optionally linked to an accommodation type/unit (`NULL ON DELETE`). |
+| `reviews` | One per reservation (`UNIQUE reservation_id`) so every review is from a verified, checked-out stay; published only after moderation. |
+
+## Framework tables
+`users` (+ `phone`, `role`, `is_active`), `password_reset_tokens`,
+`sessions`, `cache`, `jobs`, `failed_jobs`, `job_batches` from the Laravel
+skeleton.
+
+## Intentionally not modeled (yet)
+- **Coupons/promotions** — `discount_total` columns exist and are always 0;
+  a promotions module would compute them inside the pricing services.
+- **Customer profile table** — `users` carries name/email/phone; separate
+  profiles are not justified yet.
+- **Settings table** — deployment settings are in `config/campe.php`;
+  editable business data already lives in domain tables.
+- **Per-staff permission overrides** — role-based matrix only (see
+  SECURITY_AND_PERMISSIONS.md).

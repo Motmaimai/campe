@@ -1,10 +1,14 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "campe/campe",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
-    "license": "MIT",
+    "description": "Campe — Camping & Coffee hospitality platform.",
+    "keywords": [
+        "campe",
+        "hospitality",
+        "laravel"
+    ],
+    "license": "proprietary",
     "require": {
         "php": "^8.3",
         "filament/filament": "^5.11",
@@ -26,7 +30,10 @@
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/"
-        }
+        },
+        "files": [
+            "app/Support/helpers.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {

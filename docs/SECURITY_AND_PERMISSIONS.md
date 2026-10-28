@@ -1,0 +1,100 @@
+# Security, Permissions and Tenant Isolation
+
+## Roles
+
+Every user has exactly one global role (`users.role`, enum `App\Enums\User\UserRole`):
+
+| Role | Value | Branch scope |
+|---|---|---|
+| Super Admin | `super_admin` | All branches. |
+| Branch Admin | `branch_admin` | Branches in `branch_user` (one by default). |
+| Branch Staff | `branch_staff` | Branches in `branch_user` (one by default). |
+| Customer | `customer` | None. Owns their own reservations/orders. |
+
+Branch membership lives in the `branch_user` pivot. `BranchStaffService`
+enforces the *single-branch* rule (config `campe.staff.single_branch`,
+default `true`): assigning a branch admin/staff to a branch replaces any
+previous membership, inside a transaction, and is audited.
+
+## Permission matrix
+
+Permissions are an enum (`App\Enums\User\Permission`). The mapping from role
+to permissions is defined once in `UserRole::permissions()`. Policies call
+`$user->hasPermission(...)` **and** check branch scope.
+
+| Permission | Super Admin | Branch Admin | Branch Staff |
+|---|:-:|:-:|:-:|
+| `branches.manage` — create, (de)activate, delete branches | ✔ | | |
+| `branches.update` — edit branch profile, hours, amenities, gallery | ✔ | own | |
+| `scenes.manage` — 3D scene and hotspots | ✔ | own | |
+| `users.manage` — all users and role assignment | ✔ | | |
+| `staff.manage` — staff of a branch | ✔ | own (staff only) | |
+| `master_data.manage` — provinces, amenities, categories | ✔ | | |
+| `catalog.manage` — shared (all-branch) products | ✔ | | |
+| `menu.manage` — branch menu + branch-exclusive products | ✔ | own | |
+| `accommodation.manage` — types, units, rates | ✔ | own | |
+| `reservations.view` | ✔ | own | own |
+| `reservations.manage` — cancel, assign units, no-show | ✔ | own | |
+| `reservations.check_in` — check-in / check-out | ✔ | own | own |
+| `orders.view` | ✔ | own | own |
+| `orders.process` — confirm/reject/advance status | ✔ | own | own |
+| `payments.view` | ✔ | own | |
+| `payments.record_offline` — record cash/bank transfer received | ✔ | own | |
+| `refunds.create` | ✔ | own | |
+| `reviews.moderate` | ✔ | own | |
+| `reports.branch` | ✔ | own | |
+| `reports.global` — cross-branch revenue/comparison | ✔ | | |
+| `audit.view` | ✔ | | |
+| `settings.manage` — payment methods, platform settings | ✔ | | |
+
+"own" = only records whose `branch_id` is in `User::accessibleBranchIds()`.
+Staff see only the customer fields needed for fulfilment (name, phone,
+order/reservation details); customer email and account data are hidden
+from staff in the admin UI.
+
+## Enforcement layers (defence in depth)
+
+1. **Panel access** — `User::canAccessPanel()` allows only staff roles
+   with a branch membership (or Super Admin).
+2. **Policies** — every Filament resource and every public mutation is
+   backed by a policy (`app/Policies`). Filament calls `viewAny`, `view`,
+   `create`, `update`, `delete` automatically; custom actions call
+   `Gate::authorize()` explicitly.
+3. **Query scoping** — Filament resources override `getEloquentQuery()` to
+   apply `->forUserScope($user)`; a Branch Admin who edits a URL id of
+   another branch gets a 404, not a 403 leak.
+4. **Service guards** — Services that accept a `branch_id` (e.g. creating
+   a product, assigning staff) re-verify that the acting user may act on
+   that branch. Form `branch_id` selects are limited to accessible branches
+   *and* re-validated on the server.
+5. **Privilege escalation** — Branch Admins can only create/edit users with
+   role `branch_staff` on their own branch; role and branch fields are not
+   writable by them for any other user. Nobody can change their own role.
+6. **Customer ownership** — customers access reservations and orders by
+   `code` scoped to `user_id = auth()->id()`.
+
+## Application security checklist
+
+| Area | Implementation |
+|---|---|
+| CSRF | Laravel `PreventRequestForgery` on `web`; webhooks are excluded and signature-verified instead. |
+| Authentication | Session guard, bcrypt, session regeneration on login, `throttle:login` (5/min per email+IP). |
+| Rate limiting | `throttle:bookings`, `throttle:orders`, `throttle:webhooks` named limiters in `AppServiceProvider`. |
+| Validation | Form Requests / Livewire `validate()` with explicit rules; enums validated with `Rule::enum`. |
+| Mass assignment | `#[Fillable]` whitelists. Status, totals, role, and `branch_id` are never filled from request arrays directly. |
+| Prices | Recomputed server-side at checkout; client totals are ignored. |
+| IDOR | Route-model binding by public `code`/`slug`, policies, and scoped queries. |
+| Uploads | Images only (`image`, `mimes:jpg,jpeg,png,webp`, max 5 MB), GLB/GLTF for scenes (max 30 MB, mime-checked), stored on the `public` disk under randomized names. Payment artifacts would go to the private `local` disk. |
+| Output escaping | Blade `{{ }}` everywhere; no `{!! !!}` with user content. Scene config is passed through `@js()`/`Js::from`. |
+| Webhooks | Gateway-specific signature verification (HMAC-SHA256 for sandbox) with constant-time comparison and timestamp tolerance; replays de-duplicated by event id. |
+| Payment truth | Only `PaymentService::markSucceeded()` sets a payment to `succeeded`, called from a verified webhook or an authorized offline-recording action. Return URLs only display status. |
+| Concurrency | Transactions + `lockForUpdate()` on the accommodation type (bookings) and on the payment row (webhooks). |
+| Errors | `APP_DEBUG=false` in production; domain exceptions render user-safe messages. |
+| Secrets | `.env` only; `.env.example` contains no real values. Sandbox gateway refuses to run when `APP_ENV=production`. |
+| Audit | Branch create/update/status, user role/branch changes, offline payments, refunds, reservation/order cancellations by staff. |
+
+## Testing obligations
+Every new resource, policy or Service method that touches branch-scoped data
+needs a test proving a user of branch A cannot read or mutate branch B data
+via (a) the Filament page URL, (b) a forged Livewire/form parameter and
+(c) the Service directly. See `tests/Feature/Authorization`.

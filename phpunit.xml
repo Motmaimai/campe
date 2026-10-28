@@ -31,6 +31,14 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="CAMPE_DEMO_MODE" value="false"/>
+        <env name="CAMPE_SANDBOX_WEBHOOK_SECRET" value="testing-sandbox-secret"/>
+        <env name="CAMPE_ONLINE_PAYMENTS_ENABLED" value="true"/>
+        <env name="CAMPE_ONLINE_GATEWAY" value="sandbox"/>
+        <env name="CAMPE_BANK_TRANSFER_ENABLED" value="true"/>
+        <env name="CAMPE_BANK_NAME" value="Test Bank"/>
+        <env name="CAMPE_BANK_ACCOUNT_NAME" value="CAMPE TEST"/>
+        <env name="CAMPE_BANK_ACCOUNT_NUMBER" value="000000000"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
     </php>
 </phpunit>

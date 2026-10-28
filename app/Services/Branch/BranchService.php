@@ -1,0 +1,224 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Branch;
+
+use App\Data\BranchSearchCriteria;
+use App\Enums\Branch\BranchStatus;
+use App\Enums\Experience\SceneStatus;
+use App\Enums\User\Permission;
+use App\Models\Branch;
+use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class BranchService
+{
+    /** Attributes a Branch Admin may edit on their own branch. */
+    private const BRANCH_ADMIN_EDITABLE = [
+        'tagline', 'description', 'phone', 'email', 'check_in_time', 'check_out_time',
+        'cover_image_path', 'reservation_policy', 'cancellation_policy', 'free_cancellation_hours',
+        'accepts_reservations', 'accepts_orders', 'offers_site_delivery',
+    ];
+
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly ProvinceService $provinces,
+    ) {}
+
+    /** @param array<string, mixed> $data */
+    public function create(User $actor, array $data): Branch
+    {
+        $this->authorizeGlobal($actor);
+
+        return DB::transaction(function () use ($actor, $data): Branch {
+            $branch = new Branch;
+            $branch->fill($data);
+            $branch->slug = $this->uniqueSlug($data['slug'] ?? $data['name']);
+            $branch->status = BranchStatus::Draft;
+            $branch->save();
+
+            $this->syncDefaultOpeningHours($branch);
+            $this->audit->log('branch.created', $branch, ['name' => $branch->name], $actor);
+            $this->provinces->flush();
+
+            return $branch;
+        });
+    }
+
+    /** @param array<string, mixed> $data */
+    public function update(User $actor, Branch $branch, array $data): Branch
+    {
+        if (! $actor->hasPermission(Permission::BranchesUpdate) || ! $actor->canAccessBranch($branch)) {
+            throw new AuthorizationException('You may not edit this branch.');
+        }
+
+        // Branch Admins cannot move, rename or re-slug a branch; ignore anything outside their whitelist.
+        if (! $actor->hasPermission(Permission::BranchesManage)) {
+            $data = array_intersect_key($data, array_flip(self::BRANCH_ADMIN_EDITABLE));
+        }
+
+        unset($data['status']);
+
+        $branch->fill($data);
+
+        if (isset($data['slug']) && $branch->isDirty('slug')) {
+            $branch->slug = $this->uniqueSlug($data['slug'], $branch->id);
+        }
+
+        $changes = array_keys($branch->getDirty());
+        $branch->save();
+
+        if ($changes !== []) {
+            $this->audit->log('branch.updated', $branch, ['fields' => $changes], $actor);
+            $this->provinces->flush();
+        }
+
+        return $branch;
+    }
+
+    public function changeStatus(User $actor, Branch $branch, BranchStatus $status): Branch
+    {
+        $this->authorizeGlobal($actor);
+
+        $from = $branch->status;
+        $branch->status = $status;
+        $branch->save();
+
+        $this->audit->log('branch.status_changed', $branch, ['from' => $from->value, 'to' => $status->value], $actor);
+        $this->provinces->flush();
+
+        return $branch;
+    }
+
+    /**
+     * @param  array<int, array{day_of_week:int, opens_at:?string, closes_at:?string, is_closed:bool}>  $hours
+     */
+    public function syncOpeningHours(User $actor, Branch $branch, array $hours): void
+    {
+        if (! $actor->hasPermission(Permission::BranchesUpdate) || ! $actor->canAccessBranch($branch)) {
+            throw new AuthorizationException('You may not edit this branch.');
+        }
+
+        DB::transaction(function () use ($branch, $hours): void {
+            foreach ($hours as $row) {
+                $branch->openingHours()->updateOrCreate(
+                    ['day_of_week' => (int) $row['day_of_week']],
+                    [
+                        'is_closed' => (bool) $row['is_closed'],
+                        'opens_at' => $row['is_closed'] ? null : $row['opens_at'],
+                        'closes_at' => $row['is_closed'] ? null : $row['closes_at'],
+                    ],
+                );
+            }
+        });
+    }
+
+    /** Public discovery query (only publicly visible branches). */
+    public function search(BranchSearchCriteria $criteria, int $perPage = 12): LengthAwarePaginator
+    {
+        return Branch::query()
+            ->publiclyVisible()
+            ->with(['province', 'amenities'])
+            ->withMin(['accommodationTypes as from_price' => fn (Builder $q) => $q->active()], 'base_price')
+            ->when($criteria->provinceId, fn (Builder $q, int $id) => $q->where('province_id', $id))
+            ->when($criteria->search, function (Builder $q, string $term): void {
+                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
+                $q->where(fn (Builder $q) => $q->where('name', 'like', $like)
+                    ->orWhere('address', 'like', $like)
+                    ->orWhere('tagline', 'like', $like)
+                    ->orWhereHas('province', fn (Builder $p) => $p->where('name', 'like', $like)));
+            })
+            ->when($criteria->amenityIds !== [], function (Builder $q) use ($criteria): void {
+                foreach ($criteria->amenityIds as $amenityId) {
+                    $q->whereHas('amenities', fn (Builder $a) => $a->whereKey($amenityId));
+                }
+            })
+            ->when($criteria->accommodationKind, fn (Builder $q, $kind) => $q->whereHas(
+                'accommodationTypes',
+                fn (Builder $t) => $t->active()->where('kind', $kind),
+            ))
+            ->orderByDesc('is_featured')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->paginate($perPage);
+    }
+
+    /** @return Collection<int, Branch> */
+    public function featured(int $limit = 4): Collection
+    {
+        return Branch::query()
+            ->publiclyVisible()
+            ->with('province')
+            ->withMin(['accommodationTypes as from_price' => fn (Builder $q) => $q->active()], 'base_price')
+            ->orderByDesc('is_featured')
+            ->orderBy('sort_order')
+            ->limit($limit)
+            ->get();
+    }
+
+    /** Loads everything the public branch page renders, in a fixed number of queries. */
+    public function loadForPublicPage(Branch $branch): Branch
+    {
+        return $branch->load([
+            'province',
+            'openingHours',
+            'amenities',
+            'images',
+            'accommodationTypes' => fn ($q) => $q->active()->withCount('sellableUnits')->with('amenities'),
+            'scene' => fn ($q) => $q->where('status', SceneStatus::Published),
+            'publishedReviews' => fn ($q) => $q->with('user:id,name')->limit(6),
+        ]);
+    }
+
+    /** @return Collection<int, Branch> */
+    public function nearbyInProvince(Branch $branch, int $limit = 3): Collection
+    {
+        return Branch::query()
+            ->publiclyVisible()
+            ->where('province_id', $branch->province_id)
+            ->whereKeyNot($branch->id)
+            ->with('province')
+            ->limit($limit)
+            ->get();
+    }
+
+    private function syncDefaultOpeningHours(Branch $branch): void
+    {
+        for ($day = 0; $day <= 6; $day++) {
+            $branch->openingHours()->create([
+                'day_of_week' => $day,
+                'opens_at' => '07:00:00',
+                'closes_at' => '22:00:00',
+                'is_closed' => false,
+            ]);
+        }
+    }
+
+    private function uniqueSlug(string $source, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($source) ?: 'branch';
+        $slug = $base;
+        $i = 2;
+
+        while (Branch::query()->where('slug', $slug)->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists()) {
+            $slug = "{$base}-{$i}";
+            $i++;
+        }
+
+        return $slug;
+    }
+
+    private function authorizeGlobal(User $actor): void
+    {
+        if (! $actor->hasPermission(Permission::BranchesManage)) {
+            throw new AuthorizationException('Only Super Admins can manage branches.');
+        }
+    }
+}

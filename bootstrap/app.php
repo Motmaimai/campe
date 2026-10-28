@@ -1,5 +1,8 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Exceptions\Domain\DomainException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,10 +15,24 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Provider callbacks authenticate with signatures, not CSRF tokens.
+        $middleware->preventRequestForgery(except: ['payments/webhooks/*']);
+        $middleware->redirectGuestsTo(fn () => route('login'));
+        $middleware->redirectUsersTo(fn () => route('account'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Business-rule violations are user-safe; never 500 for them.
+        $exceptions->render(function (DomainException $e, Request $request) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $e->getMessage()], $e->status());
+            }
+
+            return back()->withInput()->withErrors(['domain' => $e->getMessage()]);
+        });
+
+        $exceptions->dontReport([DomainException::class]);
     })->create();

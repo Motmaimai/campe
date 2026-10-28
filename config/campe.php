@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Services\Payment\Gateways\BankTransferGateway;
+use App\Services\Payment\Gateways\OfflineGateway;
+use App\Services\Payment\Gateways\SandboxGateway;
+
+/*
+| Deployment-specific settings for Campe. Editable business data (branches,
+| menus, rates) lives in the database; stable domain states live in app/Enums.
+*/
+return [
+
+    // Shows a site-wide "demonstration data" ribbon. Must be false in production.
+    'demo_mode' => (bool) env('CAMPE_DEMO_MODE', false),
+
+    'currency' => 'VND',
+
+    'brand' => [
+        'name' => 'Campe',
+        'tagline' => 'Camping & Coffee',
+        // Optional real hero photograph (public URL). Falls back to illustrated artwork.
+        'hero_image' => env('CAMPE_HERO_IMAGE'),
+        'contact_email' => env('CAMPE_CONTACT_EMAIL'),
+        'hotline' => env('CAMPE_HOTLINE'),
+        'social' => array_filter([
+            'Facebook' => env('CAMPE_SOCIAL_FACEBOOK'),
+            'Instagram' => env('CAMPE_SOCIAL_INSTAGRAM'),
+            'TikTok' => env('CAMPE_SOCIAL_TIKTOK'),
+            'YouTube' => env('CAMPE_SOCIAL_YOUTUBE'),
+        ]),
+    ],
+
+    'reservations' => [
+        'max_nights' => 14,
+        'max_advance_days' => 365,
+        'max_units_per_booking' => 4,
+        // How long a pending_payment reservation holds inventory, per payment method.
+        'hold_minutes' => [
+            'bank_transfer' => (int) env('CAMPE_HOLD_MINUTES_BANK_TRANSFER', 720),
+            'online' => (int) env('CAMPE_HOLD_MINUTES_ONLINE', 30),
+        ],
+    ],
+
+    'orders' => [
+        'max_lines' => 30,
+        'max_line_quantity' => 20,
+        // Menu prices are VAT-inclusive; a non-zero rate only splits out the included tax for display.
+        'included_tax_percent' => (int) env('CAMPE_ORDER_INCLUDED_TAX_PERCENT', 0),
+        'online_payment_window_minutes' => 15,
+    ],
+
+    'staff' => [
+        // Branch Admins/Staff belong to exactly one branch; reassignment replaces the membership.
+        'single_branch' => true,
+    ],
+
+    'payments' => [
+        // Payment methods offered to customers and the gateway that serves each.
+        'methods' => [
+            'pay_at_branch' => [
+                'enabled' => true,
+                'gateway' => 'offline',
+            ],
+            'bank_transfer' => [
+                'enabled' => (bool) env('CAMPE_BANK_TRANSFER_ENABLED', false),
+                'gateway' => 'bank_transfer',
+            ],
+            'online' => [
+                'enabled' => (bool) env('CAMPE_ONLINE_PAYMENTS_ENABLED', false),
+                'gateway' => env('CAMPE_ONLINE_GATEWAY', 'sandbox'),
+            ],
+        ],
+
+        'gateways' => [
+            'offline' => [
+                'driver' => OfflineGateway::class,
+            ],
+            'bank_transfer' => [
+                'driver' => BankTransferGateway::class,
+                'bank_name' => env('CAMPE_BANK_NAME'),
+                'account_name' => env('CAMPE_BANK_ACCOUNT_NAME'),
+                'account_number' => env('CAMPE_BANK_ACCOUNT_NUMBER'),
+            ],
+            // Development-only simulated provider. Refuses to operate when APP_ENV=production.
+            'sandbox' => [
+                'driver' => SandboxGateway::class,
+                'secret' => env('CAMPE_SANDBOX_WEBHOOK_SECRET'),
+                'tolerance_seconds' => 300,
+            ],
+        ],
+    ],
+
+    'map' => [
+        // A MapLibre style JSON URL (vector tiles). When empty, raster tiles below are used.
+        'style_url' => env('CAMPE_MAP_STYLE_URL'),
+        // OpenStreetMap's public tiles are for development only (see OSM tile usage policy).
+        'tile_url' => env('CAMPE_MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
+        'attribution' => env('CAMPE_MAP_ATTRIBUTION', '© OpenStreetMap contributors'),
+    ],
+];

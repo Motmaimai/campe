@@ -1,24 +1,65 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
+use App\Models\AccommodationType;
+use App\Models\Branch;
+use App\Models\BranchMenuItem;
+use App\Models\BranchScene;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\Product;
+use App\Models\Reservation;
+use App\Models\Review;
+use App\Models\User;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        // Stable morph aliases so class renames never corrupt payments.payable_type.
+        Relation::enforceMorphMap([
+            'reservation' => Reservation::class,
+            'order' => Order::class,
+            'branch' => Branch::class,
+            'user' => User::class,
+            'payment' => Payment::class,
+            'review' => Review::class,
+            'product' => Product::class,
+            'accommodation_type' => AccommodationType::class,
+            'branch_menu_item' => BranchMenuItem::class,
+            'branch_scene' => BranchScene::class,
+        ]);
+
+        Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
+
+        $this->configureRateLimiting();
+    }
+
+    private function configureRateLimiting(): void
+    {
+        RateLimiter::for('login', fn (Request $request) => [
+            Limit::perMinute(5)->by(mb_strtolower((string) $request->input('email')).'|'.$request->ip()),
+            Limit::perMinute(20)->by($request->ip()),
+        ]);
+
+        RateLimiter::for('bookings', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
+
+        RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
+
+        RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));
     }
 }
