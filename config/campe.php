@@ -17,6 +17,9 @@ return [
 
     'currency' => 'VND',
 
+    // Timezone for admin reports and dashboards (timestamps are stored in UTC).
+    'display_timezone' => env('CAMPE_DISPLAY_TIMEZONE', 'Asia/Ho_Chi_Minh'),
+
     'brand' => [
         'name' => 'Campe',
         'tagline' => 'Camping & Coffee',
