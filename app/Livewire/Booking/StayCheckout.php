@@ -1,0 +1,177 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Livewire\Booking;
+
+use App\Data\AvailabilityResult;
+use App\Data\GuestDetails;
+use App\Data\StayPeriod;
+use App\Enums\Accommodation\AccommodationStatus;
+use App\Enums\Payment\PaymentMethod;
+use App\Exceptions\Domain\DomainException;
+use App\Models\AccommodationType;
+use App\Models\Branch;
+use App\Services\Payment\PaymentGatewayManager;
+use App\Services\Reservation\BranchAvailabilityService;
+use App\Services\Reservation\ReservationService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+/**
+ * Review & confirm a stay. The stay parameters are locked at mount (they
+ * cannot be altered from the browser); prices shown and charged are always
+ * computed on the server.
+ */
+final class StayCheckout extends Component
+{
+    #[Locked]
+    public int $branchId;
+
+    #[Locked]
+    public ?int $typeId = null;
+
+    #[Locked]
+    public string $checkIn = '';
+
+    #[Locked]
+    public string $checkOut = '';
+
+    #[Locked]
+    public int $guests = 1;
+
+    #[Locked]
+    public int $quantity = 1;
+
+    /** One key per checkout render; double submits reuse it and return the same reservation. */
+    #[Locked]
+    public string $idempotencyKey = '';
+
+    public string $guestName = '';
+
+    public string $guestEmail = '';
+
+    public string $guestPhone = '';
+
+    public string $specialRequests = '';
+
+    public string $paymentMethod = '';
+
+    public ?string $setupError = null;
+
+    /** @param array<string, mixed> $params */
+    public function mount(Branch $branch, array $params): void
+    {
+        $this->branchId = $branch->id;
+        $this->typeId = isset($params['type']) && ctype_digit((string) $params['type']) ? (int) $params['type'] : null;
+        $this->checkIn = (string) ($params['check_in'] ?? '');
+        $this->checkOut = (string) ($params['check_out'] ?? '');
+        $this->guests = max(1, min((int) ($params['guests'] ?? 1), 20));
+        $this->quantity = max(1, min((int) ($params['quantity'] ?? 1), (int) config('campe.reservations.max_units_per_booking')));
+        $this->idempotencyKey = (string) Str::uuid();
+
+        $user = auth()->user();
+        $this->guestName = (string) $user->name;
+        $this->guestEmail = (string) $user->email;
+        $this->guestPhone = (string) $user->phone;
+        $this->paymentMethod = app(PaymentGatewayManager::class)->availableMethods()[0]->value ?? '';
+    }
+
+    /** @return array<string, mixed> */
+    protected function rules(): array
+    {
+        return [
+            'guestName' => ['required', 'string', 'max:120'],
+            'guestEmail' => ['required', 'email', 'max:255'],
+            'guestPhone' => ['required', 'string', 'max:20', 'regex:/^[0-9+\s().-]{8,20}$/'],
+            'specialRequests' => ['nullable', 'string', 'max:1000'],
+            'paymentMethod' => ['required', Rule::in(array_map(fn (PaymentMethod $m) => $m->value, app(PaymentGatewayManager::class)->availableMethods()))],
+        ];
+    }
+
+    public function confirm(ReservationService $reservations): void
+    {
+        $this->validate();
+
+        $limiterKey = 'book:'.auth()->id();
+        if (RateLimiter::tooManyAttempts($limiterKey, 10)) {
+            $this->addError('booking', 'Too many attempts. Please wait a minute and try again.');
+
+            return;
+        }
+        RateLimiter::hit($limiterKey, 60);
+
+        [$branch, $type, $period] = $this->resolveStay();
+
+        if ($type === null || $period === null) {
+            $this->addError('booking', $this->setupError ?? 'This stay is no longer available.');
+
+            return;
+        }
+
+        try {
+            $reservation = $reservations->book(
+                auth()->user(),
+                $type,
+                $period,
+                $this->guests,
+                $this->quantity,
+                new GuestDetails(trim($this->guestName), trim($this->guestEmail), trim($this->guestPhone), trim($this->specialRequests) ?: null),
+                PaymentMethod::from($this->paymentMethod),
+                $this->idempotencyKey,
+            );
+        } catch (DomainException $e) {
+            $this->addError('booking', $e->getMessage());
+
+            return;
+        }
+
+        $this->redirectRoute('reservations.show', $reservation, navigate: false);
+    }
+
+    /** @return array{0: Branch, 1: ?AccommodationType, 2: ?StayPeriod} */
+    private function resolveStay(): array
+    {
+        $branch = Branch::query()->findOrFail($this->branchId);
+        $type = $this->typeId
+            ? AccommodationType::query()->where('branch_id', $branch->id)->where('status', AccommodationStatus::Active)->with('amenities')->find($this->typeId)
+            : null;
+
+        if ($type === null) {
+            $this->setupError = 'Please choose a stay from the availability page.';
+
+            return [$branch, null, null];
+        }
+
+        try {
+            $period = StayPeriod::fromDates($this->checkIn, $this->checkOut, $branch->today());
+        } catch (DomainException $e) {
+            $this->setupError = $e->getMessage();
+
+            return [$branch, $type, null];
+        }
+
+        return [$branch, $type, $period];
+    }
+
+    public function render(BranchAvailabilityService $availability, PaymentGatewayManager $gateways): View
+    {
+        [$branch, $type, $period] = $this->resolveStay();
+
+        /** @var AvailabilityResult|null $check */
+        $check = ($type && $period) ? $availability->check($type, $period, $this->guests, $this->quantity) : null;
+
+        return view('livewire.booking.stay-checkout', [
+            'branch' => $branch,
+            'type' => $type,
+            'period' => $period,
+            'check' => $check,
+            'methods' => $gateways->availableMethods(),
+            'holdMinutes' => config('campe.reservations.hold_minutes'),
+        ]);
+    }
+}

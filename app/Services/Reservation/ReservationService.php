@@ -11,6 +11,7 @@ use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
 use App\Enums\Reservation\ReservationStatus;
 use App\Enums\User\Permission;
+use App\Events\ReservationConfirmed;
 use App\Exceptions\Domain\AccommodationUnavailable;
 use App\Exceptions\Domain\BranchNotAcceptingBusiness;
 use App\Exceptions\Domain\InvalidStateTransition;
@@ -169,6 +170,10 @@ final class ReservationService
         }
 
         $this->payments->createFor($reservation, $method, $holdUntil);
+
+        if ($reservation->status === ReservationStatus::Confirmed) {
+            ReservationConfirmed::dispatch($reservation);
+        }
 
         return $reservation;
     }
@@ -399,6 +404,8 @@ final class ReservationService
             'confirmed_at' => now(),
             'hold_expires_at' => null,
         ]);
+
+        ReservationConfirmed::dispatch($reservation);
     }
 
     private function expire(Reservation $reservation): void

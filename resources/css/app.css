@@ -1,9 +1,222 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/fraunces';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
+@source '../views';
+@source '../js';
 
+/*
+ * Campe design tokens.
+ * Forest green carries the brand, ivory is the canvas, earth and ember are
+ * restrained accents. Never hard-code hex values in templates — use these.
+ */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Fraunces Variable', ui-serif, Georgia, 'Times New Roman', serif;
+
+    --color-forest-50: #eef4ef;
+    --color-forest-100: #dbe7de;
+    --color-forest-200: #b7cfbd;
+    --color-forest-300: #8bb197;
+    --color-forest-400: #5e8f6f;
+    --color-forest-500: #437557;
+    --color-forest-600: #355f47;
+    --color-forest-700: #2f5d46;
+    --color-forest-800: #1f3d2f;
+    --color-forest-900: #16291f;
+    --color-forest-950: #0d1912;
+
+    --color-ivory-50: #fdfbf6;
+    --color-ivory-100: #f7f2e8;
+    --color-ivory-200: #ede4d3;
+    --color-ivory-300: #ddd0b8;
+
+    --color-earth-400: #a9825f;
+    --color-earth-500: #8a6544;
+    --color-earth-600: #6f4f34;
+    --color-earth-700: #553c27;
+
+    --color-ember-300: #e9b27f;
+    --color-ember-400: #dc955a;
+    --color-ember-500: #c8793f;
+    --color-ember-600: #a65f2c;
+
+    --text-display-xl: clamp(2.75rem, 6.2vw, 5.75rem);
+    --text-display-xl--line-height: 1.02;
+    --text-display-lg: clamp(2.25rem, 4.4vw, 4rem);
+    --text-display-lg--line-height: 1.05;
+    --text-display-md: clamp(1.75rem, 3vw, 2.75rem);
+    --text-display-md--line-height: 1.1;
+
+    --radius-card: 0.875rem;
+    --shadow-soft: 0 1px 2px rgb(13 25 18 / 0.06), 0 8px 24px -12px rgb(13 25 18 / 0.18);
+    --shadow-lift: 0 2px 4px rgb(13 25 18 / 0.08), 0 24px 48px -20px rgb(13 25 18 / 0.35);
+
+    --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+    html {
+        color-scheme: light;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+        @apply bg-ivory-50 font-sans text-forest-950 antialiased;
+        font-feature-settings: 'cv11', 'ss01';
+    }
+
+    h1, h2, h3, .font-display {
+        font-family: var(--font-display);
+        font-optical-sizing: auto;
+        letter-spacing: -0.015em;
+    }
+
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-ember-500;
+    }
+
+    ::selection {
+        @apply bg-forest-700 text-ivory-50;
+    }
+
+    body {
+        scroll-padding-top: var(--site-header-h);
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+@layer components {
+    .container-campe {
+        @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+    }
+
+    .eyebrow {
+        @apply text-xs font-semibold tracking-[0.18em] text-ember-600 uppercase;
+    }
+
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold whitespace-nowrap transition duration-200 ease-(--ease-out-soft) disabled:pointer-events-none disabled:opacity-50;
+    }
+
+    .btn-primary {
+        @apply bg-forest-800 text-ivory-50 hover:bg-forest-700 active:bg-forest-900;
+    }
+
+    .btn-accent {
+        @apply bg-ember-500 text-white hover:bg-ember-600;
+    }
+
+    .btn-secondary {
+        @apply border border-forest-800/20 bg-white/70 text-forest-900 backdrop-blur hover:border-forest-800/40 hover:bg-white;
+    }
+
+    .btn-light {
+        @apply bg-ivory-50 text-forest-900 hover:bg-white;
+    }
+
+    .btn-ghost {
+        @apply text-forest-800 hover:bg-forest-800/5;
+    }
+
+    .btn-lg {
+        @apply px-7 py-3.5 text-base;
+    }
+
+    .btn-sm {
+        @apply px-3.5 py-1.5 text-xs;
+    }
+
+    .card {
+        @apply rounded-(--radius-card) border border-forest-900/8 bg-white shadow-(--shadow-soft);
+    }
+
+    .field-label {
+        @apply mb-1.5 block text-sm font-medium text-forest-900;
+    }
+
+    .field-input {
+        @apply block w-full rounded-xl border border-forest-900/15 bg-white px-3.5 py-2.5 text-sm text-forest-950 shadow-xs transition placeholder:text-forest-900/40 focus:border-forest-600 focus:ring-4 focus:ring-forest-600/15 focus:outline-none aria-invalid:border-red-500;
+    }
+
+    .field-error {
+        @apply mt-1.5 text-sm text-red-700;
+    }
+
+    .chip {
+        @apply inline-flex items-center gap-1.5 rounded-full border border-forest-900/12 bg-white px-3 py-1.5 text-sm text-forest-900 transition hover:border-forest-700/40;
+    }
+
+    .chip-active {
+        @apply border-forest-800 bg-forest-800 text-ivory-50 hover:border-forest-800;
+    }
+
+    .skeleton {
+        @apply animate-pulse rounded-lg bg-forest-900/8;
+    }
+
+    .prose-campe p {
+        @apply mb-4 leading-relaxed text-forest-900/80;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Gentle drifting mist on illustrated hero art. Disabled by reduced motion above. */
+@keyframes campe-drift {
+    from { transform: translateX(-2%); }
+    to { transform: translateX(2%); }
+}
+
+.mist-drift {
+    animation: campe-drift 18s ease-in-out infinite alternate;
+}
+
+/* Map markers and popups (MapLibre). */
+.campe-map-marker {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9999px;
+    background: var(--color-forest-800);
+    box-shadow: 0 0 0 4px rgb(253 251 246 / 0.9), var(--shadow-soft);
+    cursor: pointer;
+}
+
+.campe-map-marker span {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: var(--color-ember-400);
+}
+
+.campe-map-popup {
+    display: grid;
+    gap: 2px;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    color: var(--color-forest-950);
+}
+
+.campe-map-popup span {
+    color: rgb(13 25 18 / 0.6);
+}
+
+.campe-map-popup a {
+    margin-top: 4px;
+    font-weight: 600;
+    color: var(--color-forest-700);
 }

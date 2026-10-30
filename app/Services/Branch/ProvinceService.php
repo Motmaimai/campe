@@ -20,11 +20,16 @@ final class ProvinceService
      */
     public function withPublicBranchCounts(): Collection
     {
-        return Cache::remember(self::CACHE_KEY, now()->addHour(), fn () => Province::query()
+        // Cache plain attribute arrays (the cache store does not unserialize objects), then hydrate.
+        $rows = Cache::remember(self::CACHE_KEY, now()->addHour(), fn (): array => Province::query()
             ->withCount('publicBranches')
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get());
+            ->get()
+            ->map(fn (Province $province): array => $province->getAttributes())
+            ->all());
+
+        return Province::hydrate($rows);
     }
 
     /** @return Collection<int, Province> */

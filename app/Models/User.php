@@ -29,6 +29,12 @@ class User extends Authenticatable implements FilamentUser, HasName
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    /** Mirrors the column defaults so new instances are complete before a refresh. */
+    protected $attributes = [
+        'role' => 'customer',
+        'is_active' => true,
+    ];
+
     /** @var list<int>|null */
     private ?array $accessibleBranchIdsCache = null;
 

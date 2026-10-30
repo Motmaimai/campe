@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\Branch\BranchStatus;
 use App\Enums\Branch\BranchType;
+use App\Enums\Experience\SceneStatus;
 use App\Enums\Review\ReviewStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\BranchFactory;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 
 /** `status` is not fillable; it changes only through BranchService. */
 #[Fillable([
@@ -130,6 +132,35 @@ class Branch extends Model
         if (! $user->isSuperAdmin()) {
             $query->whereIn('branches.id', $user->accessibleBranchIds());
         }
+    }
+
+    public function hasPublishedScene(): bool
+    {
+        return $this->relationLoaded('scene')
+            ? $this->scene?->status === SceneStatus::Published
+            : $this->scene()->where('status', SceneStatus::Published)->exists();
+    }
+
+    public function coverUrl(): ?string
+    {
+        return $this->cover_image_path ? Storage::disk('public')->url($this->cover_image_path) : null;
+    }
+
+    /** Opening hours for the branch's current weekday (uses the loaded relation). */
+    public function hoursToday(): ?BranchOpeningHour
+    {
+        $weekday = CarbonImmutable::now($this->timezone)->dayOfWeek;
+
+        return $this->openingHours->firstWhere('day_of_week', $weekday);
+    }
+
+    public function directionsUrl(): ?string
+    {
+        if ($this->latitude === null || $this->longitude === null) {
+            return null;
+        }
+
+        return 'https://www.google.com/maps/dir/?api=1&destination='.$this->latitude.','.$this->longitude;
     }
 
     public function isBookable(): bool

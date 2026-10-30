@@ -12,6 +12,7 @@ use App\Enums\Order\OrderType;
 use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
 use App\Enums\User\Permission;
+use App\Events\OrderStatusChanged;
 use App\Exceptions\Domain\BranchNotAcceptingBusiness;
 use App\Exceptions\Domain\InvalidOrder;
 use App\Exceptions\Domain\InvalidStateTransition;
@@ -279,7 +280,10 @@ final class OrderService
             $attributes['cancellation_reason'] = $reason ? mb_substr($reason, 0, 255) : null;
         }
 
+        $from = $order->status;
         $order->forceFill($attributes)->save();
+
+        OrderStatusChanged::dispatch($order, $from, $to);
     }
 
     private function snapshotLine(Order $order, PricedLine $line): void

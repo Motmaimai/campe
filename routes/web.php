@@ -3,16 +3,31 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\PaymentWebhookController;
+use App\Http\Controllers\Public\BranchController;
+use App\Http\Controllers\Public\DestinationController;
+use App\Http\Controllers\Public\HomeController;
+use App\Http\Controllers\Public\SitemapController;
 use Illuminate\Support\Facades\Route;
 
+/*
+| Public website
+*/
+Route::get('/', HomeController::class)->name('home');
+Route::get('/destinations', [DestinationController::class, 'index'])->name('destinations.index');
+Route::get('/destinations/{province:slug}', [DestinationController::class, 'province'])->name('destinations.province');
+Route::get('/branches/{branch:slug}', [BranchController::class, 'show'])->name('branches.show');
+Route::get('/branches/{branch:slug}/experience', [BranchController::class, 'experience'])->name('branches.experience');
+Route::view('/policies', 'public.policies')->name('policies');
+Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+
+/*
+| Payments
+*/
 Route::post('/payments/webhooks/{gateway}', PaymentWebhookController::class)
     ->where('gateway', '[a-z_]+')
     ->middleware('throttle:webhooks')
     ->name('payments.webhook');
 
-Route::get('/payments/sandbox/{reference}', fn () => abort(501))->name('payments.sandbox.show');
-Route::get('/branches/{branch:slug}', fn () => abort(501))->name('branches.show');
-Route::get('/branches/{branch:slug}/experience', fn () => abort(501))->name('branches.experience');
-Route::get('/branches/{branch:slug}/rooms', fn () => abort(501))->name('branches.rooms');
-Route::get('/login', fn () => abort(501))->name('login');
-Route::get('/account', fn () => abort(501))->name('account');
+require __DIR__.'/booking.php';
+require __DIR__.'/auth.php';

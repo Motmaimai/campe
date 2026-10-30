@@ -1,1 +1,44 @@
-//
+/*
+ * Public site bootstrap. Livewire is imported as an ES module so Alpine
+ * components below are registered before Alpine starts. Heavy libraries
+ * (MapLibre, Three.js) are dynamically imported by the components that need
+ * them, so ordinary pages never download them.
+ */
+import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm';
+import { registerMapComponent } from './map/component.js';
+import { registerExperienceComponent } from './experience/component.js';
+
+registerMapComponent(Alpine);
+registerExperienceComponent(Alpine);
+
+/* Header that becomes solid after scrolling past the hero. */
+Alpine.data('siteHeader', () => ({
+    solid: false,
+    menuOpen: false,
+    init() {
+        const update = () => (this.solid = window.scrollY > 24);
+        update();
+        window.addEventListener('scroll', update, { passive: true });
+    },
+}));
+
+/* Generates one idempotency key per form render; resubmits reuse it. */
+Alpine.data('idempotencyKey', () => ({
+    key: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)),
+}));
+
+/* Simple accessible gallery lightbox. */
+Alpine.data('gallery', (count) => ({
+    open: false,
+    index: 0,
+    count,
+    show(i) {
+        this.index = i;
+        this.open = true;
+        this.$nextTick(() => this.$refs.close?.focus());
+    },
+    next() { this.index = (this.index + 1) % this.count; },
+    prev() { this.index = (this.index - 1 + this.count) % this.count; },
+}));
+
+Livewire.start();

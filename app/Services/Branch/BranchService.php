@@ -125,7 +125,7 @@ final class BranchService
     {
         return Branch::query()
             ->publiclyVisible()
-            ->with(['province', 'amenities'])
+            ->with(['province', 'amenities', 'scene:id,branch_id,status,environment'])
             ->withMin(['accommodationTypes as from_price' => fn (Builder $q) => $q->active()], 'base_price')
             ->when($criteria->provinceId, fn (Builder $q, int $id) => $q->where('province_id', $id))
             ->when($criteria->search, function (Builder $q, string $term): void {
@@ -155,7 +155,7 @@ final class BranchService
     {
         return Branch::query()
             ->publiclyVisible()
-            ->with('province')
+            ->with(['province', 'scene:id,branch_id,status,environment'])
             ->withMin(['accommodationTypes as from_price' => fn (Builder $q) => $q->active()], 'base_price')
             ->orderByDesc('is_featured')
             ->orderBy('sort_order')
@@ -184,7 +184,7 @@ final class BranchService
             ->publiclyVisible()
             ->where('province_id', $branch->province_id)
             ->whereKeyNot($branch->id)
-            ->with('province')
+            ->with(['province', 'scene:id,branch_id,status,environment'])
             ->limit($limit)
             ->get();
     }
