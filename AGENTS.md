@@ -60,6 +60,23 @@ rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
 - Accessibility: semantic landmarks, labelled inputs, visible focus rings
   (`focus-visible:ring`), `alt` text, honour `prefers-reduced-motion`.
 
+## Known pitfalls (learned the hard way in this codebase)
+- **Filament injects closure parameters by name.** Use `$query`, `$record`,
+  `$state`, `$get`, `$data` exactly. `fn (Builder $q)` silently receives a
+  fresh, model-less builder from the container and fails at render time.
+- **Blade ignores directives glued to a word character**: `units@endif` is
+  left as text. Put a space or `{{ }}` before the directive.
+- **Cache stores refuse to unserialize objects** (`cache.serializable_classes`
+  is `false`). Cache arrays of attributes and hydrate models after reading
+  (see `ProvinceService`).
+- **Custom Filament views don't get app Tailwind classes.** Use Filament
+  components or the `.campe-*` classes in
+  `resources/views/filament/admin-styles.blade.php`.
+- **MapLibre's worker must be bundled explicitly** (`?worker&url` +
+  `setWorkerUrl`, see `resources/js/map/branch-map.js`).
+- **Business dates**: compare `Branch::today()` (timezone-free date) with
+  `DateOnly` columns; never compare a timezone-shifted midnight.
+
 ## Tests
 - PHPUnit feature tests under `tests/Feature/{Domain}`; unit tests for pure
   logic under `tests/Unit`.

@@ -93,6 +93,12 @@ final class StayCheckout extends Component
         ];
     }
 
+    /** @return array<string, string> */
+    protected function validationAttributes(): array
+    {
+        return ['guestName' => 'name', 'guestEmail' => 'email', 'guestPhone' => 'phone', 'paymentMethod' => 'payment method'];
+    }
+
     public function confirm(ReservationService $reservations): void
     {
         $this->validate();

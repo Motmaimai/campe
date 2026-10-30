@@ -1,32 +1,23 @@
 <x-filament-widgets::widget>
     <x-filament::section heading="Branch performance" :description="'Last 30 days · '.$range->label()">
         @if ($rows->isEmpty())
-            <p class="text-sm text-gray-500">No branches yet.</p>
+            <p class="campe-muted">No branches yet.</p>
         @else
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
+            <div class="campe-scroll">
+                <table class="campe-table">
                     <thead>
-                        <tr class="border-b border-gray-200 text-left text-gray-500 dark:border-white/10">
-                            <th class="py-2 pe-4 font-medium">Branch</th>
-                            <th class="py-2 pe-4 text-right font-medium">Reservations</th>
-                            <th class="py-2 pe-4 text-right font-medium">Room sales</th>
-                            <th class="py-2 pe-4 text-right font-medium">Orders</th>
-                            <th class="py-2 pe-4 text-right font-medium">Drink sales</th>
-                            <th class="py-2 text-right font-medium">Recognized revenue</th>
-                        </tr>
+                        <tr><th>Branch</th><th class="num">Reservations</th><th class="num">Room sales</th><th class="num">Orders</th><th class="num">Drink sales</th><th class="num">Recognized revenue</th></tr>
                     </thead>
                     <tbody>
                         @foreach ($rows as $row)
-                            <tr class="border-b border-gray-100 last:border-0 dark:border-white/5">
-                                <td class="py-2 pe-4">
-                                    <span class="font-medium">{{ $row['branch']->name }}</span>
-                                    <x-filament::badge :color="$row['branch']->status->getColor()" size="sm" class="ms-2 inline-flex">{{ $row['branch']->status->getLabel() }}</x-filament::badge>
-                                </td>
-                                <td class="py-2 pe-4 text-right tabular-nums">{{ number_format($row['reservations']) }}</td>
-                                <td class="py-2 pe-4 text-right tabular-nums">{{ $row['room_sales']->format() }}</td>
-                                <td class="py-2 pe-4 text-right tabular-nums">{{ number_format($row['orders']) }}</td>
-                                <td class="py-2 pe-4 text-right tabular-nums">{{ $row['order_sales']->format() }}</td>
-                                <td class="py-2 text-right font-medium tabular-nums">{{ $row['revenue']->format() }}</td>
+                            <tr>
+                                <td><span class="strong">{{ $row['branch']->name }}</span>
+                                    <x-filament::badge :color="$row['branch']->status->getColor()" size="sm" style="display:inline-flex;margin-inline-start:.5rem">{{ $row['branch']->status->getLabel() }}</x-filament::badge></td>
+                                <td class="num">{{ number_format($row['reservations']) }}</td>
+                                <td class="num">{{ $row['room_sales']->format() }}</td>
+                                <td class="num">{{ number_format($row['orders']) }}</td>
+                                <td class="num">{{ $row['order_sales']->format() }}</td>
+                                <td class="num strong">{{ $row['revenue']->format() }}</td>
                             </tr>
                         @endforeach
                     </tbody>

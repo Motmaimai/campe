@@ -1,58 +1,160 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Campe — Camping & Coffee
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A premium outdoor-hospitality platform for Campe destinations across Vietnam:
+a public destination website with an immersive 3D branch explorer, room and
+tent reservations, online drink ordering, and a three-level administration
+back office (Super Admin, Branch Admin, Branch Staff).
 
-## About Laravel
+| | |
+|---|---|
+| Stack | Laravel 13 · PHP 8.3+ · Livewire 4 · Filament 5 · Tailwind CSS 4 · Vite 8 · Three.js · MapLibre GL · PHPUnit 12 |
+| Database | MySQL 8 / MariaDB 10.11+ (SQLite for tests and quick previews) |
+| Docs | [Project overview](docs/PROJECT_OVERVIEW.md) · [Architecture](docs/ARCHITECTURE.md) · [Database](docs/DATABASE_DESIGN.md) · [Security & permissions](docs/SECURITY_AND_PERMISSIONS.md) · [Roadmap](docs/DEVELOPMENT_ROADMAP.md) |
+| Agent rules | [CLAUDE.md](CLAUDE.md) · [AGENTS.md](AGENTS.md) |
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Requirements
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- PHP 8.3+ with `intl`, `pdo_mysql` (or `pdo_sqlite`), `mbstring`, `zip`
+- Composer 2, Node.js 22 + npm
+- MySQL 8 / MariaDB 10.11+ for anything beyond local previews
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Local setup
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone <repo> campe && cd campe
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Configure the database in `.env`. For a quick SQLite preview:
 
-## Contributing
+```bash
+touch database/database.sqlite
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+then set `DB_CONNECTION=sqlite` and remove the other `DB_*` lines.
 
-## Code of Conduct
+Seed and run:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+php artisan migrate --seed
+php artisan storage:link
+composer dev
+```
 
-## Security Vulnerabilities
+`composer dev` runs the web server, queue worker, log tail and Vite together.
+Open http://localhost:8000. The admin is at http://localhost:8000/admin.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Demo data and accounts (non-production only)
 
-## License
+`php artisan migrate --seed` always seeds master data (Vietnam's 34
+provincial-level units, amenities, menu categories). Outside production it
+also runs `DemoSeeder`: five **fictional** branches with stays, menus and 3D
+scenes. Set `CAMPE_DEMO_MODE=true` to show the "demo environment" ribbon.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| Email | Role | Password |
+|---|---|---|
+| super@campe.test | Super Admin | password |
+| admin.dalat@campe.test | Branch Admin (Đà Lạt) | password |
+| staff.dalat@campe.test | Branch Staff (Đà Lạt) | password |
+| admin.sapa@campe.test | Branch Admin (Sa Pa) | password |
+| guest@campe.test | Customer | password |
+
+`DemoSeeder` throws if run with `APP_ENV=production`.
+
+### Trying payments locally
+
+Pay-at-branch always works. To try the other methods, set in `.env`:
+
+```dotenv
+CAMPE_BANK_TRANSFER_ENABLED=true
+CAMPE_BANK_NAME="Demo Bank"
+CAMPE_BANK_ACCOUNT_NAME="CAMPE DEMO"
+CAMPE_BANK_ACCOUNT_NUMBER=0000000000
+CAMPE_ONLINE_PAYMENTS_ENABLED=true
+CAMPE_ONLINE_GATEWAY=sandbox
+CAMPE_SANDBOX_WEBHOOK_SECRET=<php -r "echo bin2hex(random_bytes(32));">
+```
+
+"Pay online" then redirects to the **sandbox gateway** page, a development
+stand-in for a real provider. Approving sends a signed webhook through the
+same verification and idempotency pipeline a real provider would use. The
+sandbox refuses to run when `APP_ENV=production`. Bank transfers are confirmed
+by an admin with **Payments → Record as received**.
+
+## Everyday commands
+
+```bash
+php artisan test              # full suite (SQLite in-memory)
+vendor/bin/pint               # code style (CI runs pint --test)
+npm run build                 # production assets
+php artisan schedule:work     # local scheduler (hold/order expiry)
+```
+
+## Deployment
+
+1. **Environment**: `APP_ENV=production`, `APP_DEBUG=false`, a fresh
+   `APP_KEY`, `APP_URL`, `CAMPE_DEMO_MODE=false`. Use MySQL/MariaDB. Redis is
+   recommended for `CACHE_STORE`, `SESSION_DRIVER` and `QUEUE_CONNECTION`.
+2. **Build**:
+   ```bash
+   composer install --no-dev --optimize-autoloader
+   npm ci && npm run build
+   php artisan migrate --force
+   php artisan db:seed --class=ProvinceSeeder --force
+   php artisan db:seed --class=AmenitySeeder --force
+   php artisan db:seed --class=MenuCategorySeeder --force
+   php artisan storage:link
+   php artisan optimize
+   php artisan filament:optimize
+   ```
+3. **Processes**: a queue worker (`php artisan queue:work --tries=3`, under
+   Supervisor/systemd) for confirmation emails, and a cron entry
+   `* * * * * php /path/artisan schedule:run` for hold and order expiry.
+4. **First Super Admin**: create one from `php artisan tinker`; `role` is not
+   mass-assignable on purpose:
+   ```php
+   $u = new App\Models\User(['name' => 'Owner', 'email' => 'owner@example.com', 'password' => 'a-long-password']);
+   $u->role = App\Enums\User\UserRole::SuperAdmin; $u->save();
+   ```
+5. **Maps**: set `CAMPE_MAP_STYLE_URL` (vector style) or `CAMPE_MAP_TILE_URL`
+   to a commercial or self-hosted tile service (MapTiler, Stadia, Protomaps…).
+   The OpenStreetMap default is for development only.
+6. **Payments**: configure only real providers. Online payment requires a
+   production gateway adapter implementing
+   `App\Services\Payment\Contracts\PaymentGateway`. The sandbox is
+   development-only. Set the provider's webhook URL to
+   `https://<host>/payments/webhooks/<gateway>`.
+7. **Mail**: configure `MAIL_*` for reservation confirmations and order-ready
+   emails.
+8. **Before launch**: replace the illustrated artwork with real photography
+   (branch cover, gallery, accommodation photos), have the policy text on
+   `/policies` reviewed by counsel, and verify the province list against the
+   official gazette (Decision 19/2025/QĐ-TTg).
+
+## Maintenance
+
+- **Backups**: daily database dumps plus `storage/app/public` (uploaded
+  photos and GLB models). Test restores.
+- **Logs**: `storage/logs`. Rejected webhooks log at `notice`, unknown payment
+  references at `warning`. Ship logs to central storage in production.
+- **Reconciliation**: watch the audit log for `payment.amount_mismatch`,
+  `payment.late_capture_requires_review` and
+  `reservation.paid_but_not_fulfillable`. Each needs a human (usually a refund).
+- **Upgrades**: run `php artisan test` and `npm run build` after any
+  dependency update. Filament and Livewire major versions move together.
+
+## Project layout
+
+```
+app/Enums/           domain states with labels and transition tables
+app/Services/        all business logic (booking, pricing, orders, payments…)
+app/Policies/        authorization per aggregate
+app/Filament/        admin resources, pages and widgets (they call Services)
+app/Livewire/        interactive public components
+resources/js/        Livewire/Alpine bootstrap, MapLibre and Three.js modules
+resources/views/     Blade layouts, design-system components, pages
+docs/                product, architecture, data model, security, roadmap
+```
