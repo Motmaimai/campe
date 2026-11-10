@@ -1,9 +1,9 @@
 @props(['overlay' => false])
 @php
     $links = [
-        ['Destinations', route('destinations.index'), request()->routeIs('destinations.*')],
-        ['Stays', route('destinations.index').'#stays', false],
-        ['Our story', route('home').'#story', false],
+        ['Điểm đến', route('destinations.index'), request()->routeIs('destinations.*')],
+        ['Chỗ ở', route('destinations.index').'#stays', false],
+        ['Câu chuyện của chúng tôi', route('home').'#story', false],
     ];
 @endphp
 <header x-data="siteHeader" class="fixed inset-x-0 top-0 z-50 transition-colors duration-300"
@@ -11,8 +11,8 @@
     @if (config('campe.demo_mode'))
         <x-site.demo-ribbon />
     @endif
-    <nav class="container-campe flex h-18 items-center justify-between gap-6" aria-label="Main">
-        <a href="{{ route('home') }}" class="rounded-lg" aria-label="Campe home">
+    <nav class="container-campe flex h-18 items-center justify-between gap-6" aria-label="Chính">
+        <a href="{{ route('home') }}" class="rounded-lg" aria-label="Trang chủ Campe">
             <x-site.logo />
         </a>
 
@@ -27,13 +27,13 @@
         <div class="hidden items-center gap-2 md:flex">
             @auth
                 @if (auth()->user()->role->canAccessAdmin())
-                    <a href="{{ url('/admin') }}" class="rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">Admin</a>
+                    <a href="{{ url('/admin') }}" class="rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">Quản trị</a>
                 @endif
-                <a href="{{ route('account') }}" class="rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">My trips</a>
+                <a href="{{ route('account') }}" class="rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">Chuyến đi của tôi</a>
             @else
-                <a href="{{ route('login') }}" class="rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">Sign in</a>
+                <a href="{{ route('login') }}" class="rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">Đăng nhập</a>
             @endauth
-            <a href="{{ route('destinations.index') }}" class="btn btn-accent">Find a stay</a>
+            <a href="{{ route('destinations.index') }}" class="btn btn-accent">Tìm chỗ ở</a>
         </div>
 
         <button type="button" class="rounded-full p-2 md:hidden" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-controls="mobile-menu">
@@ -49,11 +49,11 @@
                 <li><a href="{{ $href }}" class="block rounded-xl px-3 py-3 font-medium hover:bg-forest-900/5">{{ $label }}</a></li>
             @endforeach
             @auth
-                <li><a href="{{ route('account') }}" class="block rounded-xl px-3 py-3 font-medium hover:bg-forest-900/5">My trips</a></li>
+                <li><a href="{{ route('account') }}" class="block rounded-xl px-3 py-3 font-medium hover:bg-forest-900/5">Chuyến đi của tôi</a></li>
             @else
-                <li><a href="{{ route('login') }}" class="block rounded-xl px-3 py-3 font-medium hover:bg-forest-900/5">Sign in</a></li>
+                <li><a href="{{ route('login') }}" class="block rounded-xl px-3 py-3 font-medium hover:bg-forest-900/5">Đăng nhập</a></li>
             @endauth
-            <li class="pt-2"><a href="{{ route('destinations.index') }}" class="btn btn-accent w-full">Find a stay</a></li>
+            <li class="pt-2"><a href="{{ route('destinations.index') }}" class="btn btn-accent w-full">Tìm chỗ ở</a></li>
         </ul>
     </div>
 </header>

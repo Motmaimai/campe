@@ -3,7 +3,7 @@
         <div class="md:col-span-4">
             <x-site.logo light class="text-ivory-50" />
             <p class="mt-5 max-w-sm text-sm leading-relaxed text-ivory-100/70">
-                Slow mornings, wood smoke and a proper cup of Vietnamese coffee. Campe brings outdoor hospitality to Vietnam's most beautiful corners.
+                Buổi sáng thảnh thơi, khói bếp hồng và một ly cà phê Việt Nam đúng điệu. Campe mang trải nghiệm lưu trú ngoài trời đến những góc tuyệt đẹp nhất của Việt Nam.
             </p>
             @if ($social = config('campe.brand.social'))
                 <ul class="mt-6 flex flex-wrap gap-2">
@@ -14,10 +14,10 @@
             @endif
         </div>
 
-        <nav class="md:col-span-5" aria-label="Destinations">
-            <h2 class="eyebrow text-ember-300">Destinations</h2>
+        <nav class="md:col-span-5" aria-label="Điểm đến">
+            <h2 class="eyebrow text-ember-300">Điểm đến</h2>
             @if ($provinces->isEmpty())
-                <p class="mt-4 text-sm text-ivory-100/60">New destinations are on the way.</p>
+                <p class="mt-4 text-sm text-ivory-100/60">Các điểm đến mới đang được cập nhật.</p>
             @else
                 <ul class="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
                     @foreach ($provinces as $province)
@@ -30,9 +30,9 @@
         <div class="md:col-span-3">
             <h2 class="eyebrow text-ember-300">Campe</h2>
             <ul class="mt-4 grid gap-2 text-sm text-ivory-100/80">
-                <li><a href="{{ route('destinations.index') }}" class="hover:text-ivory-50">All destinations</a></li>
-                <li><a href="{{ route('policies') }}" class="hover:text-ivory-50">Booking &amp; cancellation</a></li>
-                <li><a href="{{ route('policies') }}#privacy" class="hover:text-ivory-50">Privacy</a></li>
+                <li><a href="{{ route('destinations.index') }}" class="hover:text-ivory-50">Tất cả điểm đến</a></li>
+                <li><a href="{{ route('policies') }}" class="hover:text-ivory-50">Đặt phòng &amp; hủy phòng</a></li>
+                <li><a href="{{ route('policies') }}#privacy" class="hover:text-ivory-50">Chính sách bảo mật</a></li>
                 @if ($email = config('campe.brand.contact_email'))
                     <li><a href="mailto:{{ $email }}" class="hover:text-ivory-50">{{ $email }}</a></li>
                 @endif
@@ -43,6 +43,6 @@
         </div>
     </div>
     <div class="border-t border-ivory-50/10">
-        <p class="container-campe py-6 text-xs text-ivory-100/50">© {{ now()->year }} Campe — Camping &amp; Coffee. All rights reserved.</p>
+        <p class="container-campe py-6 text-xs text-ivory-100/50">© {{ now()->year }} Campe — Cắm trại &amp; Cà phê. Bảo lưu mọi quyền.</p>
     </div>
 </footer>
