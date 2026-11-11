@@ -27,7 +27,7 @@
         @if ($error)
             <p class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{{ $error }}</p>
         @elseif (! $period)
-            <x-empty-state title="Choose your dates" icon="heroicon-o-calendar-days">Pick check-in and check-out dates to see what's free. The check-out day isn't charged as a night.</x-empty-state>
+            <x-empty-state title="Choose your dates" icon="heroicon-o-calendar-days">Hãy chọn ngày nhận và trả phòng để xem phòng trống. Ngày trả phòng sẽ không tính tiền theo đêm.</x-empty-state>
         @else
             <p class="flex items-center gap-3 text-sm text-forest-900/70">
                 <span><span class="font-semibold text-forest-950">{{ $period->nights() }} {{ \Illuminate\Support\Str::plural('night', $period->nights()) }}</span> · {{ $period->checkIn->format('D d M') }} → {{ $period->checkOut->format('D d M Y') }} · {{ $guests }} {{ \Illuminate\Support\Str::plural('guest', $guests) }}</span>
