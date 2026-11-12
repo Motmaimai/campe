@@ -82,8 +82,8 @@ final class PublicPagesTest extends TestCase
             ->assertOk()
             ->assertSee($branch->name)
             ->assertSee('"@type":"Campground"', false)
-            ->assertSee('Explore in 3D')
-            ->assertSee('Book a stay')
+            ->assertSee('Khám phá 3D')
+            ->assertSee('Đặt chỗ nghỉ')
             ->assertSee('Lều chuông glamping')
             ->assertSee('Cà phê sữa đá');
     }
