@@ -1,124 +1,208 @@
-<div class="grid gap-10 lg:grid-cols-12">
+@php
+    use App\Enums\Payment\PaymentMethod;
+    $duration = fn (int $minutes) => $minutes >= 60 ? __(':n giờ', ['n' => intdiv($minutes, 60)]) : __(':n phút', ['n' => $minutes]);
+    $hold = fn (PaymentMethod $m) => $duration((int) ($holdMinutes[$m->value] ?? 30));
+@endphp
+<div>
     @if (! $type || ! $period)
-        <div class="lg:col-span-12">
-            <x-empty-state title="Let's pick your stay first" icon="heroicon-o-calendar-days">
-                {{ $setupError }} <a href="{{ route('branches.rooms', $branch) }}" class="font-semibold text-forest-700 underline">Check availability</a>
-            </x-empty-state>
-        </div>
+        <x-empty-state :title="__('Hãy chọn chỗ nghỉ trước nhé')" icon="heroicon-o-calendar-days">
+            {{ __($setupError ?? '') }} <a href="{{ route('branches.rooms', $branch) }}" class="font-semibold text-forest-700 underline">{{ __('Xem chỗ trống') }}</a>
+        </x-empty-state>
     @else
-        <form wire:submit="confirm" class="grid gap-8 lg:col-span-7" novalidate>
-            <section class="card p-6 sm:p-8" aria-labelledby="guest-title">
-                <h2 id="guest-title" class="font-display text-2xl">Guest details</h2>
-                <p class="mt-1 text-sm text-forest-900/60">The branch uses these details to prepare for your arrival.</p>
-                <div class="mt-6 grid gap-5 sm:grid-cols-2">
-                    <div class="sm:col-span-2">
-                        <label for="guestName" class="field-label">Lead guest name</label>
-                        <input id="guestName" type="text" wire:model="guestName" autocomplete="name" class="field-input" @error('guestName') aria-invalid="true" @enderror>
-                        @error('guestName')<p class="field-error">{{ $message }}</p>@enderror
+        @php
+            $selected = PaymentMethod::tryFrom($paymentMethod);
+            $total = $check->quote?->total;
+            $checkInTime = substr((string) $branch->check_in_time, 0, 5);
+            $checkOutTime = substr((string) $branch->check_out_time, 0, 5);
+        @endphp
+        <div class="grid gap-8 lg:grid-cols-12">
+            <form wire:submit="confirm" class="grid min-w-0 content-start gap-6 lg:col-span-7" novalidate>
+                {{-- 1. Guest --}}
+                <section class="card p-5 sm:p-7" aria-labelledby="guest-title">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest-800 text-sm font-bold text-ivory-50">1</span>
+                        <div>
+                            <h2 id="guest-title" class="text-xl font-bold">{{ __('Thông tin người đặt') }}</h2>
+                            <p class="mt-0.5 text-sm text-forest-900/60">{{ __('Điểm đến dùng thông tin này để liên hệ và chuẩn bị đón bạn.') }}</p>
+                        </div>
                     </div>
-                    <div>
-                        <label for="guestEmail" class="field-label">Email</label>
-                        <input id="guestEmail" type="email" wire:model="guestEmail" autocomplete="email" class="field-input" @error('guestEmail') aria-invalid="true" @enderror>
-                        @error('guestEmail')<p class="field-error">{{ $message }}</p>@enderror
+                    <div class="mt-6 grid gap-5 sm:grid-cols-2">
+                        <div class="sm:col-span-2">
+                            <label for="guestName" class="field-label">{{ __('Họ và tên') }} <span class="text-red-700" aria-hidden="true">*</span></label>
+                            <input id="guestName" type="text" wire:model.blur="guestName" autocomplete="name" class="field-input" placeholder="{{ __('VD: Nguyễn Văn An') }}" @error('guestName') aria-invalid="true" aria-describedby="guestName-error" @enderror>
+                            @error('guestName')<p id="guestName-error" class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="guestPhone" class="field-label">{{ __('Số điện thoại') }} <span class="text-red-700" aria-hidden="true">*</span></label>
+                            <input id="guestPhone" type="tel" inputmode="tel" wire:model.blur="guestPhone" autocomplete="tel" class="field-input" placeholder="09xx xxx xxx" @error('guestPhone') aria-invalid="true" aria-describedby="guestPhone-error" @enderror>
+                            @error('guestPhone')<p id="guestPhone-error" class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="guestEmail" class="field-label">{{ __('Email') }} <span class="text-red-700" aria-hidden="true">*</span></label>
+                            <input id="guestEmail" type="email" wire:model.blur="guestEmail" autocomplete="email" class="field-input" @error('guestEmail') aria-invalid="true" aria-describedby="guestEmail-error" @enderror>
+                            @error('guestEmail')<p id="guestEmail-error" class="field-error">{{ $message }}</p>@else<p class="mt-1.5 text-xs text-forest-900/50">{{ __('Xác nhận đặt chỗ sẽ được gửi về email này.') }}</p>@enderror
+                        </div>
+                        <div class="sm:col-span-2" x-data="{ open: @js(filled($specialRequests)) }">
+                            <button type="button" x-show="!open" @click="open = true; $nextTick(() => $refs.req.focus())" class="inline-flex items-center gap-1.5 text-sm font-semibold text-forest-700 hover:underline">
+                                <x-heroicon-m-plus-circle class="h-4 w-4" /> {{ __('Thêm yêu cầu đặc biệt') }}
+                            </button>
+                            <div x-show="open" x-cloak>
+                                <label for="specialRequests" class="field-label">{{ __('Yêu cầu đặc biệt') }} <span class="font-normal text-forest-900/50">({{ __('không bắt buộc') }})</span></label>
+                                <textarea id="specialRequests" x-ref="req" wire:model.blur="specialRequests" rows="3" maxlength="1000" class="field-input" placeholder="{{ __('Giờ đến dự kiến, ăn chay, kỷ niệm ngày đặc biệt…') }}"></textarea>
+                                <p class="mt-1.5 text-xs text-forest-900/50">{{ __('Điểm đến sẽ cố gắng đáp ứng, tùy tình hình thực tế.') }}</p>
+                                @error('specialRequests')<p class="field-error">{{ $message }}</p>@enderror
+                            </div>
+                        </div>
                     </div>
-                    <div>
-                        <label for="guestPhone" class="field-label">Phone</label>
-                        <input id="guestPhone" type="tel" wire:model="guestPhone" autocomplete="tel" class="field-input" @error('guestPhone') aria-invalid="true" @enderror>
-                        @error('guestPhone')<p class="field-error">{{ $message }}</p>@enderror
+                </section>
+
+                {{-- 2. Payment --}}
+                <section class="card p-5 sm:p-7" aria-labelledby="payment-title">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest-800 text-sm font-bold text-ivory-50">2</span>
+                        <div>
+                            <h2 id="payment-title" class="text-xl font-bold">{{ __('Phương thức thanh toán') }}</h2>
+                            <p class="mt-0.5 text-sm text-forest-900/60">{{ __('Giá được tính trên hệ thống của Campe; bạn chỉ thanh toán đúng số tiền hiển thị.') }}</p>
+                        </div>
                     </div>
-                    <div class="sm:col-span-2">
-                        <label for="specialRequests" class="field-label">Special requests <span class="font-normal text-forest-900/50">(optional)</span></label>
-                        <textarea id="specialRequests" wire:model="specialRequests" rows="3" maxlength="1000" class="field-input" placeholder="Arrival time, dietary needs, celebrating something?"></textarea>
-                        @error('specialRequests')<p class="field-error">{{ $message }}</p>@enderror
-                    </div>
-                </div>
-            </section>
-
-            <section class="card p-6 sm:p-8" aria-labelledby="payment-title">
-                <h2 id="payment-title" class="font-display text-2xl">Payment</h2>
-                @if ($methods === [])
-                    <p class="mt-4 text-sm text-red-700">Online booking is temporarily unavailable. Please contact the branch.</p>
-                @else
-                    <fieldset class="mt-5 grid gap-3">
-                        <legend class="sr-only">Payment method</legend>
-                        @foreach ($methods as $method)
-                            <label @class(['flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition', 'border-forest-700 bg-forest-50' => $paymentMethod === $method->value, 'border-forest-900/15 hover:border-forest-700/40' => $paymentMethod !== $method->value])>
-                                <input type="radio" wire:model.live="paymentMethod" value="{{ $method->value }}" class="mt-1 text-forest-700">
-                                <span>
-                                    <span class="block font-semibold">{{ $method->getLabel() }}</span>
-                                    <span class="block text-sm text-forest-900/65">
-                                        @switch($method)
-                                            @case(\App\Enums\Payment\PaymentMethod::PayAtBranch) Confirmed now; pay at check-in. @break
-                                            @case(\App\Enums\Payment\PaymentMethod::BankTransfer) We hold your stay for {{ intdiv((int) $holdMinutes['bank_transfer'], 60) }} hours while you transfer. @break
-                                            @case(\App\Enums\Payment\PaymentMethod::Online) Pay now; we hold your stay for {{ $holdMinutes['online'] }} minutes. @break
-                                        @endswitch
-                                    </span>
-                                </span>
-                            </label>
-                        @endforeach
-                    </fieldset>
-                    @error('paymentMethod')<p class="field-error">{{ $message }}</p>@enderror
-                @endif
-            </section>
-
-            @error('booking')
-                <p class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{{ $message }}</p>
-            @enderror
-
-            <div class="flex flex-wrap items-center gap-4">
-                <button type="submit" class="btn btn-primary btn-lg" wire:loading.attr="disabled" @disabled(! $check?->isBookable() || $methods === [])>
-                    <span wire:loading.remove wire:target="confirm">Confirm reservation</span>
-                    <span wire:loading wire:target="confirm">Confirming…</span>
-                </button>
-                <a href="{{ route('branches.rooms', ['branch' => $branch, 'check_in' => $period->checkIn->toDateString(), 'check_out' => $period->checkOut->toDateString(), 'guests' => $guests]) }}" class="btn btn-ghost">Change stay</a>
-            </div>
-        </form>
-
-        <aside class="lg:col-span-5" aria-labelledby="summary-title">
-            <div class="card sticky top-24 overflow-hidden">
-                <div class="aspect-[16/9]">
-                    @if ($type->cover_image_path)
-                        <img src="{{ Storage::disk('public')->url($type->cover_image_path) }}" alt="" class="h-full w-full object-cover">
+                    @if ($methods === [])
+                        <p class="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{{ __('Đặt chỗ trực tuyến tạm thời gián đoạn. Vui lòng liên hệ điểm đến.') }}</p>
                     @else
-                        <x-art.landscape :seed="$type->id + 40" :mood="\App\Support\Artwork::moodFor(null, $type->id)" />
+                        <fieldset class="mt-5 grid gap-3">
+                            <legend class="sr-only">{{ __('Phương thức thanh toán') }}</legend>
+                            @foreach ($methods as $method)
+                                <x-checkout.method-option :method="$method" :selected="$paymentMethod === $method->value" :recommended="$method === PaymentMethod::VietQr && count($methods) > 1"
+                                    :description="match ($method) {
+                                        PaymentMethod::PayAtBranch => __('Xác nhận ngay, thanh toán khi nhận chỗ.'),
+                                        PaymentMethod::BankTransfer => __('Giữ chỗ :time trong lúc bạn chuyển khoản; xác nhận sau khi đối soát.', ['time' => $hold($method)]),
+                                        PaymentMethod::VietQr => $autoConfirm[$method->value]
+                                            ? __('Quét mã bằng ứng dụng ngân hàng bất kỳ, xác nhận tự động trong vài giây. Giữ chỗ :time.', ['time' => $hold($method)])
+                                            : __('Quét mã bằng ứng dụng ngân hàng. Giữ chỗ :time, xác nhận sau khi đối soát.', ['time' => $hold($method)]),
+                                        PaymentMethod::Online => __('Thanh toán bằng thẻ hoặc ví điện tử. Giữ chỗ :time.', ['time' => $hold($method)]),
+                                    }">
+                                    @if ($method === PaymentMethod::VietQr)
+                                        <span class="mt-2 flex flex-wrap gap-1.5" aria-hidden="true">
+                                            @foreach (['Vietcombank', 'MB Bank', 'Techcombank', 'BIDV', 'VietinBank'] as $bank)
+                                                <span class="rounded-md border border-forest-900/10 bg-white px-1.5 py-0.5 text-[0.65rem] font-semibold text-forest-900/60">{{ $bank }}</span>
+                                            @endforeach
+                                            <span class="px-1 py-0.5 text-[0.65rem] text-forest-900/50">{{ __('+ mọi ngân hàng hỗ trợ VietQR') }}</span>
+                                        </span>
+                                    @endif
+                                </x-checkout.method-option>
+                            @endforeach
+                        </fieldset>
+                        @error('paymentMethod')<p class="field-error">{{ $message }}</p>@enderror
                     @endif
-                </div>
-                <div class="p-6">
-                    <h2 id="summary-title" class="font-display text-2xl">{{ $type->name }}</h2>
-                    <p class="text-sm text-forest-900/65">{{ $branch->name }}</p>
-                    <dl class="mt-5 grid grid-cols-2 gap-3 text-sm">
-                        <div><dt class="text-forest-900/55">Check-in</dt><dd class="font-medium">{{ $period->checkIn->format('D d M Y') }}</dd></div>
-                        <div><dt class="text-forest-900/55">Check-out</dt><dd class="font-medium">{{ $period->checkOut->format('D d M Y') }}</dd></div>
-                        <div><dt class="text-forest-900/55">Guests</dt><dd class="font-medium">{{ $guests }}</dd></div>
-                        <div><dt class="text-forest-900/55">Units</dt><dd class="font-medium">{{ $check->unitsNeeded }}</dd></div>
-                    </dl>
+                </section>
 
-                    @if ($check->quote)
-                        <table class="mt-6 w-full text-sm">
-                            <caption class="sr-only">Price breakdown</caption>
-                            <tbody class="divide-y divide-forest-900/10">
-                                @foreach ($check->quote->nights as $night)
-                                    <tr>
-                                        <td class="py-2">{{ $night['date']->format('D d M') }}@if ($night['rate']) <span class="text-xs text-forest-900/50">· {{ $night['rate'] }}</span>@endif</td>
-                                        <td class="py-2 text-right tabular-nums">{{ $night['unit_price']->format() }} × {{ $check->unitsNeeded }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                            <tfoot>
-                                <tr class="border-t-2 border-forest-900/15">
-                                    <th scope="row" class="pt-3 text-left font-display text-lg">Total</th>
-                                    <td class="pt-3 text-right text-lg font-semibold tabular-nums">{{ $check->quote->total->format() }}</td>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    @endif
+                @error('booking')
+                    <p class="flex gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><x-heroicon-m-exclamation-circle class="h-5 w-5 shrink-0" /> {{ __($message) }}</p>
+                @enderror
 
-                    @unless ($check->isBookable())
-                        <p class="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">Sorry — this stay is no longer available for your dates.</p>
-                    @endunless
-                    <p class="mt-4 text-xs text-forest-900/55">Free cancellation until {{ $branch->free_cancellation_hours }} hours before check-in. Check-in from {{ substr((string) $branch->check_in_time, 0, 5) }}.</p>
+                {{-- Submit --}}
+                <div class="card p-5 sm:p-7">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <p class="text-sm text-forest-900/60">{{ $selected?->requiresPrepayment() ? __('Cần thanh toán') : __('Tổng tiền (trả khi nhận chỗ)') }}</p>
+                            <p class="text-2xl font-bold tabular-nums">{{ $total?->format() }}</p>
+                        </div>
+                        <button type="submit" class="btn btn-accent btn-lg w-full sm:w-auto" wire:loading.attr="disabled" wire:target="confirm" @disabled(! $check?->isBookable() || $methods === [])>
+                            <span wire:loading.remove wire:target="confirm" class="inline-flex items-center gap-2">
+                                @if ($selected === PaymentMethod::VietQr)<x-heroicon-m-qr-code class="h-5 w-5" /> {{ __('Đặt chỗ & lấy mã QR') }}
+                                @elseif ($selected?->requiresPrepayment()) {{ __('Đặt chỗ & thanh toán') }} <x-heroicon-m-arrow-right class="h-5 w-5" />
+                                @else <x-heroicon-m-check class="h-5 w-5" /> {{ __('Xác nhận đặt chỗ') }}
+                                @endif
+                            </span>
+                            <span wire:loading wire:target="confirm" class="inline-flex items-center gap-2">
+                                <svg class="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                                {{ __('Đang giữ chỗ…') }}
+                            </span>
+                        </button>
+                    </div>
+                    <p class="mt-4 border-t border-forest-900/8 pt-4 text-xs leading-relaxed text-forest-900/55">
+                        {{ __('Bằng việc đặt chỗ, bạn đồng ý với') }} <a href="{{ route('policies') }}" class="font-semibold text-forest-700 underline" target="_blank">{{ __('chính sách đặt chỗ & hủy') }}</a> {{ __('của Campe.') }}
+                        <a href="{{ route('branches.rooms', ['branch' => $branch, 'check_in' => $period->checkIn->toDateString(), 'check_out' => $period->checkOut->toDateString(), 'guests' => $guests]) }}" class="ml-1 font-semibold text-forest-700 hover:underline">{{ __('Đổi ngày / chỗ nghỉ') }}</a>
+                    </p>
                 </div>
-            </div>
-        </aside>
+            </form>
+
+            {{-- Summary --}}
+            <aside class="min-w-0 lg:col-span-5" aria-labelledby="summary-title">
+                <div class="card overflow-hidden lg:sticky lg:top-[calc(var(--site-header-h)+1rem)]">
+                    <div class="relative aspect-[16/8] bg-forest-100">
+                        @if ($type->cover_image_path)
+                            <img src="{{ Storage::disk('public')->url($type->cover_image_path) }}" alt="" class="h-full w-full object-cover">
+                        @else
+                            <x-art.landscape :seed="$type->id + 40" :mood="\App\Support\Artwork::moodFor(null, $type->id)" />
+                        @endif
+                        <span class="absolute top-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-forest-900 backdrop-blur">{{ __($type->kind->getLabel()) }}</span>
+                    </div>
+                    <div class="p-5 sm:p-6">
+                        <h2 id="summary-title" class="text-xl font-bold">{{ $type->name }}</h2>
+                        <p class="mt-0.5 flex items-center gap-1 text-sm text-forest-900/65"><x-heroicon-m-map-pin class="h-4 w-4 shrink-0" /> {{ $branch->name }}</p>
+
+                        <div class="mt-5 grid grid-cols-2 overflow-hidden rounded-xl border border-forest-900/10">
+                            <div class="p-3.5">
+                                <p class="text-[0.7rem] font-semibold tracking-wide text-forest-900/50 uppercase">{{ __('Nhận chỗ') }}</p>
+                                <p class="mt-0.5 text-sm font-bold">{{ vn_date($period->checkIn) }}</p>
+                                <p class="text-xs text-forest-900/60">{{ __('Từ :time', ['time' => $checkInTime]) }}</p>
+                            </div>
+                            <div class="border-l border-forest-900/10 p-3.5">
+                                <p class="text-[0.7rem] font-semibold tracking-wide text-forest-900/50 uppercase">{{ __('Trả chỗ') }}</p>
+                                <p class="mt-0.5 text-sm font-bold">{{ vn_date($period->checkOut) }}</p>
+                                <p class="text-xs text-forest-900/60">{{ __('Trước :time', ['time' => $checkOutTime]) }}</p>
+                            </div>
+                        </div>
+                        <p class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-forest-900/75">
+                            <span class="inline-flex items-center gap-1.5"><x-heroicon-o-moon class="h-4 w-4" /> {{ __(':n đêm', ['n' => $period->nights()]) }}</span>
+                            <span class="inline-flex items-center gap-1.5"><x-heroicon-o-user-group class="h-4 w-4" /> {{ __(':n khách', ['n' => $guests]) }}</span>
+                            <span class="inline-flex items-center gap-1.5"><x-icon.camp :name="$type->kind->value" class="h-4 w-4" /> {{ __(':n chỗ', ['n' => $check->unitsNeeded]) }}</span>
+                        </p>
+
+                        @if ($check->quote)
+                            <div class="mt-5 border-t border-dashed border-forest-900/15 pt-4" x-data="{ all: false }">
+                                <p class="text-sm font-semibold">{{ __('Chi tiết giá') }}</p>
+                                <table class="mt-2 w-full text-sm">
+                                    <caption class="sr-only">{{ __('Giá theo từng đêm') }}</caption>
+                                    <tbody>
+                                        @foreach ($check->quote->nights as $i => $night)
+                                            <tr @if ($i >= 4) x-show="all" x-cloak @endif>
+                                                <td class="py-1 text-forest-900/75">
+                                                    {{ vn_date($night['date'], short: true) }}
+                                                    @if ($night['rate'])<span class="ml-1 rounded bg-ember-500/10 px-1.5 py-px text-[0.65rem] font-semibold text-ember-600">{{ $night['rate'] }}</span>@endif
+                                                </td>
+                                                <td class="py-1 text-right whitespace-nowrap tabular-nums">{{ $night['unit_price']->format() }}@if ($check->unitsNeeded > 1) <span class="text-forest-900/50">× {{ $check->unitsNeeded }}</span>@endif</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                                @if (count($check->quote->nights) > 4)
+                                    <button type="button" @click="all = !all" class="mt-1 text-xs font-semibold text-forest-700 hover:underline" x-text="all ? @js(__('Thu gọn')) : @js(__('Xem tất cả :n đêm', ['n' => count($check->quote->nights)]))"></button>
+                                @endif
+                                <dl class="mt-3 grid gap-1 border-t border-forest-900/10 pt-3 text-sm">
+                                    @unless ($check->quote->discount->isZero())
+                                        <div class="flex justify-between"><dt class="text-forest-900/65">{{ __('Tạm tính') }}</dt><dd class="tabular-nums">{{ $check->quote->subtotal->format() }}</dd></div>
+                                        <div class="flex justify-between text-forest-700"><dt>{{ __('Giảm giá') }}</dt><dd class="tabular-nums">−{{ $check->quote->discount->format() }}</dd></div>
+                                    @endunless
+                                    <div class="flex items-baseline justify-between"><dt class="font-bold">{{ __('Tổng cộng') }}</dt><dd class="text-2xl font-bold tabular-nums">{{ $check->quote->total->format() }}</dd></div>
+                                </dl>
+                            </div>
+                        @endif
+
+                        @unless ($check->isBookable())
+                            <p class="mt-4 flex gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-800" role="alert"><x-heroicon-m-exclamation-triangle class="h-5 w-5 shrink-0" /> {{ __('Rất tiếc, chỗ này vừa hết cho ngày bạn chọn.') }}</p>
+                        @endunless
+
+                        <ul class="mt-5 grid gap-2 rounded-xl bg-forest-50/70 p-4 text-sm text-forest-900/80">
+                            <li class="flex gap-2"><x-heroicon-m-check-circle class="h-5 w-5 shrink-0 text-forest-600" /> {{ __('Miễn phí hủy trước giờ nhận chỗ :hours tiếng.', ['hours' => $branch->free_cancellation_hours]) }}</li>
+                            <li class="flex gap-2"><x-heroicon-m-shield-check class="h-5 w-5 shrink-0 text-forest-600" /> {{ __('Chỗ được giữ riêng cho bạn ngay khi đặt — không lo trùng chỗ.') }}</li>
+                            @if ($branch->phone)
+                                <li class="flex gap-2"><x-heroicon-m-phone class="h-5 w-5 shrink-0 text-forest-600" /> {{ __('Cần hỗ trợ? Gọi :phone', ['phone' => $branch->phone]) }}</li>
+                            @endif
+                        </ul>
+                    </div>
+                </div>
+            </aside>
+        </div>
     @endif
 </div>

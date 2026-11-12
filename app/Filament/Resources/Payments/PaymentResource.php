@@ -72,7 +72,7 @@ class PaymentResource extends Resource
                 Action::make('record_received')
                     ->label('Record as received')->icon('heroicon-o-check-circle')->color('success')
                     ->visible(fn (Payment $record) => $record->status === PaymentStatus::Pending
-                        && in_array($record->method, [PaymentMethod::PayAtBranch, PaymentMethod::BankTransfer], true)
+                        && $record->method->canBeRecordedByStaff()
                         && auth()->user()->can('recordOffline', $record))
                     ->requiresConfirmation()
                     ->modalDescription(fn (Payment $record) => 'Confirm '.format_money($record->amount).' was received for reference '.$record->reference.'. This confirms the booking/order.')

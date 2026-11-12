@@ -65,6 +65,12 @@ final class PaymentGatewayManager
         }
     }
 
+    /** Whether the provider notifies us of the outcome (so a short payment window is realistic). */
+    public function confirmsAutomatically(PaymentMethod $method): bool
+    {
+        return $this->isAvailable($method) && $this->gateway($this->gatewayKeyFor($method))->supportsWebhooks();
+    }
+
     /** @return list<PaymentMethod> */
     public function availableMethods(): array
     {

@@ -60,11 +60,15 @@ known limits, ⬜ not started.
   idempotent placement, live queue for staff, customer tracking.
 
 ## Milestone 8: Payments & notifications 🟡
+- ✅ **VietQR** (NAPAS EMVCo payload generated locally, verified against
+  reference vectors) with automatic confirmation through a **SePay**
+  bank-statement webhook (API-key auth, reference matching, exact amount);
+  manual reconciliation when no webhook is configured.
 - Gateway contract; offline, bank-transfer and **sandbox (development only)**
   adapters; HMAC-signed webhooks with timestamp tolerance; event ledger
   de-duplication; amount verification; late-payment handling; retries;
   refunds (recorded); queued after-commit emails.
-- ⬜ **No production online gateway adapter** (VNPay, MoMo, OnePay,
+- ⬜ **No production card/wallet gateway adapter** (VNPay, MoMo, OnePay,
   ZaloPay…). One must be implemented against the provider's documented
   signature scheme before enabling online payments in production.
 - 🟡 Refunds are recorded; provider refund API calls belong in the future

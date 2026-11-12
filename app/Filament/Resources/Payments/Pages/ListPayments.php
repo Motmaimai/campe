@@ -20,7 +20,7 @@ class ListPayments extends ListRecords
         return [
             'all' => Tab::make('All'),
             'transfers' => Tab::make('Transfers to reconcile')->modifyQueryUsing(fn (Builder $query) => $query
-                ->where('status', PaymentStatus::Pending)->where('method', PaymentMethod::BankTransfer)),
+                ->where('status', PaymentStatus::Pending)->whereIn('method', PaymentMethod::transferMethods())),
             'captured' => Tab::make('Captured')->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', PaymentStatus::capturedCases())),
         ];
     }

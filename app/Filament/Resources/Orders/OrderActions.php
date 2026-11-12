@@ -72,13 +72,15 @@ final class OrderActions
     public static function recordPayment(): Action
     {
         $pending = fn (Order $record) => $record->payments()->where('status', PaymentStatus::Pending)
-            ->where('method', PaymentMethod::PayAtBranch)->first();
+            ->whereIn('method', [PaymentMethod::PayAtBranch, PaymentMethod::VietQr])->first();
 
         return Action::make('record_payment')
-            ->label('Paid at counter')->icon('heroicon-o-banknotes')->color('success')
+            ->label(fn (Order $record) => $pending($record)?->method === PaymentMethod::VietQr ? 'VietQR transfer received' : 'Paid at counter')->icon('heroicon-o-banknotes')->color('success')
             ->visible(fn (Order $record) => ($p = $pending($record)) !== null && auth()->user()->can('recordOffline', $p))
             ->requiresConfirmation()
-            ->modalDescription(fn (Order $record) => 'Confirm '.format_money($record->total).' was received at the counter.')
+            ->modalDescription(fn (Order $record) => $pending($record)?->method === PaymentMethod::VietQr
+                ? 'Confirm the VietQR transfer of '.format_money($record->total).' with content '.$pending($record)?->reference.' is on the bank statement.'
+                : 'Confirm '.format_money($record->total).' was received at the counter.')
             ->action(fn (Order $record) => DomainAction::run(
                 fn () => app(PaymentService::class)->recordOfflinePayment(auth()->user(), $pending($record)),
                 'Payment recorded',

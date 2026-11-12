@@ -78,7 +78,9 @@ final class StayCheckout extends Component
         $this->guestName = (string) $user->name;
         $this->guestEmail = (string) $user->email;
         $this->guestPhone = (string) $user->phone;
-        $this->paymentMethod = app(PaymentGatewayManager::class)->availableMethods()[0]->value ?? '';
+        $methods = app(PaymentGatewayManager::class)->availableMethods();
+        // Suggest paying by VietQR when offered: the stay is secured within minutes.
+        $this->paymentMethod = (in_array(PaymentMethod::VietQr, $methods, true) ? PaymentMethod::VietQr : ($methods[0] ?? null))?->value ?? '';
     }
 
     /** @return array<string, mixed> */
@@ -96,7 +98,7 @@ final class StayCheckout extends Component
     /** @return array<string, string> */
     protected function validationAttributes(): array
     {
-        return ['guestName' => 'name', 'guestEmail' => 'email', 'guestPhone' => 'phone', 'paymentMethod' => 'payment method'];
+        return ['guestName' => __('họ và tên'), 'guestEmail' => __('email'), 'guestPhone' => __('số điện thoại'), 'specialRequests' => __('yêu cầu đặc biệt'), 'paymentMethod' => __('phương thức thanh toán')];
     }
 
     public function confirm(ReservationService $reservations): void
@@ -171,12 +173,18 @@ final class StayCheckout extends Component
         /** @var AvailabilityResult|null $check */
         $check = ($type && $period) ? $availability->check($type, $period, $this->guests, $this->quantity) : null;
 
+        $methods = $gateways->availableMethods();
+
         return view('livewire.booking.stay-checkout', [
             'branch' => $branch,
             'type' => $type,
             'period' => $period,
             'check' => $check,
-            'methods' => $gateways->availableMethods(),
+            'methods' => $methods,
+            'autoConfirm' => array_combine(
+                array_map(fn (PaymentMethod $m) => $m->value, $methods),
+                array_map(fn (PaymentMethod $m) => $gateways->confirmsAutomatically($m), $methods),
+            ),
             'holdMinutes' => config('campe.reservations.hold_minutes'),
         ]);
     }

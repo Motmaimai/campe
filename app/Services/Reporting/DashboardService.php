@@ -94,7 +94,7 @@ final class DashboardService
         return [
             'orders_awaiting_confirmation' => Order::query()->forUserScope($viewer)->where('status', OrderStatus::Pending)->count(),
             'reservations_awaiting_payment' => Reservation::query()->forUserScope($viewer)->occupying()->where('status', ReservationStatus::PendingPayment)->count(),
-            'bank_transfers_to_reconcile' => Payment::query()->forUserScope($viewer)->where('status', PaymentStatus::Pending)->where('method', PaymentMethod::BankTransfer)->count(),
+            'bank_transfers_to_reconcile' => Payment::query()->forUserScope($viewer)->where('status', PaymentStatus::Pending)->whereIn('method', PaymentMethod::transferMethods())->count(),
             'reviews_to_moderate' => Review::query()->forUserScope($viewer)->where('status', ReviewStatus::Pending)->count(),
         ];
     }

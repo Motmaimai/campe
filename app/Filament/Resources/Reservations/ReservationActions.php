@@ -79,7 +79,7 @@ final class ReservationActions
     {
         $pending = fn (Reservation $record) => $record->payments()
             ->where('status', PaymentStatus::Pending)
-            ->whereIn('method', [PaymentMethod::PayAtBranch, PaymentMethod::BankTransfer])
+            ->whereIn('method', [PaymentMethod::PayAtBranch, ...PaymentMethod::transferMethods()])
             ->first();
 
         return Action::make('record_payment')

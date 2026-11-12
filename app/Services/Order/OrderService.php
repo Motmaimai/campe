@@ -109,7 +109,7 @@ final class OrderService
             throw new InvalidOrder('Your cart is empty.');
         }
 
-        if (! $this->gateways->isAvailable($method)) {
+        if (! in_array($method, $this->availableMethods(), true)) {
             throw new PaymentException('This payment method is not available.');
         }
 
@@ -119,7 +119,7 @@ final class OrderService
             throw new MenuItemUnavailable('Some items in your cart changed or are unavailable. Please review your cart.');
         }
 
-        $online = $method === PaymentMethod::Online;
+        $online = $method->requiresPrepayment();
         $dueBy = $online ? now()->addMinutes((int) config('campe.orders.online_payment_window_minutes')) : null;
 
         $order = new Order;
@@ -218,6 +218,21 @@ final class OrderService
         }
     }
 
+    /**
+     * Methods offered for drink orders: pay at the counter, or a prepaid method
+     * whose provider confirms automatically (a drink order cannot wait hours for
+     * a manually reconciled transfer).
+     *
+     * @return list<PaymentMethod>
+     */
+    public function availableMethods(): array
+    {
+        return array_values(array_filter(
+            $this->gateways->availableMethods(),
+            fn (PaymentMethod $m): bool => ! $m->requiresPrepayment() || $this->gateways->confirmsAutomatically($m),
+        ));
+    }
+
     /** Start a new online payment attempt after a failure, within the payment window. */
     public function retryPayment(User $customer, Order $order): Payment
     {
@@ -234,7 +249,7 @@ final class OrderService
 
             $pending = $order->payments()->where('status', PaymentStatus::Pending)->first();
 
-            return $pending ?? $this->payments->createFor($order, PaymentMethod::Online, $order->payment_due_by);
+            return $pending ?? $this->payments->createFor($order, $order->payment_method, $order->payment_due_by);
         });
     }
 

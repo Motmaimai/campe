@@ -92,6 +92,10 @@ final class PaymentService
                     'payload' => $event->payload,
                 ])->save();
 
+                if ($event->type === WebhookEvent::IGNORED) {
+                    return $record;
+                }
+
                 $payment = Payment::query()
                     ->where('gateway', $gatewayKey)
                     ->where('reference', $event->paymentReference)
@@ -168,14 +172,14 @@ final class PaymentService
             ->each(fn (Payment $p) => $p->forceFill(['status' => $as])->save());
     }
 
-    /** Staff confirm that cash/QR at the counter or a bank transfer was received. */
+    /** Staff confirm that cash/QR at the counter, a bank transfer or a VietQR transfer was received. */
     public function recordOfflinePayment(User $actor, Payment $payment): Payment
     {
         if (! $actor->hasPermission(Permission::PaymentsRecordOffline) || ! $actor->canAccessBranch($payment->branch_id)) {
             throw new AuthorizationException('You may not record payments for this branch.');
         }
 
-        if (! in_array($payment->method, [PaymentMethod::PayAtBranch, PaymentMethod::BankTransfer], true)) {
+        if (! $payment->method->canBeRecordedByStaff()) {
             throw new PaymentException('Online payments are confirmed by the payment provider, not manually.');
         }
 
@@ -209,6 +213,16 @@ final class PaymentService
             ]);
 
             // Never fulfil on a mismatched amount; the event stays recorded for reconciliation.
+            return;
+        }
+
+        if ($payment->status === PaymentStatus::Succeeded && $payment->provider_reference !== null && $event->providerReference !== $payment->provider_reference) {
+            // A second, distinct transfer for an already-paid reference (customer paid twice).
+            $this->audit->log('payment.duplicate_capture_requires_review', $payment, [
+                'provider_reference' => $event->providerReference,
+                'amount' => $event->amount,
+            ]);
+
             return;
         }
 

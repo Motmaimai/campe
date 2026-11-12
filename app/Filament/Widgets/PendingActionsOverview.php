@@ -31,7 +31,7 @@ class PendingActionsOverview extends StatsOverviewWidget
         return [
             $stat('Orders awaiting confirmation', $pending['orders_awaiting_confirmation'], 'heroicon-o-bell-alert'),
             $stat('Holds awaiting payment', $pending['reservations_awaiting_payment'], 'heroicon-o-clock'),
-            $stat('Bank transfers to reconcile', $pending['bank_transfers_to_reconcile'], 'heroicon-o-building-library'),
+            $stat('Transfers to reconcile (bank / VietQR)', $pending['bank_transfers_to_reconcile'], 'heroicon-o-building-library'),
             $stat('Reviews to moderate', $pending['reviews_to_moderate'], 'heroicon-o-chat-bubble-left-right'),
         ];
     }

@@ -39,7 +39,7 @@ to permissions is defined once in `UserRole::permissions()`. Policies call
 | `orders.view` | ✔ | own | own |
 | `orders.process` — confirm/reject/advance status | ✔ | own | own |
 | `payments.view` | ✔ | own | |
-| `payments.record_offline` — record cash/bank transfer received | ✔ | own | |
+| `payments.record_offline` — record cash/bank transfer/VietQR transfer received | ✔ | own | |
 | `refunds.create` | ✔ | own | |
 | `reviews.moderate` | ✔ | own | |
 | `reports.branch` | ✔ | own | |
@@ -86,7 +86,7 @@ from staff in the admin UI.
 | IDOR | Route-model binding by public `code`/`slug`, policies, and scoped queries. |
 | Uploads | Images only (`image`, `mimes:jpg,jpeg,png,webp`, max 5 MB), GLB/GLTF for scenes (max 30 MB, mime-checked), stored on the `public` disk under randomized names. Payment artifacts would go to the private `local` disk. |
 | Output escaping | Blade `{{ }}` everywhere; no `{!! !!}` with user content. Scene config is passed through `@js()`/`Js::from`. |
-| Webhooks | Gateway-specific signature verification (HMAC-SHA256 for sandbox) with constant-time comparison and timestamp tolerance; replays de-duplicated by event id. |
+| Webhooks | Gateway-specific verification with constant-time comparison: HMAC-SHA256 + timestamp tolerance (sandbox), `Authorization: Apikey` token (SePay/VietQR). Replays de-duplicated by `(gateway, event_id)`; a payment is only confirmed when the reference belongs to that gateway and the amount matches exactly. |
 | Payment truth | Only `PaymentService::markSucceeded()` sets a payment to `succeeded`, called from a verified webhook or an authorized offline-recording action. Return URLs only display status. |
 | Concurrency | Transactions + `lockForUpdate()` on the accommodation type (bookings) and on the payment row (webhooks). |
 | Errors | `APP_DEBUG=false` in production; domain exceptions render user-safe messages. |

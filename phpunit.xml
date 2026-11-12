@@ -40,6 +40,11 @@
         <env name="CAMPE_BANK_NAME" value="Test Bank"/>
         <env name="CAMPE_BANK_ACCOUNT_NAME" value="CAMPE TEST"/>
         <env name="CAMPE_BANK_ACCOUNT_NUMBER" value="000000000"/>
+        <env name="CAMPE_VIETQR_ENABLED" value="true"/>
+        <env name="CAMPE_VIETQR_BANK_BIN" value="970436"/>
+        <env name="CAMPE_VIETQR_ACCOUNT_NUMBER" value="0123456789"/>
+        <env name="CAMPE_VIETQR_ACCOUNT_NAME" value="Campe Test"/>
+        <env name="CAMPE_SEPAY_WEBHOOK_TOKEN" value="testing-sepay-token"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
     </php>
 </phpunit>

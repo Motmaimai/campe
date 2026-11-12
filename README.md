@@ -88,6 +88,35 @@ same verification and idempotency pipeline a real provider would use. The
 sandbox refuses to run when `APP_ENV=production`. Bank transfers are confirmed
 by an admin with **Payments → Record as received**.
 
+### VietQR (scan-to-pay)
+
+Customers scan a NAPAS **VietQR** code with any Vietnamese banking app; the
+account, exact amount and the payment reference (as transfer content) are
+pre-filled. The QR payload is built locally (`App\Support\VietQr`, EMVCo +
+CRC-16) and rendered as inline SVG — no third-party QR service sees it.
+
+```dotenv
+CAMPE_VIETQR_ENABLED=true
+CAMPE_VIETQR_BANK_BIN=970436          # NAPAS bank BIN (970436 Vietcombank, 970422 MB, 970407 Techcombank…)
+CAMPE_VIETQR_ACCOUNT_NUMBER=<business account>
+CAMPE_VIETQR_ACCOUNT_NAME="<account holder>"
+CAMPE_SEPAY_WEBHOOK_TOKEN=<random token>   # optional: automatic confirmation
+```
+
+- **Automatic confirmation** (recommended): create a webhook in
+  [SePay](https://sepay.vn) for the account, URL
+  `https://<host>/payments/webhooks/vietqr`, authentication *API Key* with the
+  same token. SePay posts every credited transaction; Campe verifies the
+  `Authorization: Apikey …` header (constant time), finds the `CPAY…`
+  reference in the transfer content, de-duplicates by SePay transaction id and
+  confirms only when the amount matches exactly. Outgoing or unrelated
+  transfers are acknowledged and ignored; underpayments and second transfers
+  are audit-logged for staff. The customer's page polls and updates itself.
+- **Without SePay**, staff reconcile the statement and use **Record as
+  received** (tab *Transfers to reconcile*). Holds then last 12 hours instead
+  of 30 minutes, and VietQR is not offered for drink orders (a drink order
+  cannot wait for manual reconciliation).
+
 ### Language
 
 The public website is Vietnamese (`APP_LOCALE=vi`); strings and enum labels go
@@ -133,7 +162,8 @@ php artisan schedule:work     # local scheduler (hold/order expiry)
 5. **Maps**: set `CAMPE_MAP_STYLE_URL` (vector style) or `CAMPE_MAP_TILE_URL`
    to a commercial or self-hosted tile service (MapTiler, Stadia, Protomaps…).
    The OpenStreetMap default is for development only.
-6. **Payments**: configure only real providers. Online payment requires a
+6. **Payments**: configure only real providers. VietQR with a SePay webhook
+   is production-ready for bank transfers (see *VietQR* above). Online payment requires a
    production gateway adapter implementing
    `App\Services\Payment\Contracts\PaymentGateway`. The sandbox is
    development-only. Set the provider's webhook URL to

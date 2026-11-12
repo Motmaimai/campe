@@ -45,14 +45,24 @@
     <x-site.header :overlay="$overlayHeader" :variant="$headerVariant" />
 
     <main id="main" class="flex-1" tabindex="-1">
-        @if (session('status'))
-            <div class="container-campe pt-28" role="status">
-                <p class="rounded-xl border border-forest-700/20 bg-forest-50 px-4 py-3 text-sm text-forest-900">{{ session('status') }}</p>
-            </div>
-        @endif
-        @if ($errors->has('domain'))
-            <div class="container-campe pt-28" role="alert">
-                <p class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $errors->first('domain') }}</p>
+        {{-- Flash messages float under the header so they never push page bands around. --}}
+        @if (session('status') || $errors->has('domain'))
+            <div x-data="{ show: true }" @if (! $errors->has('domain')) x-init="setTimeout(() => show = false, 7000)" @endif x-show="show" x-transition.opacity
+                 class="pointer-events-none fixed inset-x-0 top-[calc(var(--site-header-h)+0.75rem)] z-40 px-4">
+                <div @class([
+                        'pointer-events-auto mx-auto flex max-w-lg items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-(--shadow-lift)',
+                        'border-red-200 bg-red-50 text-red-800' => $errors->has('domain'),
+                        'border-forest-700/20 bg-white text-forest-900' => ! $errors->has('domain'),
+                     ]) @if ($errors->has('domain')) role="alert" @else role="status" @endif>
+                    @if ($errors->has('domain'))
+                        <x-heroicon-m-exclamation-circle class="mt-px h-5 w-5 shrink-0" />
+                        <p class="flex-1">{{ __($errors->first('domain')) }}</p>
+                    @else
+                        <x-heroicon-m-check-circle class="mt-px h-5 w-5 shrink-0 text-forest-600" />
+                        <p class="flex-1">{{ __(session('status')) }}</p>
+                    @endif
+                    <button type="button" @click="show = false" class="-m-1 rounded p-1 opacity-60 hover:opacity-100" aria-label="{{ __('Đóng') }}"><x-heroicon-m-x-mark class="h-4 w-4" /></button>
+                </div>
             </div>
         @endif
         {{ $slot }}

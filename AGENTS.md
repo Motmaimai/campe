@@ -70,6 +70,11 @@ rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
 - Use the components in `resources/views/components` (`x-button`,
   `x-badge`, `x-input`, `x-empty-state`, …) and tokens defined in
   `resources/css/app.css`. Do not hard-code hex colors in templates.
+- Format dates for customers with `vn_date()` ("Thứ Năm, 12/11/2026"), not
+  English `format('D d M')`. Checkout/confirmation pages use
+  `<x-checkout.header>` (steps + breadcrumbs); pending payments render through
+  `<livewire:payment.payment-panel>`, which polls only when the gateway
+  confirms automatically.
 - No queries in views. Eager-load in the entry point.
 - Every interactive view needs loading (`wire:loading`), empty, error and
   success states.

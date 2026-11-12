@@ -12,7 +12,6 @@ use App\Models\Branch;
 use App\Services\Order\CartService;
 use App\Services\Order\OrderPricingService;
 use App\Services\Order\OrderService;
-use App\Services\Payment\PaymentGatewayManager;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -52,14 +51,10 @@ final class OrderCheckout extends Component
         $this->email = (string) $user->email;
     }
 
-    /** Drinks are paid at the counter or online; bank transfer is not offered for orders. */
     /** @return list<PaymentMethod> */
     private function methods(): array
     {
-        return array_values(array_filter(
-            app(PaymentGatewayManager::class)->availableMethods(),
-            fn (PaymentMethod $m) => $m !== PaymentMethod::BankTransfer,
-        ));
+        return app(OrderService::class)->availableMethods();
     }
 
     /** @return list<OrderType> */
@@ -107,7 +102,7 @@ final class OrderCheckout extends Component
 
         $cart->clear($branch);
 
-        $this->redirect($order->payment_method === PaymentMethod::Online
+        $this->redirect($order->payment_method->requiresPrepayment()
             ? route('payments.pay', $order->payments()->firstOrFail())
             : route('orders.show', $order));
     }
