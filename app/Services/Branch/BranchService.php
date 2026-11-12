@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Branch;
 
 use App\Data\BranchSearchCriteria;
+use App\Enums\Accommodation\AccommodationKind;
 use App\Enums\Branch\BranchStatus;
 use App\Enums\Experience\SceneStatus;
 use App\Enums\User\Permission;
@@ -123,10 +124,59 @@ final class BranchService
     /** Public discovery query (only publicly visible branches). */
     public function search(BranchSearchCriteria $criteria, int $perPage = 12): LengthAwarePaginator
     {
+        $query = $this->filtered($criteria)
+            ->with(['province', 'amenities:id,name', 'scene:id,branch_id,status,environment',
+                'accommodationTypes' => fn ($q) => $q->active()->select('id', 'branch_id', 'kind')])
+            ->withMin(['accommodationTypes as from_price' => fn (Builder $q) => $q->active()], 'base_price')
+            ->withCount(['accommodationTypes as stay_count' => fn (Builder $q) => $q->active()]);
+
+        match ($criteria->sort) {
+            // Branches without stays (coffee-only) go last in price sorts.
+            BranchSearchCriteria::SORT_PRICE_ASC => $query->orderByRaw('from_price IS NULL')->orderBy('from_price'),
+            BranchSearchCriteria::SORT_PRICE_DESC => $query->orderByRaw('from_price IS NULL')->orderByDesc('from_price'),
+            BranchSearchCriteria::SORT_NAME => $query->orderBy('name'),
+            default => $query->orderByDesc('is_featured')->orderBy('sort_order')->orderBy('name'),
+        };
+
+        return $query->orderBy('id')->paginate($perPage);
+    }
+
+    /**
+     * Option counts for the filter sidebar, within the province/search scope
+     * (ignoring the facet selections themselves, like most booking sites).
+     *
+     * @return array{kinds: array<string, int>, amenities: array<int, int>, prices: array<string, int>, total: int}
+     */
+    public function facets(BranchSearchCriteria $criteria): array
+    {
+        $base = fn () => $this->filtered($criteria->baseScope());
+        $ids = $base()->pluck('branches.id');
+
+        $kinds = [];
+        foreach (AccommodationKind::cases() as $kind) {
+            $kinds[$kind->value] = $base()->whereHas('accommodationTypes', fn (Builder $t) => $t->active()->where('kind', $kind))->count();
+        }
+
+        $prices = [];
+        foreach (BranchSearchCriteria::PRICE_BANDS as $band => $range) {
+            $prices[$band] = $this->filtered(new BranchSearchCriteria($criteria->provinceId, $criteria->search, priceBand: $band))->count();
+        }
+
+        $amenities = DB::table('amenity_branch')
+            ->whereIn('branch_id', $ids)
+            ->groupBy('amenity_id')
+            ->selectRaw('amenity_id, COUNT(*) as total')
+            ->pluck('total', 'amenity_id')
+            ->map(fn ($n) => (int) $n)
+            ->all();
+
+        return ['kinds' => $kinds, 'amenities' => $amenities, 'prices' => $prices, 'total' => $ids->count()];
+    }
+
+    private function filtered(BranchSearchCriteria $criteria): Builder
+    {
         return Branch::query()
             ->publiclyVisible()
-            ->with(['province', 'amenities', 'scene:id,branch_id,status,environment'])
-            ->withMin(['accommodationTypes as from_price' => fn (Builder $q) => $q->active()], 'base_price')
             ->when($criteria->provinceId, fn (Builder $q, int $id) => $q->where('province_id', $id))
             ->when($criteria->search, function (Builder $q, string $term): void {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
@@ -140,14 +190,17 @@ final class BranchService
                     $q->whereHas('amenities', fn (Builder $a) => $a->whereKey($amenityId));
                 }
             })
-            ->when($criteria->accommodationKind, fn (Builder $q, $kind) => $q->whereHas(
+            // Several stay types = "any of them".
+            ->when($criteria->kinds !== [], fn (Builder $q) => $q->whereHas(
                 'accommodationTypes',
-                fn (Builder $t) => $t->active()->where('kind', $kind),
+                fn (Builder $t) => $t->active()->whereIn('kind', $criteria->kinds),
             ))
-            ->orderByDesc('is_featured')
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->paginate($perPage);
+            ->when($criteria->priceBand !== null && isset(BranchSearchCriteria::PRICE_BANDS[$criteria->priceBand]), function (Builder $q) use ($criteria): void {
+                [$min, $max] = BranchSearchCriteria::PRICE_BANDS[$criteria->priceBand];
+                $q->whereHas('accommodationTypes', fn (Builder $t) => $t->active()
+                    ->when($min !== null, fn (Builder $t) => $t->where('base_price', '>=', $min))
+                    ->when($max !== null, fn (Builder $t) => $t->where('base_price', '<', $max)));
+            });
     }
 
     /** @return Collection<int, Branch> */

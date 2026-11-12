@@ -59,6 +59,11 @@ rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
   uppercase Vietnamese.
 
 ### Blade / frontend
+- Never use native `<input type="date">` on the public site (it renders in the
+  browser's locale, e.g. mm/dd/yyyy): use `<x-ui.date-range>`. Never derive
+  dates with `toISOString()` in JS — it shifts by the UTC offset.
+- Grid items default to `min-width: auto`; add `min-w-0` to columns holding
+  flexible content, or one wide row widens the whole page on mobile.
 - Never use a native `<select>` on the public site: use `<x-ui.select>`
   (accessible combobox; `name` for forms, `wire:model` for Livewire) and
   `<x-ui.guest-picker>`.

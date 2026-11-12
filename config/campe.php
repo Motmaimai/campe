@@ -19,7 +19,8 @@ return [
 
     // The public site follows APP_LOCALE (vi); the admin panel keeps its own locale.
     'admin_locale' => env('CAMPE_ADMIN_LOCALE', 'en'),
-    'public_locale' => env('APP_LOCALE', 'vi'),
+    // Independent of APP_LOCALE so an existing .env with APP_LOCALE=en cannot switch the site language.
+    'public_locale' => env('CAMPE_PUBLIC_LOCALE', 'vi'),
 
     // Timezone for admin reports and dashboards (timestamps are stored in UTC).
     'display_timezone' => env('CAMPE_DISPLAY_TIMEZONE', 'Asia/Ho_Chi_Minh'),

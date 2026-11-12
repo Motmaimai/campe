@@ -67,6 +67,8 @@
     }
 
     body {
+        /* clip (not hidden): stops decorative overflow from widening the page without breaking position: sticky. */
+        overflow-x: clip;
         @apply bg-ivory-50 font-sans text-forest-950 antialiased;
         line-height: 1.65;
         text-rendering: optimizeLegibility;

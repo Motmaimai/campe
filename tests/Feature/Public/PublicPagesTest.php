@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Public;
 
+use App\Data\BranchSearchCriteria;
 use App\Enums\Branch\BranchStatus;
 use App\Enums\User\UserRole;
 use App\Livewire\Discovery\DestinationExplorer;
 use App\Models\Branch;
 use App\Models\Province;
 use App\Models\User;
+use App\Services\Branch\BranchService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -69,9 +71,80 @@ final class PublicPagesTest extends TestCase
             ->assertSee('Campe Sa Pa Cloud Valley')
             ->assertDontSee('Campe Phú Quốc Sand Dunes')
             ->set('search', '')
-            ->set('kind', 'dome')
+            ->call('toggleKind', 'dome')
+            ->assertSee('Campe Đà Lạt Pine Hill')
+            ->assertSee('Campe Phú Quốc Sand Dunes')
+            ->assertDontSee('Campe Mộc Châu Tea Meadow')
+            ->call('toggleKind', 'tent_pitch') // several types = any of them
+            ->assertSee('Campe Mộc Châu Tea Meadow')
+            ->assertSee('Nhà vòm') // active filter chip
+            ->call('clearFilters')
+            ->assertSet('kinds', []);
+    }
+
+    public function test_homepage_stay_links_with_a_single_value_still_work(): void
+    {
+        $this->get('/destinations?stay=dome')
+            ->assertOk()
             ->assertSee('Campe Đà Lạt Pine Hill')
             ->assertDontSee('Campe Mộc Châu Tea Meadow');
+    }
+
+    public function test_price_band_and_sorting(): void
+    {
+        $component = Livewire::test(DestinationExplorer::class)
+            ->call('setPrice', 'under_500k') // only the tent-pitch branches have a stay under 500.000 ₫
+            ->assertSee('Campe Sa Pa Cloud Valley')
+            ->assertSee('Campe Mộc Châu Tea Meadow')
+            ->assertDontSee('Campe Phú Quốc Sand Dunes')
+            ->call('setPrice', 'under_500k') // clicking again clears it
+            ->assertSet('priceBand', '')
+            ->set('sort', 'price_desc');
+
+        // Highest starting price first: Ba Vì (1.650.000) before Sa Pa (250.000).
+        // (Compare rendered HTML: Livewire's assertSeeInOrder reads JSON with escaped diacritics.)
+        $this->assertBefore('Campe Ba Vì Forest Garden', 'Campe Sa Pa Cloud Valley', $component->html());
+
+        $this->assertBefore('Campe Sa Pa Cloud Valley', 'Campe Ba Vì Forest Garden', $component->set('sort', 'price_asc')->html());
+        $component->set('sort', 'not-a-sort')->assertSet('sort', 'recommended');
+    }
+
+    private function assertBefore(string $first, string $second, string $html): void
+    {
+        $a = mb_strpos($html, $first);
+        $b = mb_strpos($html, $second);
+        $this->assertNotFalse($a, "{$first} not rendered");
+        $this->assertNotFalse($b, "{$second} not rendered");
+        $this->assertLessThan($b, $a, "{$first} should appear before {$second}");
+    }
+
+    public function test_facet_counts_reflect_the_province_scope(): void
+    {
+        $service = app(BranchService::class);
+        $lamDong = Province::query()->where('code', '68')->firstOrFail();
+
+        $all = $service->facets(new BranchSearchCriteria);
+        $scoped = $service->facets(new BranchSearchCriteria(provinceId: $lamDong->id));
+
+        $this->assertSame(5, $all['total']);
+        $this->assertSame(2, $all['kinds']['dome']);
+        $this->assertSame(1, $scoped['total']);
+        $this->assertSame(1, $scoped['kinds']['dome']);
+        $this->assertSame(0, $scoped['kinds']['tent_pitch']);
+    }
+
+    public function test_dates_are_carried_into_availability_links(): void
+    {
+        $in = now('Asia/Ho_Chi_Minh')->addDays(10)->toDateString();
+        $out = now('Asia/Ho_Chi_Minh')->addDays(12)->toDateString();
+
+        Livewire::test(DestinationExplorer::class)
+            ->set('checkIn', $in)
+            ->set('checkOut', $out)
+            ->assertSee('Xem chỗ trống')
+            ->assertSee(e(route('branches.rooms', ['branch' => 'campe-da-lat-pine-hill', 'check_in' => $in, 'check_out' => $out, 'guests' => 2])), false)
+            ->set('checkOut', $in) // inverted dates are ignored
+            ->assertDontSee('Xem chỗ trống');
     }
 
     public function test_branch_page_shows_details_structured_data_and_actions(): void

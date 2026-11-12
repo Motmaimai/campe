@@ -1,20 +1,7 @@
 <div>
-    <form wire:submit.prevent class="grid gap-1 rounded-2xl border-[3px] border-ember-400 bg-white p-1.5 shadow-(--shadow-soft) md:grid-cols-2 lg:grid-cols-[1fr_1fr_0.9fr_1fr] lg:items-center" aria-label="{{ __('Tìm phòng trống') }}">
-        <label class="flex cursor-pointer items-center gap-3 rounded-xl px-4 py-2.5 hover:bg-forest-50 lg:border-r lg:border-forest-900/10">
-            <x-heroicon-o-calendar-days class="h-5 w-5 shrink-0 text-ember-500" aria-hidden="true" />
-            <span class="min-w-0 flex-1">
-                <span class="block text-[0.7rem] font-semibold tracking-wide text-forest-900/55 uppercase">{{ __('Nhận phòng') }}</span>
-                <input id="check-in" type="date" wire:model.live="checkIn" min="{{ $today }}" class="w-full border-0 bg-transparent p-0 font-semibold focus:ring-0 focus:outline-none" required>
-            </span>
-        </label>
-        <label class="flex cursor-pointer items-center gap-3 rounded-xl px-4 py-2.5 hover:bg-forest-50 lg:border-r lg:border-forest-900/10">
-            <x-heroicon-o-calendar-days class="h-5 w-5 shrink-0 text-ember-500" aria-hidden="true" />
-            <span class="min-w-0 flex-1">
-                <span class="block text-[0.7rem] font-semibold tracking-wide text-forest-900/55 uppercase">{{ __('Trả phòng') }}</span>
-                <input id="check-out" type="date" wire:model.live="checkOut" min="{{ $checkIn ?: $today }}" class="w-full border-0 bg-transparent p-0 font-semibold focus:ring-0 focus:outline-none" required>
-            </span>
-        </label>
-        <x-ui.guest-picker wire:model.live="guests" :value="$guests" variant="search" class="lg:border-r lg:border-forest-900/10" />
+    <form wire:submit.prevent class="grid gap-1 rounded-2xl border-[3px] border-ember-400 bg-white p-1.5 shadow-(--shadow-soft) md:grid-cols-[1.6fr_1fr_1fr] md:items-center" aria-label="{{ __('Tìm phòng trống') }}">
+        <x-ui.date-range variant="search" wire-in="checkIn" wire-out="checkOut" :min="$today" class="md:border-r md:border-forest-900/10" />
+        <x-ui.guest-picker wire:model.live="guests" :value="$guests" variant="search" class="md:border-r md:border-forest-900/10" />
         <x-ui.select wire:model.live="kind" :value="$kind" variant="search" icon="heroicon-o-home-modern" :label="__('Loại chỗ ở')" :options="$kindOptions" :placeholder="__('Tất cả loại chỗ ở')" />
     </form>
 

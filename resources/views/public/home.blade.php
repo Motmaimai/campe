@@ -75,28 +75,12 @@
         <div class="relative z-30 bg-ivory-50 pb-6">
             <div class="container-campe -mt-20 sm:-mt-12 lg:-mt-11">
                 <form action="{{ route('search') }}" method="GET" role="search" aria-label="{{ __('Tìm chỗ ở') }}"
-                      x-data="{ checkIn: @js($defaultCheckIn), checkOut: @js($defaultCheckOut), min: @js($minDate),
-                                next(d) { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + 1); return x.toISOString().slice(0, 10); },
-                                sync() { if (this.checkIn && (!this.checkOut || this.checkOut <= this.checkIn)) this.checkOut = this.next(this.checkIn); } }"
-                      class="grid gap-1 rounded-2xl border-[3px] border-ember-400 bg-white p-1.5 shadow-(--shadow-lift) lg:grid-cols-[1.5fr_1fr_1fr_0.9fr_auto] lg:items-center">
+                      class="grid gap-1 rounded-2xl border-[3px] border-ember-400 bg-white p-1.5 shadow-(--shadow-lift) lg:grid-cols-[1.5fr_1.6fr_0.9fr_auto] lg:items-center">
                     <x-ui.select name="destination" variant="search" :label="__('Điểm đến')" icon="heroicon-o-map-pin" :searchable="true"
                                  :placeholder="__('Bạn muốn cắm trại ở đâu?')" :search-placeholder="__('Gõ tên tỉnh hoặc điểm đến…')"
                                  :options="$destinationOptions" class="lg:border-r lg:border-forest-900/10" />
 
-                    <label class="flex cursor-pointer items-center gap-3 rounded-xl px-4 py-2.5 hover:bg-forest-50 lg:border-r lg:border-forest-900/10">
-                        <x-heroicon-o-calendar-days class="h-5 w-5 shrink-0 text-ember-500" aria-hidden="true" />
-                        <span class="min-w-0 flex-1">
-                            <span class="block text-[0.7rem] font-semibold tracking-wide text-forest-900/55 uppercase">{{ __('Nhận phòng') }}</span>
-                            <input type="date" name="check_in" x-model="checkIn" @change="sync()" :min="min" class="w-full border-0 bg-transparent p-0 font-semibold text-forest-950 focus:ring-0 focus:outline-none">
-                        </span>
-                    </label>
-                    <label class="flex cursor-pointer items-center gap-3 rounded-xl px-4 py-2.5 hover:bg-forest-50 lg:border-r lg:border-forest-900/10">
-                        <x-heroicon-o-calendar-days class="h-5 w-5 shrink-0 text-ember-500" aria-hidden="true" />
-                        <span class="min-w-0 flex-1">
-                            <span class="block text-[0.7rem] font-semibold tracking-wide text-forest-900/55 uppercase">{{ __('Trả phòng') }}</span>
-                            <input type="date" name="check_out" x-model="checkOut" :min="checkIn ? next(checkIn) : min" class="w-full border-0 bg-transparent p-0 font-semibold text-forest-950 focus:ring-0 focus:outline-none">
-                        </span>
-                    </label>
+                    <x-ui.date-range variant="search" in-name="check_in" out-name="check_out" :check-in="$defaultCheckIn" :check-out="$defaultCheckOut" :min="$minDate" class="lg:border-r lg:border-forest-900/10" />
 
                     <x-ui.guest-picker name="guests" :value="2" variant="search" />
 
