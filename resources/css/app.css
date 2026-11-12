@@ -1,6 +1,9 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/fraunces';
+/* Be Vietnam Pro: designed for Vietnamese diacritics; only the subsets a page uses are downloaded. */
+@import '@fontsource/be-vietnam-pro/400.css';
+@import '@fontsource/be-vietnam-pro/500.css';
+@import '@fontsource/be-vietnam-pro/600.css';
+@import '@fontsource/be-vietnam-pro/700.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -13,8 +16,8 @@
  * restrained accents. Never hard-code hex values in templates — use these.
  */
 @theme {
-    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-display: 'Fraunces Variable', ui-serif, Georgia, 'Times New Roman', serif;
+    --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+    --font-display: 'Be Vietnam Pro', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
 
     --color-forest-50: #eef4ef;
     --color-forest-100: #dbe7de;
@@ -43,12 +46,12 @@
     --color-ember-500: #c8793f;
     --color-ember-600: #a65f2c;
 
-    --text-display-xl: clamp(2.75rem, 6.2vw, 5.75rem);
-    --text-display-xl--line-height: 1.02;
-    --text-display-lg: clamp(2.25rem, 4.4vw, 4rem);
-    --text-display-lg--line-height: 1.05;
-    --text-display-md: clamp(1.75rem, 3vw, 2.75rem);
-    --text-display-md--line-height: 1.1;
+    --text-display-xl: clamp(2.25rem, 4.6vw, 4rem);
+    --text-display-xl--line-height: 1.2;
+    --text-display-lg: clamp(2rem, 3.6vw, 3.25rem);
+    --text-display-lg--line-height: 1.22;
+    --text-display-md: clamp(1.5rem, 2.4vw, 2.125rem);
+    --text-display-md--line-height: 1.28;
 
     --radius-card: 0.875rem;
     --shadow-soft: 0 1px 2px rgb(13 25 18 / 0.06), 0 8px 24px -12px rgb(13 25 18 / 0.18);
@@ -65,13 +68,21 @@
 
     body {
         @apply bg-ivory-50 font-sans text-forest-950 antialiased;
-        font-feature-settings: 'cv11', 'ss01';
+        line-height: 1.65;
+        text-rendering: optimizeLegibility;
     }
 
     h1, h2, h3, .font-display {
         font-family: var(--font-display);
-        font-optical-sizing: auto;
-        letter-spacing: -0.015em;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        /* Room for stacked Vietnamese marks (Ữ, Ặ, Ỗ…) and no awkward one-word last lines. */
+        line-height: 1.28;
+        text-wrap: balance;
+    }
+
+    p {
+        text-wrap: pretty;
     }
 
     :focus-visible {
@@ -96,8 +107,9 @@
         @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
     }
 
+    /* Small labels: Vietnamese uppercase with wide tracking hurts legibility, so keep it modest. */
     .eyebrow {
-        @apply text-xs font-semibold tracking-[0.18em] text-ember-600 uppercase;
+        @apply text-xs font-semibold tracking-[0.08em] text-ember-600 uppercase;
     }
 
     .btn {
@@ -219,4 +231,51 @@
     margin-top: 4px;
     font-weight: 600;
     color: var(--color-forest-700);
+}
+
+/* ------------------------------------------------------------------
+ * Camping atmosphere: topographic contours, pine ridge dividers and a
+ * subtle canvas texture. Decorative only (pointer-events: none).
+ * ------------------------------------------------------------------ */
+.bg-topo {
+    background-color: var(--color-ivory-100);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%232f5d46' stroke-opacity='.09' stroke-width='1.2'%3E%3Cpath d='M-20 60c40-30 80-30 120 0s80 30 120 0 80-30 120 0'/%3E%3Cpath d='M-20 100c40-24 80-24 120 0s80 24 120 0 80-24 120 0'/%3E%3Cpath d='M-20 140c40-34 80-34 120 0s80 34 120 0'/%3E%3Cpath d='M-20 180c40-20 80-20 120 0s80 20 120 0 80-20 120 0'/%3E%3Cellipse cx='170' cy='40' rx='34' ry='18'/%3E%3Cellipse cx='170' cy='40' rx='18' ry='9'/%3E%3Cellipse cx='50' cy='210' rx='40' ry='16'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.bg-topo-dark {
+    background-color: var(--color-forest-900);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23f7f2e8' stroke-opacity='.06' stroke-width='1.2'%3E%3Cpath d='M-20 60c40-30 80-30 120 0s80 30 120 0 80-30 120 0'/%3E%3Cpath d='M-20 100c40-24 80-24 120 0s80 24 120 0 80-24 120 0'/%3E%3Cpath d='M-20 140c40-34 80-34 120 0s80 34 120 0'/%3E%3Cpath d='M-20 180c40-20 80-20 120 0s80 20 120 0 80-20 120 0'/%3E%3Cellipse cx='170' cy='40' rx='34' ry='18'/%3E%3Cellipse cx='50' cy='210' rx='40' ry='16'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Pine ridge silhouette used between sections. Colour comes from `color`. */
+.pine-ridge {
+    display: block;
+    width: 100%;
+    height: 56px;
+    color: var(--color-forest-900);
+    pointer-events: none;
+}
+
+/* Horizontal scroller for card rows on small screens. */
+.scroll-row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(16rem, 80%);
+    gap: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    padding-bottom: .25rem;
+}
+
+.scroll-row > * {
+    scroll-snap-align: start;
+}
+
+@media (min-width: 640px) {
+    .scroll-row { grid-auto-columns: minmax(16rem, 45%); }
+}
+
+@media (min-width: 1024px) {
+    .scroll-row { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
 }

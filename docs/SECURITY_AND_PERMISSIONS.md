@@ -45,7 +45,7 @@ to permissions is defined once in `UserRole::permissions()`. Policies call
 | `reports.branch` | ✔ | own | |
 | `reports.global` — cross-branch revenue/comparison | ✔ | | |
 | `audit.view` | ✔ | | |
-| `settings.manage` — payment methods, platform settings | ✔ | | |
+| `settings.manage` — payment methods, platform settings, homepage banners | ✔ | | |
 
 "own" = only records whose `branch_id` is in `User::accessibleBranchIds()`.
 Staff see only the customer fields needed for fulfilment (name, phone,

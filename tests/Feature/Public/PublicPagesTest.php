@@ -34,15 +34,18 @@ final class PublicPagesTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('Wake up in the pines', false)
+            ->assertSee('<html lang="vi"', false)
+            ->assertSee('Tìm chỗ trống')
             ->assertSee('Campe Đà Lạt Pine Hill')
             ->assertSee('Lâm Đồng')
-            ->assertDontSee('Verified stays, in their words'); // no reviews exist: section hidden, nothing fabricated
+            ->assertSee('Săn mây Đà Lạt, ngủ giữa rừng thông') // admin-managed banner
+            ->assertSee('Lều glamping') // translated stay type shortcut
+            ->assertDontSee('Khách đã ở nói gì'); // no reviews exist: section hidden, nothing fabricated
     }
 
     public function test_destinations_pages_and_province_filter(): void
     {
-        $this->get('/destinations')->assertOk()->assertSee('Find your Campe');
+        $this->get('/destinations')->assertOk()->assertSee('Tìm điểm cắm trại của bạn');
 
         $lamDong = Province::query()->where('code', '68')->firstOrFail();
         $this->get("/destinations/{$lamDong->slug}")
@@ -56,7 +59,7 @@ final class PublicPagesTest extends TestCase
     {
         $empty = Province::query()->where('code', '04')->firstOrFail(); // Cao Bằng has no demo branch
 
-        $this->get("/destinations/{$empty->slug}")->assertOk()->assertSee('No Campe in Cao Bằng yet');
+        $this->get("/destinations/{$empty->slug}")->assertOk()->assertSee('Chưa có Campe tại Cao Bằng');
     }
 
     public function test_explorer_search_and_filters(): void
@@ -81,7 +84,7 @@ final class PublicPagesTest extends TestCase
             ->assertSee('"@type":"Campground"', false)
             ->assertSee('Explore in 3D')
             ->assertSee('Book a stay')
-            ->assertSee('Bell glamping tent')
+            ->assertSee('Lều chuông glamping')
             ->assertSee('Cà phê sữa đá');
     }
 
@@ -105,7 +108,7 @@ final class PublicPagesTest extends TestCase
             ->assertOk()
             ->assertSee('Demonstration scene')
             ->assertSee('campeExperience', false)
-            ->assertSee('Sunrise viewpoint');
+            ->assertSee('Điểm ngắm bình minh');
 
         $this->assertStringNotContainsString('storage/app', $response->getContent());
     }
@@ -114,8 +117,8 @@ final class PublicPagesTest extends TestCase
     {
         $branch = $this->branch();
 
-        $this->get("/branches/{$branch->slug}/rooms")->assertOk()->assertSee('Choose your dates');
-        $this->get("/branches/{$branch->slug}/menu")->assertOk()->assertSee('Highland cold brew');
+        $this->get("/branches/{$branch->slug}/rooms")->assertOk()->assertSee('Chọn ngày ở của bạn');
+        $this->get("/branches/{$branch->slug}/menu")->assertOk()->assertSee('Cold brew cao nguyên');
         $this->get('/policies')->assertOk();
         $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml')->assertSee(route('branches.show', $branch));
         $this->get('/robots.txt')->assertOk()->assertSee('Disallow: /');

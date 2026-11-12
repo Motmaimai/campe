@@ -95,6 +95,12 @@ type are serialized; different types proceed in parallel.
 | `scene_hotspots` | Positioned points of interest (`kind`), optionally linked to an accommodation type/unit (`NULL ON DELETE`). |
 | `reviews` | One per reservation (`UNIQUE reservation_id`) so every review is from a verified, checked-out stay; published only after moderation. |
 
+## Content
+
+| Table | Purpose / key constraints |
+|---|---|
+| `hero_banners` | Homepage carousel slides managed by Super Admins: image (public disk), alt text, title/subtitle/eyebrow, optional CTA (only `/path` or `https://` links, enforced by `HeroBannerService`), `is_active` plus optional `starts_at`/`ends_at` window, `sort_order`. Up to 6 live banners rotate; with none, an illustrated slide is shown. |
+
 ## Framework tables
 `users` (+ `phone`, `role`, `is_active`), `password_reset_tokens`,
 `sessions`, `cache`, `jobs`, `failed_jobs`, `job_batches` from the Laravel

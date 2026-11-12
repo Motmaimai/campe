@@ -8,6 +8,7 @@ use App\Enums\Payment\PaymentMethod;
 use App\Models\AccommodationType;
 use App\Models\Branch;
 use App\Models\BranchScene;
+use App\Models\HeroBanner;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -53,6 +54,7 @@ final class AdminPagesRenderTest extends TestCase
             '/admin/reviews',
             '/admin/users', '/admin/users/create',
             '/admin/provinces', '/admin/amenities', '/admin/menu-categories', '/admin/audit-logs',
+            '/admin/hero-banners', '/admin/hero-banners/create', '/admin/hero-banners/'.HeroBanner::query()->value('id').'/edit',
             '/admin/reports',
         ];
     }

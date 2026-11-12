@@ -33,6 +33,16 @@ final class DestinationExplorer extends Component
     #[Url(as: 'stay', except: '')]
     public string $kind = '';
 
+    /** Stay dates carried from the search bar into "see availability" links (validated on the rooms page). */
+    #[Url(as: 'check_in', except: '')]
+    public string $checkIn = '';
+
+    #[Url(as: 'check_out', except: '')]
+    public string $checkOut = '';
+
+    #[Url(except: 2)]
+    public int $guests = 2;
+
     public function mount(?Province $province = null): void
     {
         if ($province !== null) {
@@ -55,8 +65,20 @@ final class DestinationExplorer extends Component
 
     public function clearFilters(): void
     {
-        $this->reset(['search', 'amenityIds', 'kind']);
+        $this->reset(['search', 'amenityIds', 'kind', 'checkIn', 'checkOut']);
         $this->resetPage();
+    }
+
+    /** @return array<string, string|int> */
+    private function stayQuery(): array
+    {
+        $valid = fn (string $d): bool => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1;
+
+        if (! $valid($this->checkIn) || ! $valid($this->checkOut)) {
+            return [];
+        }
+
+        return ['check_in' => $this->checkIn, 'check_out' => $this->checkOut, 'guests' => max(1, min($this->guests, 20))];
     }
 
     public function render(BranchService $branches, ProvinceService $provinces): View
@@ -76,7 +98,12 @@ final class DestinationExplorer extends Component
             'province' => $province,
             'provincesByRegion' => $allProvinces->filter(fn (Province $p) => $p->public_branches_count > 0)->groupBy(fn (Province $p) => $p->region->getLabel()),
             'amenities' => Amenity::query()->forBranches()->whereHas('branches')->orderBy('name')->get(['id', 'name']),
-            'kinds' => AccommodationKind::cases(),
+            'kindOptions' => [
+                ['value' => '', 'label' => __('Tất cả loại chỗ ở')],
+                ...array_map(fn (AccommodationKind $k) => ['value' => $k->value, 'label' => __($k->getLabel())], AccommodationKind::cases()),
+            ],
+            'stayQuery' => $this->stayQuery(),
+            'minDate' => now((string) config('campe.display_timezone'))->toDateString(),
             'results' => $results,
             'markers' => $results->getCollection()
                 ->filter(fn ($b) => $b->latitude !== null && $b->longitude !== null)

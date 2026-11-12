@@ -7,7 +7,7 @@
         <path d="M27 9.5c1.2 1.4 1.2 2.6 0 4M30.5 9.5c1.2 1.4 1.2 2.6 0 4" class="{{ $light ? 'stroke-forest-800' : 'stroke-ivory-100' }}" stroke-width="1.4" stroke-linecap="round" fill="none"/>
     </svg>
     <span class="leading-none">
-        <span class="block font-display text-xl font-semibold tracking-tight">Campe</span>
-        <span class="block text-[0.62rem] font-semibold tracking-[0.22em] uppercase opacity-70">Camping &amp; Coffee</span>
+        <span class="block font-display text-xl font-bold tracking-tight">Campe</span>
+        <span class="block text-[0.62rem] font-semibold tracking-[0.12em] uppercase opacity-75">{{ __('Cắm trại & Cà phê') }}</span>
     </span>
 </span>

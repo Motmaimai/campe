@@ -8,6 +8,7 @@ use App\Models\AccommodationType;
 use App\Models\Branch;
 use App\Models\BranchMenuItem;
 use App\Models\BranchScene;
+use App\Models\HeroBanner;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
@@ -44,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
             'accommodation_type' => AccommodationType::class,
             'branch_menu_item' => BranchMenuItem::class,
             'branch_scene' => BranchScene::class,
+            'hero_banner' => HeroBanner::class,
         ]);
 
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());

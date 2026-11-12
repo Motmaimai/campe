@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Branch;
 
+use App\Enums\Accommodation\AccommodationKind;
 use App\Enums\Accommodation\AccommodationStatus;
 use App\Enums\Branch\BranchStatus;
 use App\Enums\Review\ReviewStatus;
@@ -17,18 +18,42 @@ use Illuminate\Support\Collection;
 final class HighlightService
 {
     /** @return Collection<int, AccommodationType> one representative type per kind, cheapest first */
-    public function stays(int $limit = 4): Collection
+    public function stays(int $limit = 8): Collection
     {
         return AccommodationType::query()
             ->where('status', AccommodationStatus::Active)
             ->whereHas('branch', fn (Builder $q) => $q->where('status', BranchStatus::Active))
             ->whereHas('sellableUnits')
-            ->with('branch:id,name,slug')
+            ->with(['branch:id,name,slug,province_id', 'branch.province:id,name', 'amenities:id,name'])
+            ->orderBy('sort_order')
             ->orderBy('base_price')
-            ->get()
-            ->unique(fn (AccommodationType $t) => $t->kind->value)
-            ->take($limit)
-            ->values();
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * Stay types that are actually bookable somewhere, with how many listings each has.
+     *
+     * @return list<array{kind: AccommodationKind, count: int}>
+     */
+    public function stayKinds(): array
+    {
+        $counts = AccommodationType::query()
+            ->where('status', AccommodationStatus::Active)
+            ->whereHas('branch', fn (Builder $q) => $q->where('status', BranchStatus::Active))
+            ->whereHas('sellableUnits')
+            ->selectRaw('kind, COUNT(*) as total')
+            ->groupBy('kind')
+            ->pluck('total', 'kind');
+
+        $kinds = [];
+        foreach (AccommodationKind::cases() as $kind) {
+            if (($counts[$kind->value] ?? 0) > 0) {
+                $kinds[] = ['kind' => $kind, 'count' => (int) $counts[$kind->value]];
+            }
+        }
+
+        return $kinds;
     }
 
     /** @return Collection<int, Product> shared catalog drinks that at least one branch currently offers */

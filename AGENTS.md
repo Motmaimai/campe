@@ -48,7 +48,20 @@ rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
 - Branch selects use `BranchScope::options($user)` and are hidden/disabled
   for single-branch users; Services re-check the value.
 
+### Language
+- The public site is Vietnamese (`APP_LOCALE=vi`, set per request by
+  `UsePublicLocale`); the admin panel stays English (`UseAdminLocale`,
+  persistent panel middleware). Write public copy as `__('Vietnamese text')`
+  and pass enum labels through `__()`; their translations live in
+  `lang/vi.json`.
+- Typography is Be Vietnam Pro. Keep heading line-height ≥ 1.2 so stacked
+  diacritics (Ữ, Ặ, Ỗ) never clip, and avoid wide letter-spacing on
+  uppercase Vietnamese.
+
 ### Blade / frontend
+- Never use a native `<select>` on the public site: use `<x-ui.select>`
+  (accessible combobox; `name` for forms, `wire:model` for Livewire) and
+  `<x-ui.guest-picker>`.
 - Use the components in `resources/views/components` (`x-button`,
   `x-badge`, `x-input`, `x-empty-state`, …) and tokens defined in
   `resources/css/app.css`. Do not hard-code hex colors in templates.

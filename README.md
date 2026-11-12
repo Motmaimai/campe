@@ -84,6 +84,13 @@ same verification and idempotency pipeline a real provider would use. The
 sandbox refuses to run when `APP_ENV=production`. Bank transfers are confirmed
 by an admin with **Payments → Record as received**.
 
+### Language
+
+The public website is Vietnamese (`APP_LOCALE=vi`); strings and enum labels go
+through `__()` with translations in `lang/vi.json`. The admin panel stays in
+English (`CAMPE_ADMIN_LOCALE=en`). Homepage banners are managed by Super
+Admins under **Admin → Platform → Homepage banners**.
+
 ## Everyday commands
 
 ```bash

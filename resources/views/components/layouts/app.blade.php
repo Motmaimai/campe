@@ -1,14 +1,15 @@
 @props([
     'title' => null,
-    'description' => 'Campe — premium camping and coffee destinations across Vietnam. Explore branches in 3D, book tents and cabins, and order drinks to your campsite.',
+    'description' => 'Campe — điểm đến cắm trại và cà phê trên khắp Việt Nam. Tham quan 3D, đặt lều, nhà gỗ, glamping và gọi đồ uống tới tận khu cắm trại.',
     'canonical' => null,
     'ogImage' => null,
     'noindex' => false,
     'overlayHeader' => false,
+    'headerVariant' => 'light',
 ])
 @php
     $brand = config('campe.brand.name');
-    $fullTitle = $title ? "{$title} · {$brand}" : "{$brand} — Camping & Coffee in Vietnam";
+    $fullTitle = $title ? "{$title} · {$brand}" : "{$brand} — ".__('Đặt chỗ cắm trại & glamping tại Việt Nam');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth">
@@ -27,6 +28,7 @@
     <meta property="og:description" content="{{ $description }}">
     <meta property="og:url" content="{{ $canonical ?? url()->current() }}">
     <meta property="og:type" content="website">
+    <meta property="og:locale" content="{{ str_replace('-', '_', app()->getLocale()) === 'vi' ? 'vi_VN' : app()->getLocale() }}">
     @if ($ogImage)
         <meta property="og:image" content="{{ $ogImage }}">
     @endif
@@ -38,9 +40,9 @@
     {{ $head ?? '' }}
 </head>
 <body class="min-h-screen flex flex-col" style="--site-header-h: {{ config('campe.demo_mode') ? '6.25rem' : '4.5rem' }}">
-    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] btn btn-light">Skip to content</a>
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] btn btn-light">{{ __('Bỏ qua đến nội dung') }}</a>
 
-    <x-site.header :overlay="$overlayHeader" />
+    <x-site.header :overlay="$overlayHeader" :variant="$headerVariant" />
 
     <main id="main" class="flex-1" tabindex="-1">
         @if (session('status'))

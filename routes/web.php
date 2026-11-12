@@ -6,6 +6,7 @@ use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\Public\BranchController;
 use App\Http\Controllers\Public\DestinationController;
 use App\Http\Controllers\Public\HomeController;
+use App\Http\Controllers\Public\SearchController;
 use App\Http\Controllers\Public\SitemapController;
 use Illuminate\Support\Facades\Route;
 
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Route;
 | Public website
 */
 Route::get('/', HomeController::class)->name('home');
+Route::get('/search', SearchController::class)->name('search');
 Route::get('/destinations', [DestinationController::class, 'index'])->name('destinations.index');
 Route::get('/destinations/{province:slug}', [DestinationController::class, 'province'])->name('destinations.province');
 Route::get('/branches/{branch:slug}', [BranchController::class, 'show'])->name('branches.show');

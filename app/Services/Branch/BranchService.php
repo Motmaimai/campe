@@ -155,12 +155,41 @@ final class BranchService
     {
         return Branch::query()
             ->publiclyVisible()
-            ->with(['province', 'scene:id,branch_id,status,environment'])
+            ->with(['province', 'scene:id,branch_id,status,environment', 'amenities:id,name'])
             ->withMin(['accommodationTypes as from_price' => fn (Builder $q) => $q->active()], 'base_price')
+            ->withCount(['accommodationTypes as stay_count' => fn (Builder $q) => $q->active()])
             ->orderByDesc('is_featured')
             ->orderBy('sort_order')
             ->limit($limit)
             ->get();
+    }
+
+    /**
+     * Options for the destination dropdown: provinces with public branches, then the branches.
+     * Values are "p:{province-slug}" or "b:{branch-slug}" (resolved by SearchController).
+     *
+     * @return list<array{value: string, label: string, group: string, hint: string}>
+     */
+    public function destinationOptions(): array
+    {
+        $provinces = $this->provinces->withBranches();
+        $branches = Branch::query()->publiclyVisible()->with('province:id,name')->orderBy('name')->get(['id', 'name', 'slug', 'province_id']);
+
+        $options = [];
+        foreach ($provinces as $province) {
+            $options[] = [
+                'value' => 'p:'.$province->slug,
+                'label' => $province->name,
+                'group' => __('Tỉnh / thành phố'),
+                'hint' => trans_choice(':count điểm đến', $province->public_branches_count, ['count' => $province->public_branches_count]),
+            ];
+        }
+
+        foreach ($branches as $branch) {
+            $options[] = ['value' => 'b:'.$branch->slug, 'label' => $branch->name, 'group' => __('Điểm đến Campe'), 'hint' => $branch->province->name];
+        }
+
+        return $options;
     }
 
     /** Loads everything the public branch page renders, in a fixed number of queries. */
