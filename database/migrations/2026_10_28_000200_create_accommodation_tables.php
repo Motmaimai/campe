@@ -63,7 +63,8 @@ return new class extends Migration
             $table->smallInteger('priority')->default(0);
             $table->timestamps();
 
-            $table->index(['accommodation_type_id', 'starts_on', 'ends_on']);
+            // Explicit name: the generated one is 65 characters, over MySQL/MariaDB's 64-character limit.
+            $table->index(['accommodation_type_id', 'starts_on', 'ends_on'], 'accommodation_rates_type_dates_index');
         });
     }
 

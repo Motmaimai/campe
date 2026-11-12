@@ -47,6 +47,10 @@ composer dev
 `composer dev` runs the web server, queue worker, log tail and Vite together.
 Open http://localhost:8000. The admin is at http://localhost:8000/admin.
 
+If a migration ever stops halfway on MySQL (MySQL can't roll back DDL, so
+the tables created before the failure remain), reset the local database with
+`php artisan migrate:fresh --seed`. Never do this on production data.
+
 ### Demo data and accounts (non-production only)
 
 `php artisan migrate --seed` always seeds master data (Vietnam's 34

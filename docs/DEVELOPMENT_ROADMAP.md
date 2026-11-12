@@ -49,9 +49,10 @@ known limits, ⬜ not started.
 - Half-open date intervals, per-night pricing (seasonal/special-date/weekday
   rates), type-level inventory with row locking, unit assignment with overlap
   checks, holds with expiry, cancellation, check-in/out, no-show.
-- 🟡 Concurrency is enforced with `SELECT … FOR UPDATE`. The test suite runs on
-  SQLite (which ignores row locks), so the race is tested as a stale-read
-  scenario. Before launch, run a real parallel booking test against MySQL.
+- ✅ Concurrency: row lock first, then locking inventory reads. Proven by
+  `ConcurrentBookingTest`, which races 8 PHP processes for the last unit on
+  MySQL/MariaDB (CI MySQL job). The first real-database run exposed an
+  overbooking bug under REPEATABLE READ (all requests succeeded); now fixed.
 
 ## Milestone 7: Beverage ordering ✅
 - Shared catalog + branch-exclusive products, variants, modifier rules,
@@ -80,7 +81,7 @@ known limits, ⬜ not started.
 1. Production payment provider adapter + webhook signature tests.
 2. Vietnamese localization (`lang/vi`), with Vietnamese as the default locale.
 3. Real photography and responsive image variants (e.g. a CDN image service).
-4. MySQL concurrency test for parallel bookings; load test the order queue.
+4. Load test the order queue and booking endpoints.
 5. Larastan at level 6+, and Playwright E2E tests in CI.
 6. Staff notifications for new orders (Filament database notifications or
    broadcasting) to complement the 10-second polling queue.

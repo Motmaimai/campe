@@ -89,7 +89,7 @@ resources/
 | Money | `decimal(12,2)` columns, cast to string, arithmetic via `App\Support\Money` (integer minor units). Currency `VND`. |
 | Time | Stored in UTC (`APP_TIMEZONE=UTC`). Each branch has `timezone` (default `Asia/Ho_Chi_Minh`); business dates (check-in, "today's orders") are computed in the branch timezone. Reservation dates are `DATE` columns (no time). |
 | Date intervals | Stays are half-open `[check_in, check_out)`; nights = `check_out − check_in`. |
-| Inventory | Per accommodation type: sellable units = units with status `active`. Occupancy = Σ `reservation_nights.quantity` for active reservations. Booking locks the `accommodation_types` row (`SELECT … FOR UPDATE`) to serialize concurrent bookings of the same type. |
+| Inventory | Per accommodation type: sellable units = units with status `active`. Occupancy = Σ `reservation_nights.quantity` for active reservations. Booking locks the `accommodation_types` row (`SELECT … FOR UPDATE`) as its first statement to serialize concurrent bookings of the same type, and re-reads inventory with locking reads (`LOCK IN SHARE MODE`) so REPEATABLE READ snapshots can't hide bookings committed while it waited. Verified by `ConcurrentBookingTest` (parallel processes, MySQL/MariaDB only). |
 | Idempotency | Reservations and orders carry a client-generated `idempotency_key` unique per user; webhooks are de-duplicated by `(provider, event_id)`. |
 | Authorization | Laravel Policies + a central permission matrix (`UserRole::permissions()`); branch scope via `User::accessibleBranchIds()` applied in Services and Filament queries. |
 | Payments | `PaymentGateway` contract; gateways registered in `config/campe.php`. A `sandbox` gateway exists for development only and refuses to run in production. |

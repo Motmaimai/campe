@@ -101,6 +101,13 @@ final class DemoSeeder extends Seeder
      */
     private function banners(): void
     {
+        // GD is often disabled on Windows PHP builds; banners are optional demo content.
+        if (! function_exists('imagecreatetruecolor')) {
+            $this->command?->warn('PHP GD extension not enabled: skipping demo banners (add them in Admin → Homepage banners).');
+
+            return;
+        }
+
         $slides = [
             ['demo-dalat', 'Dữ liệu demo · Mùa săn mây', 'Săn mây Đà Lạt, ngủ giữa rừng thông', 'Lều glamping có lò sưởi, cà phê Arabica Cầu Đất pha phin mỗi sáng.', 'Xem chỗ trống', '/branches/campe-da-lat-pine-hill/rooms', [[0xF3, 0xE3, 0xCF], [0x2F, 0x5D, 0x46], [0x7F, 0x9F, 0x86]]],
             ['demo-phuquoc', 'Dữ liệu demo · Glamping biển', 'Hoàng hôn trên đồi cát Phú Quốc', 'Nhà vòm hướng biển, cà phê muối và lửa trại trên cát.', 'Khám phá điểm đến', '/branches/campe-phu-quoc-sand-dunes', [[0xE9, 0xC9, 0xA9], [0x3A, 0x4A, 0x35], [0xB7, 0xA5, 0x8F]]],

@@ -10,6 +10,8 @@ MySQL 8 / MariaDB in production (InnoDB, `utf8mb4`). Migrations live in
   `ENUM`, so adding a state is a code change, not a table rebuild).
 - Public identifiers: `slug` (branches, provinces) or `code` (reservations,
   orders, payments `reference`). Numeric ids never appear in public URLs.
+- Index and constraint names must fit MySQL's 64-character limit; long
+  composite indexes get explicit names (e.g. `accommodation_rates_type_dates_index`).
 - Deletion policy is explicit per foreign key (see tables). Anything with
   financial history uses `RESTRICT`; branches are deactivated, not deleted.
 

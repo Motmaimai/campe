@@ -81,6 +81,11 @@ final class ReservationService
         PaymentMethod $method,
         string $idempotencyKey,
     ): Reservation {
+        // The lock must be the first statement: it serializes bookings of this type,
+        // and no snapshot read happens before it (see RoomInventoryService on isolation).
+        /** @var AccommodationType $type */
+        $type = AccommodationType::query()->whereKey($type->id)->lockForUpdate()->firstOrFail();
+
         $existing = Reservation::query()
             ->where('user_id', $customer->id)
             ->where('idempotency_key', $idempotencyKey)
@@ -90,8 +95,6 @@ final class ReservationService
             return $existing;
         }
 
-        /** @var AccommodationType $type */
-        $type = AccommodationType::query()->whereKey($type->id)->lockForUpdate()->firstOrFail();
         $branch = $type->branch;
 
         if (! $branch->isBookable()) {
@@ -116,7 +119,7 @@ final class ReservationService
             throw new AccommodationUnavailable("Online bookings are limited to {$maxUnits} units. Please contact the branch for groups.");
         }
 
-        $available = $this->inventory->availableUnits($type, $period);
+        $available = $this->inventory->availableUnits($type, $period, locking: true);
 
         if ($available < $quantity) {
             throw new AccommodationUnavailable($available === 0
@@ -200,7 +203,7 @@ final class ReservationService
             $type = AccommodationType::query()->whereKey($reservation->accommodation_type_id)->lockForUpdate()->firstOrFail();
             $period = StayPeriod::fromStored($reservation->check_in, $reservation->check_out);
 
-            if ($this->inventory->availableUnits($type, $period, $reservation->id) >= $reservation->quantity) {
+            if ($this->inventory->availableUnits($type, $period, $reservation->id, locking: true) >= $reservation->quantity) {
                 $this->confirm($reservation);
 
                 return;
@@ -354,7 +357,7 @@ final class ReservationService
             AccommodationType::query()->whereKey($reservation->accommodation_type_id)->lockForUpdate()->first();
 
             $free = $this->inventory
-                ->freeUnits($reservation->accommodationType, StayPeriod::fromStored($reservation->check_in, $reservation->check_out), $reservation->id)
+                ->freeUnits($reservation->accommodationType, StayPeriod::fromStored($reservation->check_in, $reservation->check_out), $reservation->id, locking: true)
                 ->modelKeys();
 
             foreach ($unitIds as $unitId) {
@@ -416,10 +419,13 @@ final class ReservationService
 
     private function autoAssignUnits(Reservation $reservation): void
     {
+        AccommodationType::query()->whereKey($reservation->accommodation_type_id)->lockForUpdate()->first();
+
         $free = $this->inventory->freeUnits(
             $reservation->accommodationType,
             StayPeriod::fromStored($reservation->check_in, $reservation->check_out),
             $reservation->id,
+            locking: true,
         );
 
         if ($free->count() < $reservation->quantity) {

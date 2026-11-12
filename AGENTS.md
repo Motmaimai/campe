@@ -87,6 +87,15 @@ rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
   `resources/views/filament/admin-styles.blade.php`.
 - **MapLibre's worker must be bundled explicitly** (`?worker&url` +
   `setWorkerUrl`, see `resources/js/map/branch-map.js`).
+- **MySQL/MariaDB identifiers max out at 64 characters.** Laravel's generated
+  index/foreign-key names (`table_col1_col2_index`) can exceed that; SQLite
+  doesn't care, so tests won't warn you. Name long composite indexes
+  explicitly. CI's MySQL job runs every migration.
+- **REPEATABLE READ snapshots**: under MySQL's default isolation a plain read
+  sees the snapshot taken at the transaction's *first* read, even after you
+  acquire a lock. Inventory checks inside a lock must use locking reads
+  (`RoomInventoryService` `locking: true`) and the lock should be the first
+  statement. `ConcurrentBookingTest` races real processes on MySQL to prove it.
 - **Business dates**: compare `Branch::today()` (timezone-free date) with
   `DateOnly` columns; never compare a timezone-shifted midnight.
 
