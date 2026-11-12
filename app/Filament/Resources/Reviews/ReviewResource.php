@@ -9,6 +9,7 @@ use App\Filament\NavigationGroup;
 use App\Filament\Resources\Reviews\Pages\ListReviews;
 use App\Filament\Support\DomainAction;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Review;
 use App\Services\Review\ReviewService;
 use BackedEnum;
@@ -23,6 +24,7 @@ use UnitEnum;
 class ReviewResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
 
     protected static ?string $modelLabel = 'đánh giá';
 

@@ -45,7 +45,7 @@ to permissions is defined once in `UserRole::permissions()`. Policies call
 | `reports.branch` | ✔ | own | |
 | `reports.global` — cross-branch revenue/comparison | ✔ | | |
 | `audit.view` | ✔ | | |
-| `settings.manage` — payment methods, platform settings, homepage banners | ✔ | | |
+| `settings.manage` — payment settings, email templates, Telegram channels, platform settings, homepage banners | ✔ | | |
 
 "own" = only records whose `branch_id` is in `User::accessibleBranchIds()`.
 Staff see only the customer fields needed for fulfilment (name, phone,
@@ -90,6 +90,11 @@ from staff in the admin UI.
 | Payment truth | Only `PaymentService::markSucceeded()` sets a payment to `succeeded`, called from a verified webhook or an authorized offline-recording action. Return URLs only display status. |
 | Concurrency | Transactions + `lockForUpdate()` on the accommodation type (bookings) and on the payment row (webhooks). |
 | Errors | `APP_DEBUG=false` in production; domain exceptions render user-safe messages. |
+| Stay folio & desk payments | Recording money at the desk (`PaymentService::recordDeskPayment`) needs `payments.record_offline` + branch access (Branch Admin and above; **Staff cannot**). Check-out is refused while the folio has a balance; only a user who can record payments may override, and it is audit-logged. Surcharges/discounts need `reservations.manage`. |
+| Online check-in/out | Customers only *request*; staff (`reservations.check_in`) complete check-in/out after verifying ID. Requests are owner-only and time-boxed (from the day before arrival). |
+| Invoices | `/invoices/{stay|order}/{code}`: the owner, or staff with view permission for that branch; anyone else gets 404. PDFs are internal service invoices, not tax e-invoices. |
+| Email templates | Data, not code: `{{var}}` substitution only, sanitized HTML, escaped values, unknown variables rejected. Password-reset links are never logged or queued. Super Admin edits; Branch Admins see/retry their branch's delivery log. |
+| Telegram | Bot token encrypted, never shown again or serialized; errors scrub the token; messages contain a masked phone and no email/notes. Super Admin only. |
 | Payment settings | VietQR account and SePay API key are stored encrypted (`encrypted:array`, APP_KEY) in `payment_settings`; only `settings.manage` (Super Admin) can view/change them; the key is never echoed back to the form or written to the audit log. |
 | Secrets | `.env` only; `.env.example` contains no real values. Sandbox gateway refuses to run when `APP_ENV=production`. |
 | Audit | Branch create/update/status, user role/branch changes, offline payments, refunds, reservation/order cancellations by staff. |

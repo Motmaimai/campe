@@ -11,6 +11,7 @@ use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Support\DomainAction;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Branch;
 use App\Models\User;
 use App\Services\Staff\BranchStaffService;
@@ -40,6 +41,8 @@ use UnitEnum;
  */
 class UserResource extends Resource
 {
+    use SentenceCaseLabels;
+
     protected static ?string $modelLabel = 'người dùng';
 
     protected static ?string $pluralModelLabel = 'người dùng';

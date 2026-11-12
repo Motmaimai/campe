@@ -49,11 +49,12 @@ rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
   for single-branch users; Services re-check the value.
 
 ### Language
-- The public site is Vietnamese (`APP_LOCALE=vi`, set per request by
-  `UsePublicLocale`); the admin panel stays English (`UseAdminLocale`,
-  persistent panel middleware). Write public copy as `__('Vietnamese text')`
-  and pass enum labels through `__()`; their translations live in
-  `lang/vi.json`.
+- The public site **and the admin** are Vietnamese (`CAMPE_PUBLIC_LOCALE=vi`,
+  `CAMPE_ADMIN_LOCALE=vi`). Enum `getLabel()` returns Vietnamese; public copy is
+  `__('Vietnamese text')`; Filament labels are written in Vietnamese (auto
+  labels go through `translateLabel()` + `lang/vi.json`). Resources use
+  `SentenceCaseLabels` and set `$modelLabel`/`$pluralModelLabel`/`$navigationLabel`.
+  See `docs/VIETNAMESE_LOCALIZATION.md`.
 - Typography is Be Vietnam Pro. Keep heading line-height ≥ 1.2 so stacked
   diacritics (Ữ, Ặ, Ỗ) never clip, and avoid wide letter-spacing on
   uppercase Vietnamese.
@@ -113,6 +114,15 @@ rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
   `config()`. In tests the migration imports the phpunit VietQR env into a row,
   so change settings via `PaymentSettingsService` and then
   `$this->app->forgetScopedInstances()`.
+- **Customer and staff notifications go through `ActivityOccurred`.** Dispatch
+  it from the Service (it fires after commit); email (`EmailService`) and
+  Telegram (`TelegramService`) listeners queue deliveries with a unique dedupe
+  key. Never call `Mail::` / Telegram directly from Services or Livewire.
+- **Money owed on a stay comes from `FolioService`** (room + orders charged to
+  the stay + surcharges − discounts − captured payments). Never sum payments
+  ad hoc in views.
+- **Sticky bottom bars** use `bottom-(--bottom-nav-h)` so they sit above the
+  mobile bottom navigation, and must not cover the form the user has to fill.
 - **Business dates**: compare `Branch::today()` (timezone-free date) with
   `DateOnly` columns; never compare a timezone-shifted midnight.
 

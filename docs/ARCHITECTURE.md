@@ -95,8 +95,12 @@ resources/
 | Payments | `PaymentGateway` contract; gateways registered in `config/campe.php`. A `sandbox` gateway exists for development only and refuses to run in production. |
 | Audit | `AuditLogger` writes `audit_logs` rows for financial, permission and branch-configuration changes. |
 | Caching | Only anonymous, public, branch-agnostic reads (province list with counts) are cached, with explicit invalidation by `BranchService`. Nothing user-specific is cached. |
-| Queues | Notifications are queued (`ShouldQueue`). Default connection `database`. |
-| Scheduler | `reservations:expire-holds` and `orders:expire-unpaid` run every minute. Availability queries also ignore expired holds, so correctness does not depend on the scheduler. |
+| Payments (cont.) | Gateway settings live in `payment_settings` (encrypted; default + per-branch VietQR accounts), merged over `config/campe.php` by `PaymentGatewayManager`. Every amount collected is its own `payments` row (`purpose` initial / balance / desk) with a dynamic VietQR. |
+| Stay folio | `FolioService` derives what a stay owes (room + orders charged to the stay + `stay_charges` − discounts − captured payments). Check-out requires a settled folio. Invoices (`invoices`) are immutable snapshots re-issued when figures change; PDFs via dompdf. |
+| Notifications | Services dispatch `ActivityOccurred` (after commit). Listeners create `email_logs` / `telegram_messages` rows with unique dedupe keys and queue `SendTemplatedEmail` / `SendTelegramMessage` (retry with back-off; admin retry). Email content comes from editable `email_templates` (data-only rendering). |
+| Queues | Email and Telegram deliveries are queued. Default connection `database`; run a worker in production. |
+| Scheduler | `reservations:expire-holds` and `orders:expire-unpaid` run every minute; `campe:stay-reminders` hourly 7:00–20:00. Availability queries also ignore expired holds, so correctness does not depend on the scheduler. |
+| Language | Public site and admin are Vietnamese (see `VIETNAMESE_LOCALIZATION.md`). |
 
 ## Frontend architecture
 - Blade layouts: `layouts/app` (public), with component library under

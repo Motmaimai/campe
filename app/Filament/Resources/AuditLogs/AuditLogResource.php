@@ -6,6 +6,7 @@ namespace App\Filament\Resources\AuditLogs;
 
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\AuditLogs\Pages\ListAuditLogs;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Support\AuditLabels;
@@ -23,6 +24,8 @@ use UnitEnum;
 
 class AuditLogResource extends Resource
 {
+    use SentenceCaseLabels;
+
     protected static ?string $modelLabel = 'nhật ký';
 
     protected static ?string $pluralModelLabel = 'nhật ký thao tác';

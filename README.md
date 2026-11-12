@@ -121,11 +121,19 @@ admin.
   minutes, and VietQR drink orders wait 30 minutes for a Branch Admin to
   confirm the transfer before they are cancelled.
 
+### Operations upgrade docs
+
+Audit and plan: `docs/PROJECT_AUDIT.md`, `docs/IMPLEMENTATION_PLAN.md`.
+Handover: `docs/DEPLOYMENT_GUIDE.md` (queue worker, scheduler, SMTP, SePay,
+Telegram), `docs/PAYMENT_VIETQR.md` (VietQR, partial payments, invoices),
+`docs/EMAIL_SYSTEM.md`, `docs/TELEGRAM_INTEGRATION.md`,
+`docs/MOBILE_FIRST_UX.md`, `docs/VIETNAMESE_LOCALIZATION.md`.
+
 ### Language
 
 The public website is Vietnamese (`APP_LOCALE=vi`); strings and enum labels go
-through `__()` with translations in `lang/vi.json`. The admin panel stays in
-English (`CAMPE_ADMIN_LOCALE=en`). Homepage banners are managed by Super
+through `__()` with translations in `lang/vi.json`. The admin panel is
+Vietnamese too (`CAMPE_ADMIN_LOCALE=vi`). Homepage banners are managed by Super
 Admins under **Admin → Platform → Homepage banners**.
 
 ## Everyday commands

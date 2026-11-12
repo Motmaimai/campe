@@ -9,6 +9,7 @@ use App\Filament\Resources\HeroBanners\Pages\CreateHeroBanner;
 use App\Filament\Resources\HeroBanners\Pages\EditHeroBanner;
 use App\Filament\Resources\HeroBanners\Pages\ListHeroBanners;
 use App\Filament\Support\DomainAction;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\HeroBanner;
 use App\Services\Content\HeroBannerService;
 use BackedEnum;
@@ -32,6 +33,8 @@ use UnitEnum;
 /** Homepage hero slides (Super Admin). Writes go through HeroBannerService. */
 class HeroBannerResource extends Resource
 {
+    use SentenceCaseLabels;
+
     protected static ?string $pluralModelLabel = 'banner trang chủ';
 
     protected static ?string $model = HeroBanner::class;

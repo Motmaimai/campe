@@ -12,6 +12,7 @@ use App\Filament\Resources\BranchScenes\Pages\EditBranchScene;
 use App\Filament\Resources\BranchScenes\Pages\ListBranchScenes;
 use App\Filament\Resources\BranchScenes\RelationManagers\HotspotsRelationManager;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Branch;
 use App\Models\BranchScene;
 use App\Support\BranchScope;
@@ -33,6 +34,7 @@ use UnitEnum;
 class BranchSceneResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
 
     protected static ?string $pluralModelLabel = 'trải nghiệm 3D';
 

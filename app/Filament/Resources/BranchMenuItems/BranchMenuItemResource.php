@@ -8,6 +8,7 @@ use App\Filament\NavigationGroup;
 use App\Filament\Resources\BranchMenuItems\Pages\ListBranchMenuItems;
 use App\Filament\Support\DomainAction;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\BranchMenuItem;
 use App\Services\Menu\MenuService;
 use App\Support\BranchScope;
@@ -28,6 +29,7 @@ use UnitEnum;
 class BranchMenuItemResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
 
     protected static ?string $pluralModelLabel = 'thực đơn chi nhánh';
 

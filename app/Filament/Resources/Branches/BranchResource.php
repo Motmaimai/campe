@@ -14,6 +14,7 @@ use App\Filament\Resources\Branches\RelationManagers\OpeningHoursRelationManager
 use App\Filament\Resources\Branches\Schemas\BranchForm;
 use App\Filament\Resources\Branches\Tables\BranchesTable;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Branch;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -25,6 +26,7 @@ use UnitEnum;
 class BranchResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
 
     protected static ?string $modelLabel = 'chi nhánh';
 

@@ -11,6 +11,7 @@ use App\Filament\Resources\EmailTemplates\Pages\CreateEmailTemplate;
 use App\Filament\Resources\EmailTemplates\Pages\EditEmailTemplate;
 use App\Filament\Resources\EmailTemplates\Pages\ListEmailTemplates;
 use App\Filament\Support\DomainAction;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\EmailTemplate;
 use App\Services\Notification\EmailRenderer;
 use App\Services\Notification\EmailService;
@@ -36,6 +37,8 @@ use UnitEnum;
 /** Editable customer email templates (Super Admin). Writes go through EmailTemplateService. */
 class EmailTemplateResource extends Resource
 {
+    use SentenceCaseLabels;
+
     protected static ?string $model = EmailTemplate::class;
 
     protected static ?string $modelLabel = 'mẫu email';

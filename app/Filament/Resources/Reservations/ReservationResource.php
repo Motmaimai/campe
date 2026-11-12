@@ -9,6 +9,7 @@ use App\Filament\NavigationGroup;
 use App\Filament\Resources\Reservations\Pages\ListReservations;
 use App\Filament\Resources\Reservations\Pages\ViewReservation;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Payment;
 use App\Models\Reservation;
 use App\Services\Stay\FolioService;
@@ -34,6 +35,7 @@ use UnitEnum;
 class ReservationResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
 
     protected static ?string $model = Reservation::class;
 

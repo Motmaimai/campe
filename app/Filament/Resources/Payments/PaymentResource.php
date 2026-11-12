@@ -10,6 +10,7 @@ use App\Filament\NavigationGroup;
 use App\Filament\Resources\Payments\Pages\ListPayments;
 use App\Filament\Support\DomainAction;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Reservation;
@@ -32,6 +33,7 @@ use UnitEnum;
 class PaymentResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
 
     protected static ?string $modelLabel = 'giao dịch';
 

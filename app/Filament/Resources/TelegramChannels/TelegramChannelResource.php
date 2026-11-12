@@ -11,6 +11,7 @@ use App\Filament\Resources\TelegramChannels\Pages\CreateTelegramChannel;
 use App\Filament\Resources\TelegramChannels\Pages\EditTelegramChannel;
 use App\Filament\Resources\TelegramChannels\Pages\ListTelegramChannels;
 use App\Filament\Support\DomainAction;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Branch;
 use App\Models\TelegramChannel;
 use App\Services\Notification\TelegramService;
@@ -34,6 +35,8 @@ use UnitEnum;
 /** Telegram bots/chats that receive staff notifications (Super Admin). */
 class TelegramChannelResource extends Resource
 {
+    use SentenceCaseLabels;
+
     protected static ?string $model = TelegramChannel::class;
 
     protected static ?string $modelLabel = 'kênh Telegram';

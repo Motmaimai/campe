@@ -32,7 +32,7 @@ class EditBranch extends EditRecord
             ->requiresConfirmation()
             ->visible(fn (Branch $record) => $record->status !== $status && auth()->user()->can('changeStatus', $record))
             ->action(function (Branch $record) use ($status): void {
-                DomainAction::run(fn () => app(BranchService::class)->changeStatus(auth()->user(), $record, $status), "Branch is now {$status->getLabel()}");
+                DomainAction::run(fn () => app(BranchService::class)->changeStatus(auth()->user(), $record, $status), "Chi nhánh chuyển sang: {$status->getLabel()}");
                 $this->refreshFormData(['status']);
             });
 

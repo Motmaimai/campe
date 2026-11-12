@@ -8,6 +8,7 @@ use App\Enums\Email\EmailStatus;
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\EmailLogs\Pages\ListEmailLogs;
 use App\Filament\Support\DomainAction;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\EmailLog;
 use App\Models\EmailTemplate;
 use App\Services\Notification\EmailService;
@@ -25,6 +26,8 @@ use UnitEnum;
 /** Delivery history with retry. Scoped to the viewer's branches. */
 class EmailLogResource extends Resource
 {
+    use SentenceCaseLabels;
+
     protected static ?string $model = EmailLog::class;
 
     protected static ?string $modelLabel = 'email đã gửi';

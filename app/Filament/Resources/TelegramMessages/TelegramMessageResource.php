@@ -9,6 +9,7 @@ use App\Enums\Notification\ActivityEvent;
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\TelegramMessages\Pages\ListTelegramMessages;
 use App\Filament\Support\DomainAction;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\TelegramMessage;
 use App\Services\Notification\TelegramService;
 use BackedEnum;
@@ -23,6 +24,8 @@ use UnitEnum;
 
 class TelegramMessageResource extends Resource
 {
+    use SentenceCaseLabels;
+
     protected static ?string $model = TelegramMessage::class;
 
     protected static ?string $modelLabel = 'tin nhắn Telegram';

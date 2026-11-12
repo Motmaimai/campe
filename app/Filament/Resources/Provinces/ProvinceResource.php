@@ -7,6 +7,7 @@ namespace App\Filament\Resources\Provinces;
 use App\Enums\Geography\Region;
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\Provinces\Pages\ManageProvinces;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Province;
 use App\Services\Branch\ProvinceService;
 use BackedEnum;
@@ -24,6 +25,8 @@ use UnitEnum;
 /** Official list (code is immutable). Labels/region/order are editable for display only. */
 class ProvinceResource extends Resource
 {
+    use SentenceCaseLabels;
+
     protected static ?string $modelLabel = 'tỉnh/thành';
 
     protected static ?string $pluralModelLabel = 'tỉnh/thành';

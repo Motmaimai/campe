@@ -11,6 +11,7 @@ use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Filament\Resources\Reservations\ReservationResource;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\Stay\FolioService;
@@ -33,6 +34,7 @@ use UnitEnum;
 class OrderResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
 
     protected static ?string $model = Order::class;
 

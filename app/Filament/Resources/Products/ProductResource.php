@@ -12,6 +12,7 @@ use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\RelationManagers\ModifierGroupsRelationManager;
 use App\Filament\Resources\Products\RelationManagers\VariantsRelationManager;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Product;
 use App\Support\BranchScope;
 use BackedEnum;
@@ -37,6 +38,7 @@ use UnitEnum;
 class ProductResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
 
     protected static ?string $modelLabel = 'món';
 

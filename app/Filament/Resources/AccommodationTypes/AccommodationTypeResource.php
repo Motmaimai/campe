@@ -13,6 +13,7 @@ use App\Filament\Resources\AccommodationTypes\Pages\ListAccommodationTypes;
 use App\Filament\Resources\AccommodationTypes\RelationManagers\RatesRelationManager;
 use App\Filament\Resources\AccommodationTypes\RelationManagers\UnitsRelationManager;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\AccommodationType;
 use App\Support\BranchScope;
 use BackedEnum;
@@ -35,6 +36,7 @@ use UnitEnum;
 class AccommodationTypeResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
 
     protected static ?string $pluralModelLabel = 'loại chỗ ở';
 

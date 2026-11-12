@@ -6,6 +6,7 @@ namespace App\Filament\Resources\MenuCategories;
 
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\MenuCategories\Pages\ManageMenuCategories;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\MenuCategory;
 use BackedEnum;
 use Filament\Actions\EditAction;
@@ -21,6 +22,8 @@ use UnitEnum;
 
 class MenuCategoryResource extends Resource
 {
+    use SentenceCaseLabels;
+
     protected static ?string $modelLabel = 'danh mục món';
 
     protected static ?string $pluralModelLabel = 'danh mục món';

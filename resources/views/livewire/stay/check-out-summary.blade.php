@@ -64,7 +64,8 @@
         @error('request')<p class="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{{ $message }}</p>@enderror
 
         @unless ($waiting)
-            <div class="sticky bottom-(--bottom-nav-h) z-10 -mx-5 border-t border-forest-900/10 bg-ivory-50/95 px-5 pt-3 pb-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border">
+            {{-- Pinned to the bottom only once nothing is owed, so it never covers the payment form. --}}
+            <div @class(['z-10', 'sticky bottom-(--bottom-nav-h) -mx-5 border-t border-forest-900/10 bg-ivory-50/95 px-5 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border' => $folio->isSettled()])>
                 <button type="button" wire:click="requestCheckOut" wire:confirm="{{ __('Gửi yêu cầu trả phòng tới lễ tân?') }}" class="btn btn-primary btn-lg w-full shadow-(--shadow-lift)">
                     <x-heroicon-m-arrow-right-start-on-rectangle class="h-5 w-5" /> {{ __('Gửi yêu cầu trả phòng') }}
                 </button>

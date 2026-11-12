@@ -86,9 +86,25 @@ type are serialized; different types proceed in parallel.
 | Table | Purpose / key constraints |
 |---|---|
 | `payments` | One row per payment *attempt* for a morph `payable` (`reservation` / `order`, enforced morph map). `reference UNIQUE` (shown to customers for transfers), `UNIQUE(gateway, provider_reference)`, `branch_id` for scoping/reporting. Payment status lives **only** here; reservations/orders never store a copy. |
-| `payment_settings` | Admin-editable gateway settings, one row per gateway (`UNIQUE(gateway)`): `enabled` and an **encrypted** `config` JSON (VietQR bank BIN, account number, holder, SePay API key). A row overrides the gateway's `.env` values; without one `.env` applies. Written only by `PaymentSettingsService` (Super Admins, audit-logged without the key). The creating migration imports existing `CAMPE_VIETQR_*` values once. |
+| `payment_settings` | Admin-editable gateway settings, one row per gateway and optional branch (`UNIQUE(gateway, branch_id)`; `branch_id` null = default account, a branch row = that branch's own VietQR receiving account and transfer prefix): `enabled` and an **encrypted** `config` JSON (VietQR bank BIN, account number, holder, SePay API key). A row overrides the gateway's `.env` values; without one `.env` applies. Written only by `PaymentSettingsService` (Super Admins, audit-logged without the key). The creating migration imports existing `CAMPE_VIETQR_*` values once. |
 | `payment_events` | Webhook ledger, `UNIQUE(gateway, event_id)` → each provider event is applied at most once. Raw payload kept for reconciliation. |
 | `refunds` | Refund records against a payment (`RESTRICT`). Refunded amount is always `Σ succeeded refunds` — no denormalized counter. |
+
+## Stay folio, invoices & notifications
+
+| Table / column | Purpose |
+|---|---|
+| `orders.reservation_id` | The stay an order belongs to. With `payment_method = charge_to_stay` the order has no payment of its own and is settled through the stay folio. |
+| `reservations.checkin_requested_at`, `checkin_details` (json), `checkout_requested_at`, `checked_in_by`, `checked_out_by` | Online check-in/check-out requests and the staff who completed them. |
+| `payments.purpose` | `initial` (at booking/order), `balance` (remaining or partial amount), `desk` (recorded by staff). |
+| `stay_charges` | Extra services, surcharges (`kind = charge`) and discounts (`discount`) on a stay; voided rows kept (`voided_at`, `voided_by`, `void_reason`). |
+| `invoices` | Immutable invoice snapshots (`code` HD-YYMM-#####, `type` booking/checkout/order, morph `invoiceable`, lines json, totals, paid, balance, `issued_by`). A new version is issued only when amounts change. |
+| `email_templates` | Editable templates keyed by event (`key` unique), group, subject, HTML, text, enabled. |
+| `email_logs` | Each delivery: template, `dedupe_key` (unique → never sent twice), recipient, subject morph, branch, status, attempts, error, sent_at. Password-reset links are never stored. |
+| `telegram_channels` | Bot token (**encrypted**), chat ID, branch (null = all), subscribed events, enabled, last connection check. |
+| `telegram_messages` | Each Telegram delivery: channel, event, `dedupe_key` (unique), text, status, attempts, token-free error. |
+
+The folio (what a stay owes) is computed by `FolioService`, never stored.
 
 ## Experience & reviews
 
