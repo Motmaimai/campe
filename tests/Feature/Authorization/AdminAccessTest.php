@@ -53,7 +53,7 @@ final class AdminAccessTest extends TestCase
 
     public function test_each_role_reaches_its_dashboard(): void
     {
-        $this->actingAs(User::factory()->superAdmin()->create())->get('/admin')->assertOk()->assertSee('Campe network overview');
+        $this->actingAs(User::factory()->superAdmin()->create())->get('/admin')->assertOk()->assertSee('Tổng quan hệ thống Campe');
         $this->actingAs(User::factory()->branchAdmin($this->branchA)->create())->get('/admin')->assertOk()->assertSee('Campe Alpha');
         $this->actingAs(User::factory()->staff($this->branchA)->create())->get('/admin')->assertOk()->assertSee('Campe Alpha');
     }

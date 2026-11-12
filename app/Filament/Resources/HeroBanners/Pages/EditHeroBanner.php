@@ -27,7 +27,7 @@ class EditHeroBanner extends EditRecord
         return [
             DeleteAction::make()->using(fn (HeroBanner $record): bool => DomainAction::run(
                 fn () => app(HeroBannerService::class)->delete(auth()->user(), $record),
-                'Banner deleted',
+                'Đã xóa banner',
             ))->successNotification(null),
         ];
     }

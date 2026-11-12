@@ -38,17 +38,17 @@ class EditBranch extends EditRecord
 
         return [
             Action::make('view_public')
-                ->label('View public page')
+                ->label('Xem trang công khai')
                 ->icon('heroicon-o-arrow-top-right-on-square')
                 ->color('gray')
                 ->url(fn (Branch $record) => route('branches.show', $record), shouldOpenInNewTab: true)
                 ->visible(fn (Branch $record) => $record->status->isPubliclyVisible()),
             ActionGroup::make([
-                $statusAction(BranchStatus::Active, 'Activate', 'success'),
-                $statusAction(BranchStatus::TemporarilyClosed, 'Close temporarily', 'warning'),
-                $statusAction(BranchStatus::Inactive, 'Deactivate', 'danger'),
-                $statusAction(BranchStatus::Draft, 'Move back to draft', 'gray'),
-            ])->label('Status')->icon('heroicon-o-signal')->button()->color('gray'),
+                $statusAction(BranchStatus::Active, 'Kích hoạt', 'success'),
+                $statusAction(BranchStatus::TemporarilyClosed, 'Tạm đóng cửa', 'warning'),
+                $statusAction(BranchStatus::Inactive, 'Vô hiệu hóa', 'danger'),
+                $statusAction(BranchStatus::Draft, 'Chuyển về bản nháp', 'gray'),
+            ])->label('Trạng thái')->icon('heroicon-o-signal')->button()->color('gray'),
         ];
     }
 }

@@ -102,7 +102,7 @@ final class PaymentSettingsTest extends TestCase
         }
 
         $this->actingAs($branchAdmin)->get('/admin/payment-settings')->assertForbidden();
-        $this->actingAs(User::factory()->superAdmin()->create())->get('/admin/payment-settings')->assertOk()->assertSee('VietQR receiving account');
+        $this->actingAs(User::factory()->superAdmin()->create())->get('/admin/payment-settings')->assertOk()->assertSee('Tài khoản nhận VietQR');
     }
 
     public function test_admin_page_saves_the_form(): void
@@ -122,5 +122,28 @@ final class PaymentSettingsTest extends TestCase
         $this->assertSame('970407', $current['bank_bin']);
         $this->assertSame('190355550000', $current['account_number']);
         $this->assertTrue($current['stored']);
+    }
+
+    public function test_admin_page_saves_a_branch_account_with_prefix(): void
+    {
+        $this->actingAs(User::factory()->superAdmin()->create());
+        $branch = $this->branch();
+
+        Livewire::test(PaymentSettings::class)
+            ->set('data.scope', (string) $branch->id)
+            ->set('data.enabled', true)
+            ->set('data.bank_bin', '970422')
+            ->set('data.account_number', '777888999')
+            ->set('data.account_name', 'Campe Chi nhanh')
+            ->set('data.transfer_prefix', 'cpdl')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->app->forgetScopedInstances();
+        $own = app(PaymentSettingsService::class)->vietQr($branch->id);
+        $this->assertTrue($own['stored']);
+        $this->assertSame('777888999', $own['account_number']);
+        $this->assertSame('CPDL', $own['transfer_prefix']);
+        $this->assertNotSame('777888999', app(PaymentSettingsService::class)->vietQr()['account_number']); // default untouched
     }
 }

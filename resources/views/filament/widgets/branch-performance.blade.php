@@ -1,12 +1,12 @@
 <x-filament-widgets::widget>
-    <x-filament::section heading="Branch performance" :description="'Last 30 days · '.$range->label()">
+    <x-filament::section heading="Hiệu quả chi nhánh" :description="'30 ngày qua · '.$range->label()">
         @if ($rows->isEmpty())
-            <p class="campe-muted">No branches yet.</p>
+            <p class="campe-muted">Chưa có chi nhánh.</p>
         @else
             <div class="campe-scroll">
                 <table class="campe-table">
                     <thead>
-                        <tr><th>Branch</th><th class="num">Reservations</th><th class="num">Room sales</th><th class="num">Orders</th><th class="num">Drink sales</th><th class="num">Recognized revenue</th></tr>
+                        <tr><th>Chi nhánh</th><th class="num">Đặt chỗ</th><th class="num">Doanh số phòng</th><th class="num">Đơn hàng</th><th class="num">Doanh số đồ uống</th><th class="num">Doanh thu ghi nhận</th></tr>
                     </thead>
                     <tbody>
                         @foreach ($rows as $row)

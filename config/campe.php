@@ -18,8 +18,8 @@ return [
 
     'currency' => 'VND',
 
-    // The public site follows APP_LOCALE (vi); the admin panel keeps its own locale.
-    'admin_locale' => env('CAMPE_ADMIN_LOCALE', 'en'),
+    // Both the public site and the admin panel are Vietnamese by default.
+    'admin_locale' => env('CAMPE_ADMIN_LOCALE', 'vi'),
     // Independent of APP_LOCALE so an existing .env with APP_LOCALE=en cannot switch the site language.
     'public_locale' => env('CAMPE_PUBLIC_LOCALE', 'vi'),
 

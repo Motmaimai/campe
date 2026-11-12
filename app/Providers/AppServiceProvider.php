@@ -21,6 +21,10 @@ use App\Models\TelegramChannel;
 use App\Models\User;
 use App\Services\Payment\PaymentSettingsService;
 use App\View\Composers\FooterComposer;
+use Filament\Forms\Components\Field;
+use Filament\Infolists\Components\Entry;
+use Filament\Tables\Columns\Column;
+use Filament\Tables\Filters\BaseFilter;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -39,6 +43,13 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Admin labels Filament derives from field names ("Check in", "Code"…) go through the
+        // Vietnamese JSON translations; explicit Vietnamese labels pass through unchanged.
+        Column::configureUsing(fn ($column) => $column->translateLabel());
+        Field::configureUsing(fn ($field) => $field->translateLabel());
+        BaseFilter::configureUsing(fn ($filter) => $filter->translateLabel());
+        Entry::configureUsing(fn ($entry) => $entry->translateLabel());
+
         // Stable morph aliases so class renames never corrupt payments.payable_type.
         Relation::enforceMorphMap([
             'reservation' => Reservation::class,

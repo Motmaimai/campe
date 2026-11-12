@@ -33,6 +33,12 @@ class PaymentResource extends Resource
 {
     use ScopedToUserBranches;
 
+    protected static ?string $modelLabel = 'giao dịch';
+
+    protected static ?string $pluralModelLabel = 'thanh toán';
+
+    protected static ?string $navigationLabel = 'Thanh toán';
+
     protected static ?string $model = Payment::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
@@ -48,55 +54,55 @@ class PaymentResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('reference')->searchable()->copyable()->weight('medium'),
-                TextColumn::make('payable')->label('For')->state(fn (Payment $p) => match (true) {
-                    $p->payable instanceof Reservation => 'Stay '.$p->payable->code,
-                    $p->payable instanceof Order => 'Order '.$p->payable->code,
+                TextColumn::make('payable')->label('Cho')->state(fn (Payment $p) => match (true) {
+                    $p->payable instanceof Reservation => 'Lưu trú '.$p->payable->code,
+                    $p->payable instanceof Order => 'Đơn '.$p->payable->code,
                     default => '—',
                 }),
-                TextColumn::make('branch.name')->label('Branch')->visible(fn () => ! BranchScope::isSingleBranch(auth()->user()))->toggleable(),
+                TextColumn::make('branch.name')->label('Chi nhánh')->visible(fn () => ! BranchScope::isSingleBranch(auth()->user()))->toggleable(),
                 TextColumn::make('method')->badge()->color('gray'),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('amount')->formatStateUsing(fn ($state) => format_money($state))->alignEnd(),
-                TextColumn::make('refunded')->label('Refunded')->state(fn (Payment $p) => $p->refundedMoney()->isZero() ? '—' : $p->refundedMoney()->format())->alignEnd()->toggleable(),
-                TextColumn::make('succeeded_at')->label('Paid at')->dateTime('d M H:i', config('campe.display_timezone'))->placeholder('—')->sortable(),
-                TextColumn::make('recorder.name')->label('Recorded by')->placeholder('Provider')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('refunded')->label('Đã hoàn tiền')->state(fn (Payment $p) => $p->refundedMoney()->isZero() ? '—' : $p->refundedMoney()->format())->alignEnd()->toggleable(),
+                TextColumn::make('succeeded_at')->label('Thanh toán lúc')->dateTime('d M H:i', config('campe.display_timezone'))->placeholder('—')->sortable(),
+                TextColumn::make('recorder.name')->label('Người ghi nhận')->placeholder('Nhà cung cấp')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('provider_reference')->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('status')->options(PaymentStatus::class)->multiple(),
                 SelectFilter::make('method')->options(PaymentMethod::class),
-                SelectFilter::make('branch_id')->label('Branch')->options(fn () => BranchScope::options(auth()->user()))
+                SelectFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
                     ->visible(fn () => ! BranchScope::isSingleBranch(auth()->user())),
             ])
             ->recordActions([ActionGroup::make([
                 Action::make('record_received')
-                    ->label('Record as received')->icon('heroicon-o-check-circle')->color('success')
+                    ->label('Ghi nhận đã thu')->icon('heroicon-o-check-circle')->color('success')
                     ->visible(fn (Payment $record) => $record->status === PaymentStatus::Pending
                         && $record->method->canBeRecordedByStaff()
                         && auth()->user()->can('recordOffline', $record))
                     ->requiresConfirmation()
-                    ->modalDescription(fn (Payment $record) => 'Confirm '.format_money($record->amount).' was received for reference '.$record->reference.'. This confirms the booking/order.')
+                    ->modalDescription(fn (Payment $record) => 'Xác nhận đã nhận '.format_money($record->amount).' cho mã '.$record->reference.'. Đặt chỗ/đơn hàng sẽ được xác nhận.')
                     ->action(fn (Payment $record) => DomainAction::run(
                         fn () => app(PaymentService::class)->recordOfflinePayment(auth()->user(), $record),
-                        'Payment recorded',
+                        'Đã ghi nhận thanh toán',
                     )),
                 Action::make('refund')
-                    ->label('Refund')->icon('heroicon-o-arrow-uturn-left')->color('danger')
+                    ->label('Hoàn tiền')->icon('heroicon-o-arrow-uturn-left')->color('danger')
                     ->visible(fn (Payment $record) => in_array($record->status, [PaymentStatus::Succeeded, PaymentStatus::PartiallyRefunded], true)
                         && auth()->user()->can('refund', $record))
                     ->schema(fn (Payment $record) => [
                         TextInput::make('amount')->numeric()->required()->minValue(1)
                             ->default(fn () => $record->netCapturedMoney()->toDecimal())
-                            ->helperText('Refundable: '.$record->netCapturedMoney()->format())->suffix('₫'),
+                            ->helperText('Có thể hoàn: '.$record->netCapturedMoney()->format())->suffix('₫'),
                         Textarea::make('reason')->required()->maxLength(255),
                     ])
-                    ->modalDescription('For cash and bank transfers, return the money first, then record it here.')
+                    ->modalDescription('Với tiền mặt và chuyển khoản, hãy hoàn tiền cho khách trước rồi ghi nhận tại đây.')
                     ->action(fn (Payment $record, array $data) => DomainAction::run(
                         fn () => app(RefundService::class)->refund(auth()->user(), $record, (string) $data['amount'], $data['reason']),
-                        'Refund recorded',
+                        'Đã ghi nhận hoàn tiền',
                     )),
             ])])
-            ->emptyStateHeading('No payments');
+            ->emptyStateHeading('Chưa có thanh toán');
     }
 
     public static function getPages(): array

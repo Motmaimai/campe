@@ -23,7 +23,7 @@ class OpeningHoursRelationManager extends RelationManager
 
     protected static string $relationship = 'openingHours';
 
-    protected static ?string $title = 'Opening hours';
+    protected static ?string $title = 'Giờ mở cửa';
 
     protected function canCreate(): bool
     {
@@ -38,7 +38,7 @@ class OpeningHoursRelationManager extends RelationManager
     public function form(Schema $schema): Schema
     {
         return $schema->columns(3)->components([
-            Toggle::make('is_closed')->label('Closed all day')->live()->columnSpanFull(),
+            Toggle::make('is_closed')->label('Nghỉ cả ngày')->live()->columnSpanFull(),
             TimePicker::make('opens_at')->seconds(false)->required(fn (Get $get) => ! $get('is_closed'))->hidden(fn (Get $get) => $get('is_closed')),
             TimePicker::make('closes_at')->seconds(false)->required(fn (Get $get) => ! $get('is_closed'))->hidden(fn (Get $get) => $get('is_closed'))
                 ->after('opens_at'),
@@ -51,7 +51,7 @@ class OpeningHoursRelationManager extends RelationManager
             ->defaultSort('day_of_week')
             ->paginated(false)
             ->columns([
-                TextColumn::make('day_of_week')->label('Day')->formatStateUsing(fn ($state, BranchOpeningHour $record) => $record->dayName()),
+                TextColumn::make('day_of_week')->label('Ngày')->formatStateUsing(fn ($state, BranchOpeningHour $record) => $record->dayName()),
                 TextColumn::make('hours')->state(fn (BranchOpeningHour $record) => $record->summary()),
             ])
             ->recordActions([
@@ -61,7 +61,7 @@ class OpeningHoursRelationManager extends RelationManager
                         'is_closed' => (bool) ($data['is_closed'] ?? false),
                         'opens_at' => $data['opens_at'] ?? null,
                         'closes_at' => $data['closes_at'] ?? null,
-                    ]]), 'Opening hours saved');
+                    ]]), 'Đã lưu giờ mở cửa');
 
                     return $record->refresh();
                 })->successNotification(null),

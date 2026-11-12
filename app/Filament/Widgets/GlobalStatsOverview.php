@@ -14,9 +14,9 @@ class GlobalStatsOverview extends StatsOverviewWidget
 {
     protected static bool $isDiscovered = false;
 
-    protected ?string $heading = 'Last 30 days — all branches';
+    protected ?string $heading = '30 ngày qua — tất cả chi nhánh';
 
-    protected ?string $description = 'Gross sales = booked value of committed reservations and orders. Revenue = payments captured minus refunds.';
+    protected ?string $description = 'Doanh số = giá trị đặt chỗ và đơn hàng đã chốt. Doanh thu = tiền đã thu trừ hoàn tiền.';
 
     public static function canView(): bool
     {
@@ -28,11 +28,11 @@ class GlobalStatsOverview extends StatsOverviewWidget
         $summary = app(DashboardService::class)->summary(auth()->user(), DateRange::lastDays(30));
 
         return [
-            Stat::make('Active branches', $summary['active_branches'])->icon('heroicon-o-map-pin'),
-            Stat::make('Reservations', number_format($summary['reservations']))->icon('heroicon-o-home-modern'),
-            Stat::make('Orders', number_format($summary['orders']))->icon('heroicon-o-shopping-bag'),
-            Stat::make('Gross sales', $summary['gross_sales']->format())->icon('heroicon-o-chart-bar'),
-            Stat::make('Recognized revenue', $summary['recognized_revenue']->format())->icon('heroicon-o-banknotes')->color('success'),
+            Stat::make('Chi nhánh hoạt động', $summary['active_branches'])->icon('heroicon-o-map-pin'),
+            Stat::make('Đặt chỗ', number_format($summary['reservations']))->icon('heroicon-o-home-modern'),
+            Stat::make('Đơn hàng', number_format($summary['orders']))->icon('heroicon-o-shopping-bag'),
+            Stat::make('Doanh số', $summary['gross_sales']->format())->icon('heroicon-o-chart-bar'),
+            Stat::make('Doanh thu ghi nhận', $summary['recognized_revenue']->format())->icon('heroicon-o-banknotes')->color('success'),
         ];
     }
 }

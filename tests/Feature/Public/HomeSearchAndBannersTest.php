@@ -177,11 +177,11 @@ final class HomeSearchAndBannersTest extends TestCase
         $this->assertNotContains('Campe Nháp', $labels);
     }
 
-    public function test_admin_stays_english_while_public_site_is_vietnamese(): void
+    public function test_admin_and_public_site_are_vietnamese(): void
     {
         $this->actingAs(User::factory()->superAdmin()->create());
 
-        $this->get('/admin')->assertOk()->assertSee('<html', false)->assertSee('lang="en"', false);
+        $this->get('/admin')->assertOk()->assertSee('<html', false)->assertSee('lang="vi"', false);
         $this->get('/')->assertSee('lang="vi"', false);
     }
 }

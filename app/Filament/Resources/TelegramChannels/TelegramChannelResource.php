@@ -77,7 +77,7 @@ class TelegramChannelResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('name')->label('Kênh')->weight('medium')
-                    ->description(fn (TelegramChannel $record) => ($record->bot_username ? '@'.$record->bot_username.' · ' : '').'Chat '.$record->chat_id),
+                    ->description(fn (TelegramChannel $record) => ($record->bot_username ? '@'.$record->bot_username.' · ' : '').'Chat ID '.$record->chat_id),
                 TextColumn::make('branch.name')->label('Chi nhánh')->placeholder('Tất cả'),
                 TextColumn::make('events')->label('Sự kiện')->formatStateUsing(fn ($state, TelegramChannel $record) => count((array) $record->events).' sự kiện'),
                 IconColumn::make('is_enabled')->label('Bật')->boolean(),

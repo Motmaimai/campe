@@ -22,6 +22,12 @@ use UnitEnum;
 
 class AmenityResource extends Resource
 {
+    protected static ?string $modelLabel = 'tiện ích';
+
+    protected static ?string $pluralModelLabel = 'tiện ích';
+
+    protected static ?string $navigationLabel = 'Tiện ích';
+
     protected static ?string $model = Amenity::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;

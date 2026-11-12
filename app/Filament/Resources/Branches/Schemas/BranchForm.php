@@ -26,12 +26,12 @@ class BranchForm
         $isGlobal = fn (): bool => (bool) auth()->user()?->hasPermission(Permission::BranchesManage);
 
         return $schema->columns(3)->components([
-            Section::make('Identity')
+            Section::make('Thông tin')
                 ->columnSpan(2)
                 ->columns(2)
                 ->schema([
                     TextInput::make('name')->required()->maxLength(120)->disabled(fn () => ! $isGlobal()),
-                    TextInput::make('slug')->helperText('Used in the public URL. Leave blank to generate.')->maxLength(140)
+                    TextInput::make('slug')->helperText('Dùng trong đường dẫn công khai. Để trống để tự tạo.')->maxLength(140)
                         ->alphaDash()->disabled(fn () => ! $isGlobal()),
                     Select::make('province_id')->relationship('province', 'name')->searchable()->preload()->required()
                         ->disabled(fn () => ! $isGlobal()),
@@ -39,7 +39,7 @@ class BranchForm
                     TextInput::make('tagline')->maxLength(180)->columnSpanFull(),
                     Textarea::make('description')->rows(5)->maxLength(5000)->columnSpanFull(),
                 ]),
-            Section::make('Cover image')
+            Section::make('Ảnh bìa')
                 ->columnSpan(1)
                 ->schema([
                     FileUpload::make('cover_image_path')->hiddenLabel()
@@ -47,39 +47,39 @@ class BranchForm
                         ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(5120)
                         ->imageEditor(),
                 ]),
-            Section::make('Location')
+            Section::make('Vị trí')
                 ->columnSpan(2)
                 ->columns(2)
                 ->schema([
                     TextInput::make('address')->required()->maxLength(255)->columnSpanFull()->disabled(fn () => ! $isGlobal()),
-                    TextInput::make('ward')->label('Ward / commune')->maxLength(120)->disabled(fn () => ! $isGlobal()),
+                    TextInput::make('ward')->label('Phường / xã')->maxLength(120)->disabled(fn () => ! $isGlobal()),
                     TextInput::make('timezone')->default('Asia/Ho_Chi_Minh')->required()->rules(['timezone'])->disabled(fn () => ! $isGlobal()),
                     TextInput::make('latitude')->numeric()->minValue(-90)->maxValue(90)->disabled(fn () => ! $isGlobal()),
                     TextInput::make('longitude')->numeric()->minValue(-180)->maxValue(180)->disabled(fn () => ! $isGlobal()),
                 ]),
-            Section::make('Contact')
+            Section::make('Liên hệ')
                 ->columnSpan(1)
                 ->schema([
                     TextInput::make('phone')->tel()->maxLength(20),
                     TextInput::make('email')->email()->maxLength(255),
                 ]),
-            Section::make('Stays & policies')
+            Section::make('Lưu trú & chính sách')
                 ->columnSpan(2)
                 ->columns(3)
                 ->schema([
                     TimePicker::make('check_in_time')->seconds(false)->required()->default('14:00'),
                     TimePicker::make('check_out_time')->seconds(false)->required()->default('12:00'),
-                    TextInput::make('free_cancellation_hours')->numeric()->integer()->minValue(0)->maxValue(720)->default(48)->suffix('hours'),
+                    TextInput::make('free_cancellation_hours')->numeric()->integer()->minValue(0)->maxValue(720)->default(48)->suffix('giờ'),
                     Textarea::make('reservation_policy')->rows(4)->maxLength(5000)->columnSpanFull(),
                     Textarea::make('cancellation_policy')->rows(3)->maxLength(5000)->columnSpanFull(),
                 ]),
-            Section::make('Services')
+            Section::make('Dịch vụ')
                 ->columnSpan(1)
                 ->schema([
                     Toggle::make('accepts_reservations')->default(true),
-                    Toggle::make('accepts_orders')->label('Accepts online drink orders')->default(true),
-                    Toggle::make('offers_site_delivery')->label('Delivers drinks to tents/cabins'),
-                    Toggle::make('is_featured')->label('Featured on homepage')->visible($isGlobal),
+                    Toggle::make('accepts_orders')->label('Nhận đặt đồ uống trực tuyến')->default(true),
+                    Toggle::make('offers_site_delivery')->label('Giao đồ uống tới lều/nhà gỗ'),
+                    Toggle::make('is_featured')->label('Nổi bật trên trang chủ')->visible($isGlobal),
                     TextInput::make('sort_order')->numeric()->integer()->default(0)->visible($isGlobal),
                 ]),
         ]);

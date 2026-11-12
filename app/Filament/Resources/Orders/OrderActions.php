@@ -20,18 +20,24 @@ final class OrderActions
     /** @return list<Action> */
     public static function all(): array
     {
-        return [self::advance(), self::recordPayment(), self::reject(), self::cancel()];
+        return [self::advance(), self::recordPayment(), self::invoice(), self::reject(), self::cancel()];
+    }
+
+    public static function invoice(): Action
+    {
+        return Action::make('invoice')->label('In hóa đơn')->icon('heroicon-o-printer')->color('gray')
+            ->url(fn (Order $record) => route('invoices.show', ['order', $record->code]), shouldOpenInNewTab: true);
     }
 
     public static function advance(): Action
     {
         return Action::make('advance')
             ->label(fn (Order $record) => match ($record->status->nextFulfilmentStep()) {
-                OrderStatus::Confirmed => 'Confirm',
-                OrderStatus::Preparing => 'Start preparing',
-                OrderStatus::Ready => 'Mark ready',
-                OrderStatus::Completed => 'Complete',
-                default => 'Advance',
+                OrderStatus::Confirmed => 'Xác nhận',
+                OrderStatus::Preparing => 'Bắt đầu chuẩn bị',
+                OrderStatus::Ready => 'Sẵn sàng phục vụ',
+                OrderStatus::Completed => 'Hoàn thành',
+                default => 'Chuyển bước',
             })
             ->icon('heroicon-o-arrow-right-circle')
             ->color('primary')
@@ -39,33 +45,33 @@ final class OrderActions
             ->visible(fn (Order $record) => $record->status->nextFulfilmentStep() !== null && auth()->user()->can('process', $record))
             ->action(fn (Order $record) => DomainAction::run(
                 fn () => app(OrderService::class)->transition(auth()->user(), $record, $record->status->nextFulfilmentStep()),
-                "Order {$record->code} updated",
+                "Đã cập nhật đơn {$record->code}",
             ));
     }
 
     public static function reject(): Action
     {
         return Action::make('reject')
-            ->label('Reject')->icon('heroicon-o-no-symbol')->color('danger')
+            ->label('Từ chối')->icon('heroicon-o-no-symbol')->color('danger')
             ->visible(fn (Order $record) => $record->status === OrderStatus::Pending && auth()->user()->can('process', $record))
-            ->schema([Textarea::make('reason')->required()->maxLength(255)->placeholder('e.g. Out of oat milk')])
+            ->schema([Textarea::make('reason')->label('Lý do')->required()->maxLength(255)->placeholder('VD: Hết sữa yến mạch')])
             ->action(fn (Order $record, array $data) => DomainAction::run(
                 fn () => app(OrderService::class)->transition(auth()->user(), $record, OrderStatus::Rejected, $data['reason']),
-                'Order rejected',
+                'Đã từ chối đơn',
             ));
     }
 
     public static function cancel(): Action
     {
         return Action::make('cancel')
-            ->label('Cancel')->icon('heroicon-o-x-circle')->color('danger')
+            ->label('Hủy đơn')->icon('heroicon-o-x-circle')->color('danger')
             ->visible(fn (Order $record) => $record->status->canTransitionTo(OrderStatus::Cancelled)
                 && $record->status !== OrderStatus::Pending
                 && auth()->user()->can('process', $record))
-            ->schema([Textarea::make('reason')->required()->maxLength(255)])
+            ->schema([Textarea::make('reason')->label('Lý do')->required()->maxLength(255)])
             ->action(fn (Order $record, array $data) => DomainAction::run(
                 fn () => app(OrderService::class)->transition(auth()->user(), $record, OrderStatus::Cancelled, $data['reason']),
-                'Order cancelled',
+                'Đã hủy đơn',
             ));
     }
 
@@ -75,15 +81,15 @@ final class OrderActions
             ->whereIn('method', [PaymentMethod::PayAtBranch, PaymentMethod::VietQr])->first();
 
         return Action::make('record_payment')
-            ->label(fn (Order $record) => $pending($record)?->method === PaymentMethod::VietQr ? 'VietQR transfer received' : 'Paid at counter')->icon('heroicon-o-banknotes')->color('success')
+            ->label(fn (Order $record) => $pending($record)?->method === PaymentMethod::VietQr ? 'Đã nhận chuyển khoản VietQR' : 'Đã thu tại quầy')->icon('heroicon-o-banknotes')->color('success')
             ->visible(fn (Order $record) => ($p = $pending($record)) !== null && auth()->user()->can('recordOffline', $p))
             ->requiresConfirmation()
             ->modalDescription(fn (Order $record) => $pending($record)?->method === PaymentMethod::VietQr
-                ? 'Confirm the VietQR transfer of '.format_money($record->total).' with content '.$pending($record)?->reference.' is on the bank statement.'
-                : 'Confirm '.format_money($record->total).' was received at the counter.')
+                ? 'Xác nhận khoản chuyển VietQR '.format_money($record->total).' với nội dung '.$pending($record)?->reference.' đã có trên sao kê ngân hàng.'
+                : 'Xác nhận đã thu '.format_money($record->total).' tại quầy.')
             ->action(fn (Order $record) => DomainAction::run(
                 fn () => app(PaymentService::class)->recordOfflinePayment(auth()->user(), $pending($record)),
-                'Payment recorded',
+                'Đã ghi nhận thanh toán',
             ));
     }
 }

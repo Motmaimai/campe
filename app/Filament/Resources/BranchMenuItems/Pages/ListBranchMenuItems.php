@@ -24,13 +24,13 @@ class ListBranchMenuItems extends ListRecords
     {
         return [
             Action::make('add_products')
-                ->label('Add products to menu')
+                ->label('Thêm món vào thực đơn')
                 ->icon('heroicon-o-plus')
                 ->visible(fn () => auth()->user()->can('create', BranchMenuItem::class))
                 ->schema([
-                    Select::make('branch_id')->label('Branch')->options(fn () => BranchScope::options(auth()->user()))
+                    Select::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
                         ->default(fn () => BranchScope::defaultBranchId(auth()->user()))->required()->live(),
-                    Select::make('product_ids')->label('Products')->multiple()->required()->searchable()
+                    Select::make('product_ids')->label('Món')->multiple()->required()->searchable()
                         ->options(fn (Get $get) => $get('branch_id') ? Product::query()
                             ->where('is_active', true)
                             ->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', $get('branch_id')))
@@ -45,7 +45,7 @@ class ListBranchMenuItems extends ListRecords
                         foreach (Product::query()->whereKey($data['product_ids'])->get() as $product) {
                             app(MenuService::class)->addToMenu($user, $branch, $product);
                         }
-                    }), 'Products added to the menu');
+                    }), 'Đã thêm món vào thực đơn');
                 }),
         ];
     }

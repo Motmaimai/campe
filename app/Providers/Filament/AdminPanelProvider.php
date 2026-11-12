@@ -33,7 +33,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
-            ->brandName('Campe Admin')
+            ->brandName('Quản trị Campe')
             ->favicon(asset('favicon.svg'))
             ->colors([
                 'primary' => Color::hex('#2f5d46'),

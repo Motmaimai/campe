@@ -7,6 +7,7 @@ namespace App\Filament\Pages;
 use App\Enums\User\Permission;
 use App\Filament\NavigationGroup;
 use App\Filament\Support\DomainAction;
+use App\Models\Branch;
 use App\Services\Payment\PaymentSettingsService;
 use App\Support\VietQr;
 use BackedEnum;
@@ -39,9 +40,9 @@ class PaymentSettings extends Page
 
     protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Platform;
 
-    protected static ?string $navigationLabel = 'Payment settings';
+    protected static ?string $navigationLabel = 'Cấu hình thanh toán';
 
-    protected static ?string $title = 'Payment settings';
+    protected static ?string $title = 'Cấu hình thanh toán';
 
     protected static ?int $navigationSort = 20;
 
@@ -49,6 +50,9 @@ class PaymentSettings extends Page
     public ?array $data = [];
 
     public bool $hasToken = false;
+
+    /** 'default' = default account; otherwise a branch id with its own receiving account. */
+    public string $scope = 'default';
 
     public static function canAccess(): bool
     {
@@ -62,10 +66,12 @@ class PaymentSettings extends Page
 
     private function fillForm(): void
     {
-        $current = app(PaymentSettingsService::class)->vietQr();
+        $current = app(PaymentSettingsService::class)->vietQr($this->scope === 'default' ? null : (int) $this->scope);
         $this->hasToken = $current['has_token'];
 
         $this->form->fill([
+            'scope' => $this->scope,
+            'transfer_prefix' => $current['transfer_prefix'],
             'enabled' => $current['enabled'],
             'bank_bin' => $current['bank_bin'] ?: null,
             'account_number' => $current['account_number'],
@@ -78,44 +84,58 @@ class PaymentSettings extends Page
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->columns(3)->components([
-            Section::make('VietQR receiving account')
-                ->description('Customers scan a NAPAS VietQR code; the amount and the payment reference are pre-filled in their banking app.')
+            Section::make('Phạm vi áp dụng')->columnSpanFull()->schema([
+                Select::make('scope')->label('Cấu hình cho')->live()->native(false)
+                    ->options(fn () => ['default' => 'Tài khoản mặc định (mọi chi nhánh)'] + Branch::query()->orderBy('name')->pluck('name', 'id')->mapWithKeys(fn ($n, $id) => [(string) $id => 'Chi nhánh: '.$n])->all())
+                    ->afterStateUpdated(function (?string $state): void {
+                        $this->scope = (string) ($state ?: 'default');
+                        $this->fillForm();
+                    })
+                    ->helperText(fn () => ($own = app(PaymentSettingsService::class)->branchesWithOwnAccount()) === []
+                        ? 'Chưa có chi nhánh nào dùng tài khoản riêng.'
+                        : 'Chi nhánh có tài khoản riêng: '.implode(', ', $own).'. Bật/tắt VietQR và khóa SePay là cấu hình chung.'),
+            ]),
+            Section::make('Tài khoản nhận VietQR')
+                ->description('Khách quét mã VietQR (NAPAS); số tiền và nội dung chuyển khoản được điền sẵn trong ứng dụng ngân hàng.')
                 ->columnSpan(2)->columns(2)
                 ->schema([
-                    Toggle::make('enabled')->label('Offer VietQR to customers')->columnSpanFull()
-                        ->helperText('Shown on stay checkout and drink checkout.'),
-                    Select::make('bank_bin')->label('Bank')->required()->searchable()
+                    Toggle::make('enabled')->columnSpanFull()
+                        ->label(fn () => $this->scope === 'default' ? 'Cho phép khách thanh toán VietQR' : 'Dùng tài khoản riêng cho chi nhánh này')
+                        ->helperText(fn () => $this->scope === 'default' ? 'Hiển thị ở bước thanh toán đặt chỗ và gọi đồ uống.' : 'Khi tắt, chi nhánh dùng tài khoản mặc định.'),
+                    Select::make('bank_bin')->label('Ngân hàng')->required()->searchable()
                         ->options(PaymentSettingsService::bankOptions())->live(),
-                    TextInput::make('account_number')->label('Account number')->required()->maxLength(19)
+                    TextInput::make('account_number')->label('Số tài khoản')->required()->maxLength(19)
                         ->regex('/^\s*[A-Za-z0-9 ]{1,23}\s*$/')->live(onBlur: true),
-                    TextInput::make('account_name')->label('Account holder')->required()->maxLength(120)->columnSpanFull()
-                        ->helperText('As registered with the bank, e.g. "Công ty TNHH Campe Việt Nam". Shown to customers next to the QR code.'),
+                    TextInput::make('transfer_prefix')->label('Tiền tố nội dung chuyển khoản')->maxLength(10)->placeholder('VD: CAMPE')
+                        ->helperText('Không dấu, tối đa 10 ký tự. Nội dung = tiền tố + mã giao dịch (VD: CAMPE CPAY…).'),
+                    TextInput::make('account_name')->label('Chủ tài khoản')->required()->maxLength(120)->columnSpanFull()
+                        ->helperText('Đúng như đăng ký với ngân hàng, VD: "Công ty TNHH Campe Việt Nam". Hiển thị cho khách cạnh mã QR.'),
                 ]),
 
-            Section::make('Test QR')
-                ->description('Scan with your banking app to check the account before turning VietQR on (10.000 ₫, content "CAMPE TEST"). Do not complete the transfer.')
+            Section::make('QR kiểm tra')
+                ->description('Quét bằng ứng dụng ngân hàng để kiểm tra tài khoản trước khi bật VietQR (10.000 ₫, nội dung "CAMPE TEST"). Không cần chuyển tiền thật.')
                 ->columnSpan(1)
                 ->schema([
                     Html::make(fn (Get $get): HtmlString => $this->previewHtml((string) $get('bank_bin'), (string) $get('account_number'))),
                 ]),
 
-            Section::make('Automatic confirmation (SePay)')
-                ->description('Optional. Without it, a Branch Admin confirms each transfer under Payments → Transfers to reconcile; booking holds then last 12 hours and drink orders 30 minutes.')
+            Section::make('Tự động xác nhận (SePay)')->visible(fn () => $this->scope === 'default')
+                ->description('Không bắt buộc. Nếu không dùng, Quản lý chi nhánh xác nhận từng giao dịch tại Thanh toán → Chuyển khoản cần đối soát; giữ chỗ khi đó là 12 giờ và đơn đồ uống 30 phút.')
                 ->columnSpan(2)->columns(2)
                 ->schema([
                     Html::make(new HtmlString(
-                        '<div class="campe-muted">In SePay, create a webhook for this bank account with authentication <strong>API Key</strong> and URL:</div>'
+                        '<div class="campe-muted">Trong SePay, tạo webhook cho tài khoản ngân hàng này với kiểu xác thực <strong>API Key</strong> và URL:</div>'
                         .'<code style="display:block;margin-top:.35rem;padding:.5rem .75rem;border-radius:.5rem;background:rgb(0 0 0 / .05);word-break:break-all">'.e(route('payments.webhook', 'vietqr')).'</code>'
                     ))->columnSpanFull(),
-                    TextInput::make('sepay_webhook_token')->label('SePay API key')
+                    TextInput::make('sepay_webhook_token')->label('Khóa API SePay')
                         ->password()->revealable()->maxLength(200)->columnSpanFull()
-                        ->placeholder(fn (): string => $this->hasToken ? 'Saved — leave blank to keep the current key' : 'Not set')
-                        ->helperText('Paste the same key in SePay. Stored encrypted.')
+                        ->placeholder(fn (): string => $this->hasToken ? 'Đã lưu — để trống để giữ nguyên khóa hiện tại' : 'Chưa đặt')
+                        ->helperText('Dán cùng khóa này vào SePay. Được lưu mã hóa.')
                         ->suffixAction(
-                            Action::make('generate')->icon(Heroicon::OutlinedSparkles)->tooltip('Generate a random key')
+                            Action::make('generate')->icon(Heroicon::OutlinedSparkles)->tooltip('Tạo khóa ngẫu nhiên')
                                 ->action(fn (Set $set) => $set('sepay_webhook_token', Str::random(40)))
                         ),
-                    Toggle::make('clear_token')->label('Remove the saved key (turn off automatic confirmation)')
+                    Toggle::make('clear_token')->label('Xóa khóa đã lưu (tắt tự động xác nhận)')
                         ->visible(fn (): bool => $this->hasToken)->columnSpanFull(),
                 ]),
         ]);
@@ -129,7 +149,7 @@ class PaymentSettings extends Page
                 ->livewireSubmitHandler('save')
                 ->footer([
                     Actions::make([
-                        Action::make('save')->label('Save settings')->submit('save')->keyBindings(['mod+s']),
+                        Action::make('save')->label('Lưu cấu hình')->submit('save')->keyBindings(['mod+s']),
                     ]),
                 ]),
         ]);
@@ -140,13 +160,14 @@ class PaymentSettings extends Page
         $data = $this->form->getState();
 
         $saved = DomainAction::run(fn () => app(PaymentSettingsService::class)->updateVietQr(auth()->user(), [
+            'transfer_prefix' => (string) ($data['transfer_prefix'] ?? ''),
             'enabled' => (bool) $data['enabled'],
             'bank_bin' => (string) $data['bank_bin'],
             'account_number' => (string) $data['account_number'],
             'account_name' => (string) $data['account_name'],
             'sepay_webhook_token' => $data['sepay_webhook_token'] ?? null,
             'clear_token' => (bool) ($data['clear_token'] ?? false),
-        ]), 'Payment settings saved');
+        ], $this->scope === 'default' ? null : (int) $this->scope), 'Đã lưu cấu hình thanh toán');
 
         if ($saved) {
             $this->fillForm();
@@ -160,7 +181,7 @@ class PaymentSettings extends Page
         try {
             $svg = VietQr::svg(VietQr::payload($bin, $account, 10000, 'CAMPE TEST'));
         } catch (InvalidArgumentException) {
-            return new HtmlString('<p class="campe-muted">Choose a bank and enter the account number to see the QR code.</p>');
+            return new HtmlString('<p class="campe-muted">Chọn ngân hàng và nhập số tài khoản để xem mã QR.</p>');
         }
 
         $bank = e(VietQr::bankName($bin) ?? $bin);

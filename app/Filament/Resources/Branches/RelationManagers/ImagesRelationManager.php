@@ -22,16 +22,16 @@ class ImagesRelationManager extends RelationManager
 
     protected static string $relationship = 'images';
 
-    protected static ?string $title = 'Gallery';
+    protected static ?string $title = 'Thư viện ảnh';
 
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            FileUpload::make('path')->label('Photo')->required()
+            FileUpload::make('path')->label('Ảnh')->required()
                 ->image()->disk('public')->directory('branches/gallery')->visibility('public')
                 ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(5120)->imageEditor()
                 ->columnSpanFull(),
-            TextInput::make('alt_text')->label('Alternative text')->helperText('Describe the photo for screen readers.')->required()->maxLength(180),
+            TextInput::make('alt_text')->label('Mô tả ảnh (alt)')->helperText('Mô tả ảnh cho trình đọc màn hình.')->required()->maxLength(180),
             TextInput::make('caption')->maxLength(180),
         ]);
     }
@@ -43,12 +43,12 @@ class ImagesRelationManager extends RelationManager
             ->defaultSort('sort_order')
             ->columns([
                 ImageColumn::make('path')->label('')->disk('public')->imageHeight(56),
-                TextColumn::make('alt_text')->label('Alt text')->wrap(),
+                TextColumn::make('alt_text')->label('Mô tả ảnh')->wrap(),
                 TextColumn::make('caption')->toggleable(),
             ])
-            ->headerActions([CreateAction::make()->label('Add photo')])
+            ->headerActions([CreateAction::make()->label('Thêm ảnh')])
             ->recordActions([EditAction::make(), DeleteAction::make()])
-            ->emptyStateHeading('No photos yet')
-            ->emptyStateDescription('Real photography of this branch makes the destination page shine.');
+            ->emptyStateHeading('Chưa có ảnh')
+            ->emptyStateDescription('Ảnh thật của chi nhánh giúp trang điểm đến hấp dẫn hơn.');
     }
 }

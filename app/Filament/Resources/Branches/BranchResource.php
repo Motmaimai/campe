@@ -26,6 +26,12 @@ class BranchResource extends Resource
 {
     use ScopedToUserBranches;
 
+    protected static ?string $modelLabel = 'chi nhánh';
+
+    protected static ?string $pluralModelLabel = 'chi nhánh';
+
+    protected static ?string $navigationLabel = 'Chi nhánh';
+
     protected static ?string $model = Branch::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMapPin;

@@ -17,7 +17,7 @@ class EditBranchScene extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('preview')->label('Open experience')->icon('heroicon-o-arrow-top-right-on-square')->color('gray')
+            Action::make('preview')->label('Mở trải nghiệm')->icon('heroicon-o-arrow-top-right-on-square')->color('gray')
                 ->visible(fn (BranchScene $record) => $record->status === SceneStatus::Published && $record->branch->status->isPubliclyVisible())
                 ->url(fn (BranchScene $record) => route('branches.experience', $record->branch), shouldOpenInNewTab: true),
         ];

@@ -21,6 +21,12 @@ use UnitEnum;
 
 class MenuCategoryResource extends Resource
 {
+    protected static ?string $modelLabel = 'danh mục món';
+
+    protected static ?string $pluralModelLabel = 'danh mục món';
+
+    protected static ?string $navigationLabel = 'Danh mục món';
+
     protected static ?string $model = MenuCategory::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTag;
@@ -46,7 +52,7 @@ class MenuCategoryResource extends Resource
             ->modifyQueryUsing(fn ($query) => $query->withCount('products'))
             ->columns([
                 TextColumn::make('name')->weight('medium')->description(fn (MenuCategory $c) => $c->description),
-                TextColumn::make('products_count')->label('Products')->alignCenter(),
+                TextColumn::make('products_count')->label('Món')->alignCenter(),
                 IconColumn::make('is_active')->boolean(),
             ])
             ->recordActions([EditAction::make()]);
