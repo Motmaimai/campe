@@ -142,6 +142,16 @@ class Reservation extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function charges(): HasMany
+    {
+        return $this->hasMany(StayCharge::class);
+    }
+
+    public function invoices(): MorphMany
+    {
+        return $this->morphMany(Invoice::class, 'invoiceable');
+    }
+
     /** Where the guest is in their trip today (branch business date). */
     public function stayPhase(): StayPhase
     {

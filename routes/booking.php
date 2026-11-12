@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Account\OrderController;
 use App\Http\Controllers\Account\ReservationController;
+use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\Public\BranchServiceController;
 use App\Http\Controllers\SandboxPaymentController;
@@ -34,6 +35,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order:code}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order:code}/pay', [OrderController::class, 'pay'])->middleware('throttle:orders')->name('orders.pay');
+
+    Route::get('/invoices/{kind}/{code}', InvoiceController::class)->where('kind', 'stay|order')->middleware('throttle:60,1')->name('invoices.show');
 
     Route::get('/payments/{payment:reference}/pay', [PaymentController::class, 'pay'])->name('payments.pay');
 

@@ -79,6 +79,11 @@ class Order extends Model
         return $this->belongsTo(Reservation::class);
     }
 
+    public function invoices(): MorphMany
+    {
+        return $this->morphMany(Invoice::class, 'invoiceable');
+    }
+
     public function isChargedToStay(): bool
     {
         return $this->payment_method === PaymentMethod::ChargeToStay;

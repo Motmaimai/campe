@@ -7,6 +7,7 @@ namespace App\Data;
 use App\Enums\Payment\BalanceStatus;
 use App\Models\Order;
 use App\Models\Reservation;
+use App\Models\StayCharge;
 use App\Support\Money;
 use Illuminate\Support\Collection;
 
@@ -27,6 +28,10 @@ final readonly class Folio
         public Money $balance,
         public BalanceStatus $status,
         public Collection $separateOrders,
+        /** @var Collection<int, StayCharge> active (not voided) surcharges and discounts */
+        public Collection $charges,
+        public Money $chargesTotal,
+        public Money $discountsTotal,
     ) {}
 
     public function isSettled(): bool

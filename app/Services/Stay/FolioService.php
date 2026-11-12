@@ -9,8 +9,10 @@ use App\Enums\Order\OrderStatus;
 use App\Enums\Payment\BalanceStatus;
 use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
+use App\Enums\Reservation\StayChargeKind;
 use App\Models\Order;
 use App\Models\Reservation;
+use App\Models\StayCharge;
 use App\Support\Money;
 
 /**
@@ -22,7 +24,7 @@ final class FolioService
 {
     public function for(Reservation $reservation): Folio
     {
-        $reservation->loadMissing(['orders.items.modifiers', 'payments.refunds', 'nightsBreakdown']);
+        $reservation->loadMissing(['orders.items.modifiers', 'payments.refunds', 'nightsBreakdown', 'charges']);
         $currency = $reservation->currency;
 
         $active = $reservation->orders->reject(fn (Order $o) => in_array($o->status, [OrderStatus::Cancelled, OrderStatus::Rejected], true));
@@ -31,7 +33,13 @@ final class FolioService
 
         $ordersTotal = $charged->reduce(fn (Money $sum, Order $o) => $sum->plus($o->totalMoney()), Money::zero($currency));
         $room = $reservation->totalMoney();
-        $total = $room->plus($ordersTotal);
+        $charges = $reservation->charges->whereNull('voided_at')->values();
+        $chargesTotal = $charges->where('kind', StayChargeKind::Charge)->reduce(fn (Money $sum, StayCharge $c) => $sum->plus($c->amountMoney()), Money::zero($currency));
+        $discountsTotal = $charges->where('kind', StayChargeKind::Discount)->reduce(fn (Money $sum, StayCharge $c) => $sum->plus($c->amountMoney()), Money::zero($currency));
+        $total = $room->plus($ordersTotal)->plus($chargesTotal)->minus($discountsTotal);
+        if ($total->isNegative()) {
+            $total = Money::zero($currency);
+        }
 
         $paid = Money::zero($currency);
         $anyRefund = false;
@@ -57,6 +65,9 @@ final class FolioService
             balance: $balance,
             status: BalanceStatus::fromAmounts($total, $paid, $anyRefund),
             separateOrders: $separate,
+            charges: $charges,
+            chargesTotal: $chargesTotal,
+            discountsTotal: $discountsTotal,
         );
     }
 

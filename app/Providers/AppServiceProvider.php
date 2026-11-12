@@ -9,12 +9,14 @@ use App\Models\Branch;
 use App\Models\BranchMenuItem;
 use App\Models\BranchScene;
 use App\Models\HeroBanner;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentSetting;
 use App\Models\Product;
 use App\Models\Reservation;
 use App\Models\Review;
+use App\Models\StayCharge;
 use App\Models\User;
 use App\Services\Payment\PaymentSettingsService;
 use App\View\Composers\FooterComposer;
@@ -50,6 +52,8 @@ class AppServiceProvider extends ServiceProvider
             'branch_scene' => BranchScene::class,
             'hero_banner' => HeroBanner::class,
             'payment_setting' => PaymentSetting::class,
+            'invoice' => Invoice::class,
+            'stay_charge' => StayCharge::class,
         ]);
 
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());

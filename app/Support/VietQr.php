@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use chillerlan\QRCode\Common\EccLevel;
-use chillerlan\QRCode\Output\QRMarkupSVG;
+use chillerlan\QRCode\Output\QROutputInterface;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
 use InvalidArgumentException;
@@ -96,7 +96,7 @@ final class VietQr
     public static function svg(string $payload): string
     {
         $options = new QROptions([
-            'outputInterface' => QRMarkupSVG::class,
+            'outputType' => QROutputInterface::MARKUP_SVG,
             'outputBase64' => false,
             'eccLevel' => EccLevel::M,
             'addQuietzone' => true,

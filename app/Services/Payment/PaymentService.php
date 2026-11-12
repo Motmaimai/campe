@@ -108,17 +108,38 @@ final class PaymentService
                 throw new PaymentException('Số tiền thanh toán phải từ '.$minimum->format().' đến '.$balance->format().'.');
             }
 
-            // One open balance payment per method: reuse it when the amount matches, otherwise replace it.
-            $open = $reservation->payments()->where('purpose', PaymentPurpose::Balance)->where('method', $method)->where('status', PaymentStatus::Pending)->get();
-            foreach ($open as $existing) {
-                if ($existing->amountMoney()->equals($amount)) {
-                    return $existing;
-                }
-                $existing->forceFill(['status' => PaymentStatus::Cancelled])->save();
+            return $this->openBalancePayment($reservation, $method, $amount);
+        });
+    }
+
+    /**
+     * The open payment for an amount still owed: reuses a pending attempt for
+     * the same method and amount (so a QR already shown stays valid), otherwise
+     * replaces it. Callers authorize and validate the amount.
+     */
+    public function openBalancePayment(Reservation|Order $payable, PaymentMethod $method, Money $amount): Payment
+    {
+        $pending = $payable->payments()->where('method', $method)->where('status', PaymentStatus::Pending)->get();
+
+        foreach ($pending as $existing) {
+            if ($existing->amountMoney()->equals($amount)) {
+                return $existing;
             }
 
-            return $this->createFor($reservation, $method, null, $amount, PaymentPurpose::Balance);
-        });
+            if ($existing->purpose === PaymentPurpose::Balance) {
+                $existing->forceFill(['status' => PaymentStatus::Cancelled])->save();
+            }
+        }
+
+        return $this->createFor($payable, $method, null, $amount, PaymentPurpose::Balance);
+    }
+
+    /** Amount still owed on an order (orders charged to a stay are owed through the stay). */
+    public function orderBalance(Order $order): Money
+    {
+        $balance = $order->totalMoney()->minus($this->capturedFor($order));
+
+        return $balance->isNegative() ? Money::zero($order->currency) : $balance;
     }
 
     /**
