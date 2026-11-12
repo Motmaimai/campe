@@ -17,6 +17,7 @@ use App\Models\Product;
 use App\Models\Reservation;
 use App\Models\Review;
 use App\Models\StayCharge;
+use App\Models\TelegramChannel;
 use App\Models\User;
 use App\Services\Payment\PaymentSettingsService;
 use App\View\Composers\FooterComposer;
@@ -54,6 +55,7 @@ class AppServiceProvider extends ServiceProvider
             'payment_setting' => PaymentSetting::class,
             'invoice' => Invoice::class,
             'stay_charge' => StayCharge::class,
+            'telegram_channel' => TelegramChannel::class,
         ]);
 
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
