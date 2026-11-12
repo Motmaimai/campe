@@ -30,3 +30,17 @@ if (! function_exists('vn_date')) {
         return mb_strtoupper(mb_substr($text, 0, 1)).mb_substr($text, 1);
     }
 }
+
+if (! function_exists('format_menu_price')) {
+    /** Menu-board style VND price: 35000 → "35k", 35500 → "35.500". */
+    function format_menu_price(string|int|Money|null $amount): string
+    {
+        if ($amount === null) {
+            return '—';
+        }
+
+        $dong = intdiv(($amount instanceof Money ? $amount : Money::of($amount))->minor, 100);
+
+        return $dong % 1000 === 0 ? number_format(intdiv($dong, 1000), 0, ',', '.').'k' : number_format($dong, 0, ',', '.');
+    }
+}

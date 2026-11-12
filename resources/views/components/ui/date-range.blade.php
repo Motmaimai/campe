@@ -13,6 +13,7 @@
     'variant' => 'field',
     'label' => null,
     'placeholder' => null,
+    'align' => 'left',
 ])
 @php
     $search = $variant === 'search';
@@ -49,7 +50,7 @@
     </button>
 
     <div x-show="open" x-cloak x-transition.opacity role="dialog" aria-label="{{ $label }}"
-         class="absolute left-0 z-[75] mt-2 w-[min(42rem,calc(100vw-2rem))] rounded-2xl border border-forest-900/10 bg-white p-4 shadow-(--shadow-lift) sm:p-5">
+         @class(['absolute z-[75] mt-2 w-[min(42rem,calc(100vw-2rem))] rounded-2xl border border-forest-900/10 bg-white p-4 shadow-(--shadow-lift) sm:p-5', 'left-0' => $align === 'left', 'left-0 lg:right-0 lg:left-auto' => $align === 'right']) >
         <div class="flex items-center justify-between">
             <p class="text-sm font-semibold" x-text="picking === 'in' ? @js(__('Chọn ngày nhận phòng')) : @js(__('Chọn ngày trả phòng'))"></p>
             <div class="flex gap-1">

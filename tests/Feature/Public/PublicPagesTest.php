@@ -161,6 +161,24 @@ final class PublicPagesTest extends TestCase
             ->assertSee('Cà phê sữa đá');
     }
 
+    public function test_branch_page_leads_with_a_booking_panel_and_a_printed_style_menu(): void
+    {
+        $branch = $this->branch();
+        $from = $branch->accommodationTypes()->min('base_price');
+
+        $html = $this->get("/branches/{$branch->slug}")->assertOk()
+            ->assertSee('id="dat-cho"', false)
+            ->assertSee('action="'.route('branches.rooms', $branch).'"', false) // dates + guests go straight to availability
+            ->assertSee('Xem chỗ trống &amp; giá', false)
+            ->assertSee(format_money($from))                               // "from" price is the cheapest active stay
+            ->assertSee(e(route('branches.rooms', ['branch' => $branch, 'stay' => 'glamping_tent'])), false)
+            ->assertSee('35k')                                              // menu prices in printed-menu form
+            ->getContent();
+
+        // The booking panel comes before the rest of the page content.
+        $this->assertLessThan(strpos($html, 'id="overview"'), strpos($html, 'id="dat-cho"'));
+    }
+
     public function test_draft_and_inactive_branches_are_not_public(): void
     {
         $branch = $this->branch();

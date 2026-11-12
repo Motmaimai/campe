@@ -256,7 +256,7 @@ final class BranchService
             'accommodationTypes' => fn ($q) => $q->active()->withCount('sellableUnits')->with('amenities'),
             'scene' => fn ($q) => $q->where('status', SceneStatus::Published),
             'publishedReviews' => fn ($q) => $q->with('user:id,name')->limit(6),
-        ]);
+        ])->loadCount('publishedReviews')->loadAvg('publishedReviews', 'rating');
     }
 
     /** @return Collection<int, Branch> */
