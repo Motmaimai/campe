@@ -138,6 +138,15 @@
                     @if ($latest = $order->payments->sortByDesc('id')->first())<x-status-pill :status="$latest->status" />@endif
                 </span>
             </div>
+            @if ($order->reservation)
+                <a href="{{ route('reservations.show', $order->reservation) }}" class="flex items-center justify-between gap-3 border-t border-forest-900/8 px-5 py-3 text-sm hover:bg-forest-50/50 sm:px-6">
+                    <span class="text-forest-900/65">{{ $order->isChargedToStay() ? __('Ghi vào hóa đơn lưu trú') : __('Thuộc lượt lưu trú') }}</span>
+                    <span class="font-mono font-semibold">{{ $order->reservation->code }} →</span>
+                </a>
+            @endif
+            <div class="border-t border-forest-900/8 px-5 py-4 sm:px-6">
+                <x-stay.invoice-actions kind="order" :code="$order->code" compact />
+            </div>
         </div>
     </aside>
 </div>

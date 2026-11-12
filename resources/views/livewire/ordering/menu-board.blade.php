@@ -96,7 +96,7 @@
 
     {{-- Mobile: cart summary pinned to the bottom --}}
     @if (! $cart->isEmpty() && ! $cart->hasProblems() && $branch->isOrderable())
-        <div class="fixed inset-x-0 bottom-0 z-40 border-t border-forest-900/10 bg-white/95 px-4 pt-3 shadow-[0_-8px_24px_rgb(13_25_18/0.08)] backdrop-blur lg:hidden" style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom))">
+        <div class="fixed inset-x-0 bottom-(--bottom-nav-h) z-40 border-t border-forest-900/10 bg-white/95 px-4 pt-3 shadow-[0_-8px_24px_rgb(13_25_18/0.08)] backdrop-blur lg:hidden" style="padding-bottom: 0.75rem">
             <div class="mx-auto flex max-w-xl items-center gap-3">
                 <a href="#cart" class="flex min-w-0 flex-1 items-center gap-2 text-sm">
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest-800 text-xs font-bold text-ivory-50">{{ $cart->itemCount() }}</span>

@@ -166,6 +166,16 @@ class Reservation extends Model
         };
     }
 
+    /** Online check-in is open from the day before arrival until the last night. */
+    public function onlineCheckInOpen(): bool
+    {
+        $today = $this->branch->today();
+
+        return $this->status === ReservationStatus::Confirmed
+            && $today->gte($this->check_in->subDay())
+            && $today->lt($this->check_out);
+    }
+
     public function isActiveStay(): bool
     {
         return $this->status === ReservationStatus::CheckedIn;

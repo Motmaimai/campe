@@ -226,7 +226,7 @@ final class PublicPagesTest extends TestCase
 
         $user = User::query()->where('email', 'mai@example.com')->sole();
         $this->assertSame(UserRole::Customer, $user->role);
-        $this->get('/account')->assertOk()->assertSee('Hello, Mai');
+        $this->get('/account')->assertOk()->assertSee('Xin chào, Mai');
     }
 
     public function test_registration_ignores_role_injection(): void

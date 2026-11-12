@@ -92,6 +92,7 @@
                                 <x-checkout.method-option :method="$method" :selected="$paymentMethod === $method->value" :recommended="$method === PaymentMethod::VietQr && count($methods) > 1"
                                     :description="match ($method) {
                                         PaymentMethod::PayAtBranch => __('Thanh toán tiền mặt hoặc chuyển khoản tại quầy khi nhận món.'),
+                                        PaymentMethod::ChargeToStay => __('Ghi vào hóa đơn lưu trú :code — thanh toán một lần khi trả phòng.', ['code' => $stay?->code]),
                                         PaymentMethod::VietQr => $autoConfirm[$method->value]
                                             ? __('Quét mã bằng ứng dụng ngân hàng, xác nhận tự động. Đơn được gửi tới quầy ngay khi nhận tiền.')
                                             : __('Quét mã bằng ứng dụng ngân hàng và chuyển trong :n phút. Quầy xác nhận khi nhận được tiền rồi bắt đầu pha chế.', ['n' => $windows[$method->value]]),
@@ -112,7 +113,7 @@
 
                 <div class="card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7">
                     <div>
-                        <p class="text-sm text-forest-900/60">{{ $selectedMethod?->requiresPrepayment() ? __('Cần thanh toán') : __('Thanh toán khi nhận món') }}</p>
+                        <p class="text-sm text-forest-900/60">{{ $selectedMethod === PaymentMethod::ChargeToStay ? __('Ghi vào hóa đơn lưu trú') : ($selectedMethod?->requiresPrepayment() ? __('Cần thanh toán') : __('Thanh toán khi nhận món')) }}</p>
                         <p class="text-2xl font-bold tabular-nums">{{ $cart->total->format() }}</p>
                     </div>
                     <button type="submit" class="btn btn-accent btn-lg w-full sm:w-auto" wire:loading.attr="disabled" wire:target="placeOrder" @disabled($cart->hasProblems() || $methods === [])>

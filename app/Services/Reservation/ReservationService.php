@@ -350,14 +350,12 @@ final class ReservationService
 
         return DB::transaction(function () use ($reservation, $details): Reservation {
             $reservation = Reservation::query()->with(['branch', 'accommodationType'])->lockForUpdate()->findOrFail($reservation->id);
-            $today = $reservation->branch->today();
 
             if ($reservation->status !== ReservationStatus::Confirmed) {
                 throw new InvalidStateTransition('Chỉ đặt chỗ đã xác nhận mới có thể làm thủ tục nhận phòng trực tuyến.');
             }
 
-            // From the day before arrival until the last night.
-            if ($today->lt($reservation->check_in->subDay()) || $today->gte($reservation->check_out)) {
+            if (! $reservation->onlineCheckInOpen()) {
                 throw new InvalidStateTransition('Thủ tục nhận phòng trực tuyến mở từ 1 ngày trước ngày nhận phòng.');
             }
 

@@ -39,7 +39,7 @@ final class OrderTracker extends Component
     private function order(): Order
     {
         // Re-scope to the signed-in owner on every request; a forged id finds nothing.
-        return Order::query()->where('user_id', auth()->id())->with(['branch', 'items.modifiers', 'payments'])->findOrFail($this->orderId);
+        return Order::query()->where('user_id', auth()->id())->with(['branch', 'items.modifiers', 'payments', 'reservation'])->findOrFail($this->orderId);
     }
 
     public function render(): View

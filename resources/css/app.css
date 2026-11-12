@@ -104,6 +104,18 @@
     }
 }
 
+/* Mobile bottom navigation: sticky bars sit above it (bottom-(--bottom-nav-h)). */
+:root {
+    --bottom-nav-h: 0px;
+}
+
+@media (max-width: 1023.98px) {
+    body.has-bottom-nav {
+        --bottom-nav-h: calc(4rem + env(safe-area-inset-bottom));
+        padding-bottom: var(--bottom-nav-h);
+    }
+}
+
 @layer components {
     .container-campe {
         @apply mx-auto w-full max-w-7xl px-5 sm:px-8;

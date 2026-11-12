@@ -40,7 +40,7 @@
 @endphp
 <x-layouts.app :title="$branch->name.' · '.$branch->province->name" :description="$branch->tagline ?? 'Điểm đến cắm trại và cà phê Campe tại '.$branch->province->name.'.'" :overlay-header="true" :og-image="$branch->coverUrl()">
     <x-slot:head>
-        @if ($bookable)<style>@media (max-width: 1023.98px) { body { padding-bottom: 5.5rem; } }</style>@endif
+        @if ($bookable)<style>@media (max-width: 1023.98px) { body { padding-bottom: calc(var(--bottom-nav-h) + 5.5rem) !important; } }</style>@endif
         <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
     </x-slot:head>
 
@@ -406,8 +406,8 @@
         <div x-data="{ show: false }"
              x-init="const t = document.getElementById('dat-cho'); if (t) new IntersectionObserver(([e]) => show = !e.isIntersecting).observe(t)"
              x-show="show" x-cloak x-transition.opacity
-             class="fixed inset-x-0 bottom-0 z-40 border-t border-forest-900/10 bg-white/95 px-4 pt-3 shadow-[0_-8px_24px_rgb(13_25_18/0.08)] backdrop-blur lg:hidden"
-             style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom))">
+             class="fixed inset-x-0 bottom-(--bottom-nav-h) z-40 border-t border-forest-900/10 bg-white/95 px-4 pt-3 shadow-[0_-8px_24px_rgb(13_25_18/0.08)] backdrop-blur lg:hidden"
+             style="padding-bottom: 0.75rem">
             <div class="mx-auto flex max-w-xl items-center justify-between gap-4">
                 <p class="text-xs leading-tight text-forest-900/60">{{ __('Giá từ') }}<br><span class="text-lg font-bold text-forest-950 tabular-nums">{{ format_money($fromPrice) }}</span> <span>/ {{ __('đêm') }}</span></p>
                 <a href="{{ route('branches.rooms', $branch) }}" class="btn btn-accent">{{ __('Chọn ngày & đặt') }}</a>

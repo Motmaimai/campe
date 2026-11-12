@@ -9,10 +9,12 @@ use App\Enums\Order\OrderType;
 use App\Enums\Payment\PaymentMethod;
 use App\Exceptions\Domain\DomainException;
 use App\Models\Branch;
+use App\Models\Reservation;
 use App\Services\Order\CartService;
 use App\Services\Order\OrderPricingService;
 use App\Services\Order\OrderService;
 use App\Services\Payment\PaymentGatewayManager;
+use App\Services\Stay\StayLocator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -42,6 +44,10 @@ final class OrderCheckout extends Component
 
     public string $paymentMethod = 'pay_at_branch';
 
+    /** The guest's in-house stay at this branch, re-checked by OrderService. */
+    #[Locked]
+    public ?int $stayId = null;
+
     public function mount(Branch $branch): void
     {
         $this->branchId = $branch->id;
@@ -50,12 +56,25 @@ final class OrderCheckout extends Component
         $this->name = (string) $user->name;
         $this->phone = (string) $user->phone;
         $this->email = (string) $user->email;
+
+        $stay = app(StayLocator::class)->inHouseAt($user, $branch->id);
+        if ($stay !== null) {
+            $this->stayId = $stay->id;
+            $this->phone = $this->phone !== '' ? $this->phone : (string) $stay->guest_phone;
+            $this->paymentMethod = PaymentMethod::ChargeToStay->value;
+            if ($branch->offers_site_delivery) {
+                $this->type = OrderType::SiteDelivery->value;
+                $this->location = $stay->units->pluck('name')->join(', ');
+            }
+        }
     }
 
     /** @return list<PaymentMethod> */
     private function methods(): array
     {
-        return app(OrderService::class)->availableMethods();
+        $methods = app(OrderService::class)->availableMethods();
+
+        return $this->stayId !== null ? [PaymentMethod::ChargeToStay, ...$methods] : $methods;
     }
 
     /** @return list<OrderType> */
@@ -91,7 +110,7 @@ final class OrderCheckout extends Component
                 auth()->user(),
                 $branch,
                 $cart->lines($branch),
-                new CheckoutDetails(trim($this->name), trim($this->phone), trim($this->email) ?: null, OrderType::from($this->type), trim($this->location) ?: null, trim($this->notes) ?: null),
+                new CheckoutDetails(trim($this->name), trim($this->phone), trim($this->email) ?: null, OrderType::from($this->type), trim($this->location) ?: null, trim($this->notes) ?: null, $this->stayId),
                 PaymentMethod::from($this->paymentMethod),
                 $this->idempotencyKey,
             );
@@ -118,8 +137,9 @@ final class OrderCheckout extends Component
             'cart' => $pricing->price($branch, $cart->lines($branch)),
             'types' => $this->types($branch),
             'methods' => $methods,
-            'autoConfirm' => collect($methods)->mapWithKeys(fn (PaymentMethod $m) => [$m->value => $gateways->confirmsAutomatically($m)])->all(),
-            'windows' => collect($methods)->mapWithKeys(fn (PaymentMethod $m) => [$m->value => $gateways->orderPaymentWindowMinutes($m)])->all(),
+            'autoConfirm' => collect($methods)->mapWithKeys(fn (PaymentMethod $m) => [$m->value => $m !== PaymentMethod::ChargeToStay && $gateways->confirmsAutomatically($m)])->all(),
+            'windows' => collect($methods)->mapWithKeys(fn (PaymentMethod $m) => [$m->value => $m === PaymentMethod::ChargeToStay ? 0 : $gateways->orderPaymentWindowMinutes($m)])->all(),
+            'stay' => $this->stayId ? Reservation::query()->find($this->stayId) : null,
         ]);
     }
 }

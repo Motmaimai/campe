@@ -6,6 +6,7 @@
     'noindex' => false,
     'overlayHeader' => false,
     'headerVariant' => 'light',
+    'bottomNav' => true,
 ])
 @php
     $brand = config('campe.brand.name');
@@ -39,7 +40,7 @@
     <script>window.CampeMapConfig = @js(['styleUrl' => config('campe.map.style_url'), 'tileUrl' => config('campe.map.tile_url'), 'attribution' => config('campe.map.attribution')]);</script>
     {{ $head ?? '' }}
 </head>
-<body class="min-h-screen flex flex-col" style="--site-header-h: {{ config('campe.demo_mode') ? '6.25rem' : '4.5rem' }}">
+<body @class(['min-h-screen flex flex-col', 'has-bottom-nav' => $bottomNav]) style="--site-header-h: {{ config('campe.demo_mode') ? '6.25rem' : '4.5rem' }}">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] btn btn-light">{{ __('Bỏ qua đến nội dung') }}</a>
 
     <x-site.header :overlay="$overlayHeader" :variant="$headerVariant" />
@@ -69,6 +70,10 @@
     </main>
 
     <x-site.footer />
+
+    @if ($bottomNav)
+        <x-site.bottom-nav />
+    @endif
 
     @livewireScriptConfig
 </body>

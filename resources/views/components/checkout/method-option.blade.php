@@ -5,6 +5,7 @@
         \App\Enums\Payment\PaymentMethod::BankTransfer => 'heroicon-o-building-library',
         \App\Enums\Payment\PaymentMethod::VietQr => 'heroicon-o-qr-code',
         \App\Enums\Payment\PaymentMethod::Online => 'heroicon-o-credit-card',
+        \App\Enums\Payment\PaymentMethod::ChargeToStay => 'heroicon-o-home-modern',
     };
 @endphp
 <label @class([

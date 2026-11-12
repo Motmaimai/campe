@@ -93,7 +93,7 @@ final class VietQr
     }
 
     /** Inline SVG markup of a QR code (no external service sees the payload). */
-    public static function svg(string $payload): string
+    public static function svg(string $payload, string $cssClass = 'vietqr-code'): string
     {
         $options = new QROptions([
             'outputType' => QROutputInterface::MARKUP_SVG,
@@ -104,7 +104,7 @@ final class VietQr
             'drawLightModules' => false,
             'connectPaths' => true,
             'svgAddXmlHeader' => false,
-            'cssClass' => 'vietqr-code',
+            'cssClass' => $cssClass,
         ]);
 
         return (new QRCode($options))->render($payload);
