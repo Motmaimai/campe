@@ -13,6 +13,7 @@ enum NavigationGroup: string implements HasLabel
     case Menu = 'menu';
     case Finance = 'finance';
     case People = 'people';
+    case Communication = 'communication';
     case Platform = 'platform';
 
     public function getLabel(): string
@@ -23,6 +24,7 @@ enum NavigationGroup: string implements HasLabel
             self::Menu => 'Menu',
             self::Finance => 'Finance & reports',
             self::People => 'People',
+            self::Communication => 'Quản lý Email & thông báo',
             self::Platform => 'Platform',
         };
     }

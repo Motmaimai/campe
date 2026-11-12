@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\User\Permission;
 use App\Enums\User\UserRole;
+use App\Services\Notification\EmailService;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
@@ -136,5 +137,14 @@ class User extends Authenticatable implements FilamentUser, HasName
     public function getFilamentName(): string
     {
         return $this->name;
+    }
+
+    /** Password-reset link through the editable Vietnamese template (sent at once, link never stored). */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        app(EmailService::class)->sendNow('account.password_reset', $this, [
+            'reset_url' => route('password.reset', ['token' => $token, 'email' => $this->email]),
+            'reset_expires_minutes' => (string) config('auth.passwords.users.expire', 60),
+        ]);
     }
 }

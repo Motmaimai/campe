@@ -44,6 +44,18 @@ final class ReservationController extends Controller
         ]);
     }
 
+    /** Online check-in wizard (the Livewire component re-scopes to the owner on every request). */
+    public function checkIn(Request $request, string $reservation): View
+    {
+        return view('account.reservations.checkin', ['reservation' => $this->owned($request, $reservation)->load('branch')]);
+    }
+
+    /** Check-out summary, balance payment and request. */
+    public function checkOut(Request $request, string $reservation): View
+    {
+        return view('account.reservations.checkout', ['reservation' => $this->owned($request, $reservation)->load('branch')]);
+    }
+
     public function cancel(Request $request, string $reservation, ReservationService $service): RedirectResponse
     {
         $reservation = $this->owned($request, $reservation);

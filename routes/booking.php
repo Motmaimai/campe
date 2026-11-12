@@ -28,6 +28,8 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/reservations', [ReservationController::class, 'index'])->name('reservations.index');
     Route::get('/reservations/{reservation:code}', [ReservationController::class, 'show'])->name('reservations.show');
+    Route::get('/reservations/{reservation:code}/check-in', [ReservationController::class, 'checkIn'])->name('reservations.checkin');
+    Route::get('/reservations/{reservation:code}/check-out', [ReservationController::class, 'checkOut'])->name('reservations.checkout');
     Route::post('/reservations/{reservation:code}/cancel', [ReservationController::class, 'cancel'])->name('reservations.cancel');
     Route::post('/reservations/{reservation:code}/pay', [ReservationController::class, 'pay'])->middleware('throttle:bookings')->name('reservations.pay');
     Route::post('/reservations/{reservation:code}/review', [ReservationController::class, 'review'])->middleware('throttle:bookings')->name('reservations.review');

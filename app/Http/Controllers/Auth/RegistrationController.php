@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\Notification\ActivityEvent;
+use App\Events\ActivityOccurred;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\User;
@@ -25,6 +27,7 @@ final class RegistrationController extends Controller
         $user = User::create($request->safe()->only(['name', 'email', 'phone', 'password']));
 
         event(new Registered($user));
+        ActivityOccurred::dispatch(ActivityEvent::AccountWelcome, $user);
         Auth::login($user);
         $request->session()->regenerate();
 
