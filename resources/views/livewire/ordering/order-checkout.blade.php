@@ -3,7 +3,6 @@
     use App\Enums\Payment\PaymentMethod;
     $selectedType = OrderType::tryFrom($type);
     $selectedMethod = PaymentMethod::tryFrom($paymentMethod);
-    $window = (int) config('campe.orders.online_payment_window_minutes');
 @endphp
 <div>
     @if ($cart->isEmpty())
@@ -93,8 +92,10 @@
                                 <x-checkout.method-option :method="$method" :selected="$paymentMethod === $method->value" :recommended="$method === PaymentMethod::VietQr && count($methods) > 1"
                                     :description="match ($method) {
                                         PaymentMethod::PayAtBranch => __('Thanh toán tiền mặt hoặc chuyển khoản tại quầy khi nhận món.'),
-                                        PaymentMethod::VietQr => __('Quét mã bằng ứng dụng ngân hàng, xác nhận tự động. Đơn được gửi tới quầy ngay khi nhận tiền.'),
-                                        default => __('Thanh toán trong :n phút để gửi đơn tới quầy.', ['n' => $window]),
+                                        PaymentMethod::VietQr => $autoConfirm[$method->value]
+                                            ? __('Quét mã bằng ứng dụng ngân hàng, xác nhận tự động. Đơn được gửi tới quầy ngay khi nhận tiền.')
+                                            : __('Quét mã bằng ứng dụng ngân hàng và chuyển trong :n phút. Quầy xác nhận khi nhận được tiền rồi bắt đầu pha chế.', ['n' => $windows[$method->value]]),
+                                        default => __('Thanh toán trong :n phút để gửi đơn tới quầy.', ['n' => $windows[$method->value]]),
                                     }" />
                             @endforeach
                         </fieldset>

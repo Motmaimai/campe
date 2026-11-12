@@ -90,6 +90,7 @@ from staff in the admin UI.
 | Payment truth | Only `PaymentService::markSucceeded()` sets a payment to `succeeded`, called from a verified webhook or an authorized offline-recording action. Return URLs only display status. |
 | Concurrency | Transactions + `lockForUpdate()` on the accommodation type (bookings) and on the payment row (webhooks). |
 | Errors | `APP_DEBUG=false` in production; domain exceptions render user-safe messages. |
+| Payment settings | VietQR account and SePay API key are stored encrypted (`encrypted:array`, APP_KEY) in `payment_settings`; only `settings.manage` (Super Admin) can view/change them; the key is never echoed back to the form or written to the audit log. |
 | Secrets | `.env` only; `.env.example` contains no real values. Sandbox gateway refuses to run when `APP_ENV=production`. |
 | Audit | Branch create/update/status, user role/branch changes, offline payments, refunds, reservation/order cancellations by staff. |
 

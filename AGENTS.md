@@ -106,6 +106,13 @@ rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
   acquire a lock. Inventory checks inside a lock must use locking reads
   (`RoomInventoryService` `locking: true`) and the lock should be the first
   statement. `ConcurrentBookingTest` races real processes on MySQL to prove it.
+- **Payment settings live in the database.** `payment_settings` rows (edited
+  in *Admin → Payment settings*) override `config('campe.payments.*')`. Read
+  gateway config and availability only through `PaymentGatewayManager`
+  (`isAvailable`, `confirmsAutomatically`, `holdMinutes`), never straight from
+  `config()`. In tests the migration imports the phpunit VietQR env into a row,
+  so change settings via `PaymentSettingsService` and then
+  `$this->app->forgetScopedInstances()`.
 - **Business dates**: compare `Branch::today()` (timezone-free date) with
   `DateOnly` columns; never compare a timezone-shifted midnight.
 

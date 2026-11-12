@@ -120,7 +120,7 @@ final class OrderService
         }
 
         $online = $method->requiresPrepayment();
-        $dueBy = $online ? now()->addMinutes((int) config('campe.orders.online_payment_window_minutes')) : null;
+        $dueBy = $online ? now()->addMinutes($this->gateways->orderPaymentWindowMinutes($method)) : null;
 
         $order = new Order;
         $order->forceFill([
@@ -219,9 +219,9 @@ final class OrderService
     }
 
     /**
-     * Methods offered for drink orders: pay at the counter, or a prepaid method
-     * whose provider confirms automatically (a drink order cannot wait hours for
-     * a manually reconciled transfer).
+     * Methods offered for drink orders: pay at the counter, VietQR (confirmed
+     * by SePay or by a Branch Admin within a short window), or a prepaid method
+     * whose provider confirms automatically. Plain bank transfer is not offered.
      *
      * @return list<PaymentMethod>
      */
@@ -229,7 +229,9 @@ final class OrderService
     {
         return array_values(array_filter(
             $this->gateways->availableMethods(),
-            fn (PaymentMethod $m): bool => ! $m->requiresPrepayment() || $this->gateways->confirmsAutomatically($m),
+            fn (PaymentMethod $m): bool => ! $m->requiresPrepayment()
+                || $m === PaymentMethod::VietQr // without SePay, a Branch Admin confirms the transfer
+                || $this->gateways->confirmsAutomatically($m),
         ));
     }
 

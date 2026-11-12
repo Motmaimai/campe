@@ -48,8 +48,9 @@ return [
         // How long a pending_payment reservation holds inventory, per payment method.
         'hold_minutes' => [
             'bank_transfer' => (int) env('CAMPE_HOLD_MINUTES_BANK_TRANSFER', 720),
-            // Short when SePay confirms transfers automatically; long enough for manual reconciliation otherwise.
-            'vietqr' => (int) env('CAMPE_HOLD_MINUTES_VIETQR', filled(env('CAMPE_SEPAY_WEBHOOK_TOKEN')) ? 30 : 720),
+            // VietQR confirmed automatically (SePay) vs. reconciled by staff.
+            'vietqr' => (int) env('CAMPE_HOLD_MINUTES_VIETQR', 30),
+            'vietqr_manual' => (int) env('CAMPE_HOLD_MINUTES_VIETQR_MANUAL', 720),
             'online' => (int) env('CAMPE_HOLD_MINUTES_ONLINE', 30),
         ],
     ],
@@ -61,6 +62,8 @@ return [
         'included_tax_percent' => (int) env('CAMPE_ORDER_INCLUDED_TAX_PERCENT', 0),
         // How long an order prepaid online/by VietQR waits for payment before it is cancelled.
         'online_payment_window_minutes' => (int) env('CAMPE_ORDER_PAYMENT_WINDOW_MINUTES', 15),
+        // A VietQR order without automatic confirmation waits for staff to see the transfer.
+        'manual_payment_window_minutes' => (int) env('CAMPE_ORDER_MANUAL_PAYMENT_WINDOW_MINUTES', 30),
     ],
 
     'staff' => [

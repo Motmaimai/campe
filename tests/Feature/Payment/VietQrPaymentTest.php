@@ -11,14 +11,13 @@ use App\Enums\Order\OrderType;
 use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
 use App\Enums\Reservation\ReservationStatus;
-use App\Exceptions\Domain\PaymentException;
 use App\Models\AuditLog;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\User;
 use App\Services\Order\OrderService;
-use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Payment\PaymentService;
+use App\Services\Payment\PaymentSettingsService;
 use App\Support\VietQr;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -57,6 +56,20 @@ final class VietQrPaymentTest extends TestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Apikey '.$token,
         ], $body);
+    }
+
+    /** Remove the SePay key in the admin settings: transfers are then confirmed by staff. */
+    private function withoutSePay(): void
+    {
+        $current = app(PaymentSettingsService::class)->vietQr();
+        app(PaymentSettingsService::class)->updateVietQr(User::factory()->superAdmin()->create(), [
+            'enabled' => true,
+            'bank_bin' => $current['bank_bin'],
+            'account_number' => $current['account_number'],
+            'account_name' => $current['account_name'],
+            'clear_token' => true,
+        ]);
+        $this->app->forgetScopedInstances();
     }
 
     private function vietQrReservation(): Payment
@@ -203,26 +216,42 @@ final class VietQrPaymentTest extends TestCase
         $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
     }
 
-    public function test_orders_do_not_offer_vietqr_without_automatic_confirmation(): void
+    public function test_without_sepay_vietqr_orders_wait_for_a_branch_admin_to_confirm(): void
     {
-        config(['campe.payments.gateways.vietqr.sepay_webhook_token' => null]);
-        $this->app->forgetInstance(PaymentGatewayManager::class);
-        $this->app->forgetInstance(OrderService::class);
+        $this->withoutSePay();
 
-        $this->assertNotContains(PaymentMethod::VietQr, app(OrderService::class)->availableMethods());
+        $this->assertContains(PaymentMethod::VietQr, app(OrderService::class)->availableMethods());
 
         $branch = $this->branch();
         $m = $this->menuProduct($branch);
-
-        $this->expectException(PaymentException::class);
-        app(OrderService::class)->place(
+        $order = app(OrderService::class)->place(
             $this->customer(),
             $branch,
             [new CartLine('l1', $m['product']->id, $m['small'], [$m['iced']], 1)],
             new CheckoutDetails('Minh Tran', '0987654321', null, OrderType::Pickup),
             PaymentMethod::VietQr,
-            'no-auto',
+            'manual',
         );
+
+        $this->assertSame(OrderStatus::AwaitingPayment, $order->status);
+        $this->assertEqualsWithDelta(30, now()->diffInMinutes($order->payment_due_by), 1);
+        $this->assertFalse(app(PaymentService::class)->instructionFor($order->payments()->sole())->confirmsAutomatically);
+
+        // Webhooks are refused while no SePay key is configured.
+        $this->sepay($order->payments()->sole())->assertStatus(400);
+
+        app(PaymentService::class)->recordOfflinePayment(User::factory()->branchAdmin($branch)->create(), $order->payments()->sole());
+
+        $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
+    }
+
+    public function test_without_sepay_a_vietqr_booking_is_held_for_manual_reconciliation(): void
+    {
+        $this->withoutSePay();
+
+        $reservation = $this->book($this->accommodationType(), $this->stay(10, 1), method: PaymentMethod::VietQr);
+
+        $this->assertEqualsWithDelta(720, now()->diffInMinutes($reservation->hold_expires_at), 1);
     }
 
     public function test_reservation_page_renders_the_qr_for_the_owner_only(): void

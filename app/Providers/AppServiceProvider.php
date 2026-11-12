@@ -11,10 +11,12 @@ use App\Models\BranchScene;
 use App\Models\HeroBanner;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentSetting;
 use App\Models\Product;
 use App\Models\Reservation;
 use App\Models\Review;
 use App\Models\User;
+use App\Services\Payment\PaymentSettingsService;
 use App\View\Composers\FooterComposer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -28,7 +30,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // One read of payment settings per request (or queued job); reset between Octane requests.
+        $this->app->scoped(PaymentSettingsService::class);
     }
 
     public function boot(): void
@@ -46,6 +49,7 @@ class AppServiceProvider extends ServiceProvider
             'branch_menu_item' => BranchMenuItem::class,
             'branch_scene' => BranchScene::class,
             'hero_banner' => HeroBanner::class,
+            'payment_setting' => PaymentSetting::class,
         ]);
 
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());

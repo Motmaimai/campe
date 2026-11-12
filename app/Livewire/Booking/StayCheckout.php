@@ -185,7 +185,10 @@ final class StayCheckout extends Component
                 array_map(fn (PaymentMethod $m) => $m->value, $methods),
                 array_map(fn (PaymentMethod $m) => $gateways->confirmsAutomatically($m), $methods),
             ),
-            'holdMinutes' => config('campe.reservations.hold_minutes'),
+            'holdMinutes' => array_combine(
+                array_map(fn (PaymentMethod $m) => $m->value, $methods),
+                array_map(fn (PaymentMethod $m) => $gateways->holdMinutes($m), $methods),
+            ),
         ]);
     }
 }

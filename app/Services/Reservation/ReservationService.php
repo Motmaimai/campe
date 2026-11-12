@@ -133,7 +133,7 @@ final class ReservationService
 
         $quote = $this->pricing->quote($type, $period, $quantity);
         $prepay = $method->requiresPrepayment();
-        $holdUntil = $prepay ? now()->addMinutes((int) config("campe.reservations.hold_minutes.{$method->value}", 30)) : null;
+        $holdUntil = $prepay ? now()->addMinutes($this->gateways->holdMinutes($method)) : null;
 
         $reservation = new Reservation;
         $reservation->forceFill([

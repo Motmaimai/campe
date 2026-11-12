@@ -15,7 +15,10 @@ final class PaymentGatewayManager
     /** @var array<string, PaymentGateway> */
     private array $resolved = [];
 
-    public function __construct(private readonly Container $container) {}
+    public function __construct(
+        private readonly Container $container,
+        private readonly PaymentSettingsService $settings,
+    ) {}
 
     public function gateway(string $key): PaymentGateway
     {
@@ -31,6 +34,8 @@ final class PaymentGatewayManager
 
         $driver = $config['driver'];
         unset($config['driver']);
+        // Settings saved in the admin override .env for this gateway.
+        $config = array_replace($config, $this->settings->configFor($key));
 
         /** @var PaymentGateway $gateway */
         $gateway = $this->container->make($driver, ['config' => $config]);
@@ -54,7 +59,9 @@ final class PaymentGatewayManager
 
     public function isAvailable(PaymentMethod $method): bool
     {
-        if (! config("campe.payments.methods.{$method->value}.enabled")) {
+        $enabled = $this->settings->enabledFor($this->gatewayKeyFor($method)) ?? (bool) config("campe.payments.methods.{$method->value}.enabled");
+
+        if (! $enabled) {
             return false;
         }
 
@@ -69,6 +76,22 @@ final class PaymentGatewayManager
     public function confirmsAutomatically(PaymentMethod $method): bool
     {
         return $this->isAvailable($method) && $this->gateway($this->gatewayKeyFor($method))->supportsWebhooks();
+    }
+
+    /** How long a booking paid with this method holds inventory while waiting for payment. */
+    public function holdMinutes(PaymentMethod $method): int
+    {
+        $key = $method === PaymentMethod::VietQr && ! $this->confirmsAutomatically($method) ? 'vietqr_manual' : $method->value;
+
+        return (int) config("campe.reservations.hold_minutes.{$key}", 30);
+    }
+
+    /** How long a prepaid drink order waits for payment before it is cancelled. */
+    public function orderPaymentWindowMinutes(PaymentMethod $method): int
+    {
+        return (int) ($this->confirmsAutomatically($method)
+            ? config('campe.orders.online_payment_window_minutes')
+            : config('campe.orders.manual_payment_window_minutes'));
     }
 
     /** @return list<PaymentMethod> */

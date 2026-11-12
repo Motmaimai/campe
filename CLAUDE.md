@@ -21,6 +21,8 @@ Three.js · MapLibre · PHPUnit 12 · MySQL (SQLite in tests).
    `App\Exceptions\Domain\InvalidStateTransition`.
 3. **Server is the source of truth** for prices, totals, availability and
    payment status. Never trust browser-submitted amounts or a return URL.
+   Payment gateway settings (VietQR account, SePay key) are stored encrypted
+   in `payment_settings` and read through `PaymentGatewayManager`.
 4. **Branch isolation:** any query over branch-owned data must be scoped with
    `forUserScope($user)` or an explicit accessible-branch check. Add a
    cross-branch test for every new branch-scoped feature.

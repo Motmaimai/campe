@@ -12,6 +12,7 @@ use App\Models\Branch;
 use App\Services\Order\CartService;
 use App\Services\Order\OrderPricingService;
 use App\Services\Order\OrderService;
+use App\Services\Payment\PaymentGatewayManager;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -107,15 +108,18 @@ final class OrderCheckout extends Component
             : route('orders.show', $order));
     }
 
-    public function render(CartService $cart, OrderPricingService $pricing): View
+    public function render(CartService $cart, OrderPricingService $pricing, PaymentGatewayManager $gateways): View
     {
         $branch = Branch::query()->findOrFail($this->branchId);
+        $methods = $this->methods();
 
         return view('livewire.ordering.order-checkout', [
             'branch' => $branch,
             'cart' => $pricing->price($branch, $cart->lines($branch)),
             'types' => $this->types($branch),
-            'methods' => $this->methods(),
+            'methods' => $methods,
+            'autoConfirm' => collect($methods)->mapWithKeys(fn (PaymentMethod $m) => [$m->value => $gateways->confirmsAutomatically($m)])->all(),
+            'windows' => collect($methods)->mapWithKeys(fn (PaymentMethod $m) => [$m->value => $gateways->orderPaymentWindowMinutes($m)])->all(),
         ]);
     }
 }

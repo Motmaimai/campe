@@ -95,27 +95,31 @@ account, exact amount and the payment reference (as transfer content) are
 pre-filled. The QR payload is built locally (`App\Support\VietQr`, EMVCo +
 CRC-16) and rendered as inline SVG — no third-party QR service sees it.
 
-```dotenv
-CAMPE_VIETQR_ENABLED=true
-CAMPE_VIETQR_BANK_BIN=970436          # NAPAS bank BIN (970436 Vietcombank, 970422 MB, 970407 Techcombank…)
-CAMPE_VIETQR_ACCOUNT_NUMBER=<business account>
-CAMPE_VIETQR_ACCOUNT_NAME="<account holder>"
-CAMPE_SEPAY_WEBHOOK_TOKEN=<random token>   # optional: automatic confirmation
-```
+**Configure it in the admin:** *Admin → Platform → Payment settings* (Super
+Admins only). Pick the bank, enter the account number and holder, scan the
+test QR with your banking app to check the account, then turn VietQR on. The
+settings live in the `payment_settings` table (encrypted) and override `.env`.
+
+The `CAMPE_VIETQR_*` / `CAMPE_SEPAY_WEBHOOK_TOKEN` variables in `.env.example`
+are only a bootstrap: if they are set when the `payment_settings` migration
+runs, they are copied into the database once. After that, change them in the
+admin.
 
 - **Automatic confirmation** (recommended): create a webhook in
   [SePay](https://sepay.vn) for the account, URL
   `https://<host>/payments/webhooks/vietqr`, authentication *API Key* with the
-  same token. SePay posts every credited transaction; Campe verifies the
+  same key (paste it in *Payment settings → SePay API key*, or generate one
+  there). SePay posts every credited transaction; Campe verifies the
   `Authorization: Apikey …` header (constant time), finds the `CPAY…`
   reference in the transfer content, de-duplicates by SePay transaction id and
   confirms only when the amount matches exactly. Outgoing or unrelated
   transfers are acknowledged and ignored; underpayments and second transfers
   are audit-logged for staff. The customer's page polls and updates itself.
 - **Without SePay**, staff reconcile the statement and use **Record as
-  received** (tab *Transfers to reconcile*). Holds then last 12 hours instead
-  of 30 minutes, and VietQR is not offered for drink orders (a drink order
-  cannot wait for manual reconciliation).
+  received** (tab *Transfers to reconcile*; drink orders also appear under
+  *Orders → Awaiting payment*). Booking holds then last 12 hours instead of 30
+  minutes, and VietQR drink orders wait 30 minutes for a Branch Admin to
+  confirm the transfer before they are cancelled.
 
 ### Language
 

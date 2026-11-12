@@ -86,6 +86,7 @@ type are serialized; different types proceed in parallel.
 | Table | Purpose / key constraints |
 |---|---|
 | `payments` | One row per payment *attempt* for a morph `payable` (`reservation` / `order`, enforced morph map). `reference UNIQUE` (shown to customers for transfers), `UNIQUE(gateway, provider_reference)`, `branch_id` for scoping/reporting. Payment status lives **only** here; reservations/orders never store a copy. |
+| `payment_settings` | Admin-editable gateway settings, one row per gateway (`UNIQUE(gateway)`): `enabled` and an **encrypted** `config` JSON (VietQR bank BIN, account number, holder, SePay API key). A row overrides the gateway's `.env` values; without one `.env` applies. Written only by `PaymentSettingsService` (Super Admins, audit-logged without the key). The creating migration imports existing `CAMPE_VIETQR_*` values once. |
 | `payment_events` | Webhook ledger, `UNIQUE(gateway, event_id)` → each provider event is applied at most once. Raw payload kept for reconciliation. |
 | `refunds` | Refund records against a payment (`RESTRICT`). Refunded amount is always `Σ succeeded refunds` — no denormalized counter. |
 

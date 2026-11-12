@@ -10,7 +10,7 @@
     $copyable = ['Account number', 'Amount', 'Transfer content'];
     $deadline = $payment->expires_at;
 @endphp
-<div @if ($instruction?->confirmsAutomatically) wire:poll.5s="checkStatus" @endif>
+<div @if ($instruction?->confirmsAutomatically) wire:poll.5s="checkStatus" @elseif ($instruction) wire:poll.20s="checkStatus" @endif>
     @if ($error)
         <p class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{{ __($error) }}</p>
     @elseif ($instruction)
@@ -79,7 +79,7 @@
                                 <div class="flex items-center justify-between gap-3 px-3.5 py-2.5" @if (in_array($label, $copyable, true)) x-data="copyable(@js($copyValue))" @endif>
                                     <dt class="shrink-0 text-forest-900/60">{{ $labels[$label] ?? __($label) }}</dt>
                                     <dd class="flex min-w-0 items-center gap-2">
-                                        <span @class(['truncate text-right font-semibold', 'font-mono text-ember-600' => $label === 'Transfer content', 'tabular-nums' => $label !== 'Transfer content'])>{{ $value }}</span>
+                                        <span @class(['min-w-0 text-right font-semibold break-words', 'font-mono text-ember-600' => $label === 'Transfer content', 'tabular-nums' => $label !== 'Transfer content'])>{{ $value }}</span>
                                         @if (in_array($label, $copyable, true))
                                             <button type="button" @click="copy" class="shrink-0 rounded-lg p-1.5 text-forest-700 hover:bg-forest-50 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:outline-none"
                                                     :aria-label="copied ? @js(__('Đã sao chép')) : @js(__('Sao chép :label', ['label' => mb_strtolower($labels[$label] ?? $label)]))">
@@ -94,7 +94,9 @@
 
                         <p class="mt-4 flex gap-2 rounded-xl bg-ember-500/8 px-3.5 py-2.5 text-xs leading-relaxed text-earth-700">
                             <x-heroicon-m-exclamation-triangle class="mt-px h-4 w-4 shrink-0 text-ember-500" />
-                            <span>{{ __('Giữ nguyên nội dung :ref và chuyển đúng số tiền. Sai nội dung hoặc số tiền, hệ thống không thể tự xác nhận.', ['ref' => $payment->reference]) }}</span>
+                            <span>{{ $instruction->confirmsAutomatically
+                                ? __('Giữ nguyên nội dung :ref và chuyển đúng số tiền. Sai nội dung hoặc số tiền, hệ thống không thể tự xác nhận.', ['ref' => $payment->reference])
+                                : __('Giữ nguyên nội dung :ref và chuyển đúng số tiền để chúng tôi đối soát nhanh và chính xác.', ['ref' => $payment->reference]) }}</span>
                         </p>
                     </div>
                 </div>

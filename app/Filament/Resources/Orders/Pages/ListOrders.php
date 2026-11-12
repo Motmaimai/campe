@@ -19,6 +19,7 @@ class ListOrders extends ListRecords
         return [
             'open' => Tab::make('Live queue')->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', OrderStatus::openCases())),
             'awaiting' => Tab::make('Awaiting confirmation')->modifyQueryUsing(fn (Builder $query) => $query->where('status', OrderStatus::Pending)),
+            'unpaid' => Tab::make('Awaiting payment')->modifyQueryUsing(fn (Builder $query) => $query->where('status', OrderStatus::AwaitingPayment)),
             'ready' => Tab::make('Ready')->modifyQueryUsing(fn (Builder $query) => $query->where('status', OrderStatus::Ready)),
             'all' => Tab::make('All'),
         ];
