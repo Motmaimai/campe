@@ -15,9 +15,9 @@ enum BranchType: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::CampingCoffee => 'Camping & coffee',
-            self::GlampingResort => 'Glamping resort',
-            self::CoffeeGarden => 'Coffee garden',
+            self::CampingCoffee => 'Cắm trại & cà phê',
+            self::GlampingResort => 'Khu nghỉ glamping',
+            self::CoffeeGarden => 'Vườn cà phê',
         };
     }
 }

@@ -13,21 +13,24 @@ enum PaymentMethod: string implements HasLabel
     case BankTransfer = 'bank_transfer';
     case VietQr = 'vietqr';
     case Online = 'online';
+    /** Drink orders of an in-house guest, settled with the stay at check-out. */
+    case ChargeToStay = 'charge_to_stay';
 
     public function getLabel(): string
     {
         return match ($this) {
-            self::PayAtBranch => 'Pay at the branch',
-            self::BankTransfer => 'Bank transfer',
-            self::VietQr => 'VietQR',
-            self::Online => 'Pay online',
+            self::PayAtBranch => 'Thanh toán tại điểm đến',
+            self::BankTransfer => 'Chuyển khoản ngân hàng',
+            self::VietQr => 'Quét mã VietQR',
+            self::Online => 'Thanh toán trực tuyến',
+            self::ChargeToStay => 'Ghi vào hóa đơn lưu trú',
         };
     }
 
     /** Staff may confirm receipt by hand (cash at the counter, a reconciled transfer). Card/wallet providers confirm themselves. */
     public function canBeRecordedByStaff(): bool
     {
-        return $this !== self::Online;
+        return ! in_array($this, [self::Online, self::ChargeToStay], true);
     }
 
     /** @return list<self> methods paid by a transfer that may need reconciling against the bank statement */
@@ -39,6 +42,6 @@ enum PaymentMethod: string implements HasLabel
     /** Methods that require payment before a booking/order is confirmed. */
     public function requiresPrepayment(): bool
     {
-        return $this !== self::PayAtBranch;
+        return ! in_array($this, [self::PayAtBranch, self::ChargeToStay], true);
     }
 }

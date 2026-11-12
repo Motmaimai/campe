@@ -15,7 +15,7 @@ enum ReviewStatus: string implements HasColor, HasLabel
 
     public function getLabel(): string
     {
-        return ucfirst($this->value);
+        return ['pending' => 'Chờ duyệt', 'published' => 'Đã đăng', 'rejected' => 'Bị từ chối'][$this->value] ?? $this->value;
     }
 
     public function getColor(): string

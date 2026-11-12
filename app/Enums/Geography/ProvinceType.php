@@ -15,8 +15,8 @@ enum ProvinceType: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::Municipality => 'Centrally-run city',
-            self::Province => 'Province',
+            self::Municipality => 'Thành phố trực thuộc TW',
+            self::Province => 'Tỉnh',
         };
     }
 }

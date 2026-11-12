@@ -21,10 +21,10 @@ enum BranchStatus: string implements HasColor, HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::Draft => 'Draft',
-            self::Active => 'Active',
-            self::TemporarilyClosed => 'Temporarily closed',
-            self::Inactive => 'Inactive',
+            self::Draft => 'Bản nháp',
+            self::Active => 'Đang hoạt động',
+            self::TemporarilyClosed => 'Tạm đóng cửa',
+            self::Inactive => 'Ngừng hoạt động',
         };
     }
 

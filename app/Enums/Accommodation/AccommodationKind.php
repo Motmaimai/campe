@@ -17,11 +17,11 @@ enum AccommodationKind: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::TentPitch => 'Tent pitch',
-            self::GlampingTent => 'Glamping tent',
-            self::Cabin => 'Cabin',
+            self::TentPitch => 'Bãi cắm lều',
+            self::GlampingTent => 'Lều glamping',
+            self::Cabin => 'Nhà gỗ',
             self::Bungalow => 'Bungalow',
-            self::Dome => 'Geodesic dome',
+            self::Dome => 'Nhà vòm',
         };
     }
 }

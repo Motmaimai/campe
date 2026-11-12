@@ -19,13 +19,13 @@ enum HotspotKind: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::Accommodation => 'Accommodation',
-            self::Coffee => 'Coffee bar',
-            self::Reception => 'Reception',
-            self::Facility => 'Facility',
-            self::Parking => 'Parking',
-            self::Trail => 'Trail / path',
-            self::Viewpoint => 'Viewpoint',
+            self::Accommodation => 'Chỗ ở',
+            self::Coffee => 'Quầy cà phê',
+            self::Reception => 'Lễ tân',
+            self::Facility => 'Tiện ích',
+            self::Parking => 'Bãi đỗ xe',
+            self::Trail => 'Đường mòn',
+            self::Viewpoint => 'Điểm ngắm cảnh',
         };
     }
 }

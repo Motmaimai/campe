@@ -16,9 +16,9 @@ enum AmenityScope: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::Branch => 'Branch facility',
-            self::Accommodation => 'Accommodation feature',
-            self::Both => 'Branch & accommodation',
+            self::Branch => 'Tiện ích khu nghỉ',
+            self::Accommodation => 'Tiện nghi chỗ ở',
+            self::Both => 'Khu nghỉ & chỗ ở',
         };
     }
 

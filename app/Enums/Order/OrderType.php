@@ -18,9 +18,9 @@ enum OrderType: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::Pickup => 'Pickup at counter',
-            self::DineIn => 'Dine in',
-            self::SiteDelivery => 'Deliver to my tent/cabin',
+            self::Pickup => 'Nhận tại quầy',
+            self::DineIn => 'Dùng tại chỗ',
+            self::SiteDelivery => 'Giao tới lều/nhà gỗ',
         };
     }
 

@@ -62,13 +62,13 @@ enum ReservationStatus: string implements HasColor, HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::PendingPayment => 'Awaiting payment',
-            self::Confirmed => 'Confirmed',
-            self::CheckedIn => 'Checked in',
-            self::CheckedOut => 'Checked out',
-            self::Cancelled => 'Cancelled',
-            self::Expired => 'Expired',
-            self::NoShow => 'No-show',
+            self::PendingPayment => 'Chờ thanh toán',
+            self::Confirmed => 'Đã xác nhận',
+            self::CheckedIn => 'Đã nhận phòng',
+            self::CheckedOut => 'Đã trả phòng',
+            self::Cancelled => 'Đã hủy',
+            self::Expired => 'Hết hạn giữ chỗ',
+            self::NoShow => 'Không đến',
         };
     }
 

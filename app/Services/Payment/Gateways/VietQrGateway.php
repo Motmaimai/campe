@@ -10,6 +10,7 @@ use App\Exceptions\Domain\PaymentException;
 use App\Exceptions\Domain\WebhookVerificationFailed;
 use App\Models\Payment;
 use App\Services\Payment\Contracts\PaymentGateway;
+use App\Services\Payment\PaymentSettingsService;
 use App\Support\VietQr;
 use Illuminate\Http\Request;
 
@@ -29,7 +30,24 @@ final class VietQrGateway implements PaymentGateway
     public const REFERENCE_PATTERN = '/CPAY[A-Z0-9]{10}/i';
 
     /** @param array{bank_bin:?string, account_number:?string, account_name:?string, sepay_webhook_token:?string} $config */
-    public function __construct(private readonly array $config) {}
+    public function __construct(
+        private readonly array $config,
+        private readonly PaymentSettingsService $settings,
+    ) {}
+
+    /** Receiving account for a branch: its own account when it has one, else the default. @return array<string, mixed> */
+    public function accountFor(?int $branchId): array
+    {
+        return array_replace($this->config, $this->settings->branchOverrides($this->key(), $branchId));
+    }
+
+    /** Transfer content: optional admin prefix + the payment reference (≤ 25 chars, ASCII). */
+    public static function transferContent(string $reference, ?string $prefix): string
+    {
+        $prefix = strtoupper(trim((string) $prefix));
+
+        return $prefix === '' ? $reference : $prefix.' '.$reference;
+    }
 
     public function key(): string
     {
@@ -55,8 +73,10 @@ final class VietQrGateway implements PaymentGateway
             throw new PaymentException('VietQR only supports whole Vietnamese đồng amounts.');
         }
 
-        $bin = (string) $this->config['bank_bin'];
-        $account = (string) $this->config['account_number'];
+        $account = $this->accountFor($payment->branch_id);
+        $bin = (string) $account['bank_bin'];
+        $accountNumber = (string) $account['account_number'];
+        $content = self::transferContent($payment->reference, $account['transfer_prefix'] ?? null);
 
         return new PaymentInstruction(
             summary: $this->supportsWebhooks()
@@ -64,12 +84,12 @@ final class VietQrGateway implements PaymentGateway
                 : 'Scan the QR code with your banking app. Keep the transfer content unchanged; we confirm once the transfer is reconciled.',
             details: [
                 'Bank' => VietQr::bankName($bin) ?? $bin,
-                'Account name' => mb_strtoupper((string) $this->config['account_name']),
-                'Account number' => $account,
+                'Account name' => mb_strtoupper((string) $account['account_name']),
+                'Account number' => $accountNumber,
                 'Amount' => $money->format(),
-                'Transfer content' => $payment->reference,
+                'Transfer content' => $content,
             ],
-            qrPayload: VietQr::payload($bin, $account, intdiv($money->minor, 100), $payment->reference),
+            qrPayload: VietQr::payload($bin, $accountNumber, intdiv($money->minor, 100), $content),
             confirmsAutomatically: $this->supportsWebhooks(),
         );
     }

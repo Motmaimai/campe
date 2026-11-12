@@ -83,10 +83,10 @@ enum UserRole: string implements HasColor, HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::SuperAdmin => 'Super Admin',
-            self::BranchAdmin => 'Branch Admin',
-            self::BranchStaff => 'Branch Staff',
-            self::Customer => 'Customer',
+            self::SuperAdmin => 'Quản trị hệ thống',
+            self::BranchAdmin => 'Quản lý chi nhánh',
+            self::BranchStaff => 'Nhân viên chi nhánh',
+            self::Customer => 'Khách hàng',
         };
     }
 

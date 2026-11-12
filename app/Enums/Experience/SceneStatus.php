@@ -14,7 +14,7 @@ enum SceneStatus: string implements HasColor, HasLabel
 
     public function getLabel(): string
     {
-        return ucfirst($this->value);
+        return ['draft' => 'Bản nháp', 'published' => 'Đã xuất bản'][$this->value] ?? $this->value;
     }
 
     public function getColor(): string

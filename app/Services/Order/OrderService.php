@@ -7,12 +7,14 @@ namespace App\Services\Order;
 use App\Data\CartLine;
 use App\Data\CheckoutDetails;
 use App\Data\PricedLine;
+use App\Enums\Notification\ActivityEvent;
 use App\Enums\Order\OrderStatus;
 use App\Enums\Order\OrderType;
 use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
+use App\Enums\Reservation\ReservationStatus;
 use App\Enums\User\Permission;
-use App\Events\OrderStatusChanged;
+use App\Events\ActivityOccurred;
 use App\Exceptions\Domain\BranchNotAcceptingBusiness;
 use App\Exceptions\Domain\InvalidOrder;
 use App\Exceptions\Domain\InvalidStateTransition;
@@ -24,6 +26,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemModifier;
 use App\Models\Payment;
+use App\Models\Reservation;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Payment\PaymentGatewayManager;
@@ -101,6 +104,26 @@ final class OrderService
             throw new InvalidOrder('This branch does not deliver to tents/cabins.');
         }
 
+        $stay = null;
+        if ($details->reservationId !== null) {
+            $stay = Reservation::query()->with('units')->whereKey($details->reservationId)
+                ->where('user_id', $customer->id)->where('branch_id', $branch->id)
+                ->whereIn('status', [ReservationStatus::Confirmed, ReservationStatus::CheckedIn])
+                ->first();
+
+            if ($stay === null) {
+                throw new InvalidOrder('Không tìm thấy lượt lưu trú hợp lệ của bạn tại điểm đến này.');
+            }
+        }
+
+        if ($method === PaymentMethod::ChargeToStay && $stay?->status !== ReservationStatus::CheckedIn) {
+            throw new PaymentException('Chỉ có thể ghi vào hóa đơn lưu trú khi bạn đang lưu trú (đã nhận phòng).');
+        }
+
+        if ($details->type === OrderType::SiteDelivery && blank($details->location) && $stay?->units->isNotEmpty()) {
+            $details = new CheckoutDetails($details->name, $details->phone, $details->email, $details->type, $stay->units->pluck('name')->join(', '), $details->notes, $details->reservationId);
+        }
+
         if ($details->type->requiresLocation() && blank($details->location)) {
             throw new InvalidOrder($details->type === OrderType::DineIn ? 'Please tell us your table.' : 'Please tell us your tent or cabin.');
         }
@@ -109,7 +132,7 @@ final class OrderService
             throw new InvalidOrder('Your cart is empty.');
         }
 
-        if (! in_array($method, $this->availableMethods(), true)) {
+        if ($method !== PaymentMethod::ChargeToStay && ! in_array($method, $this->availableMethods(), true)) {
             throw new PaymentException('This payment method is not available.');
         }
 
@@ -127,6 +150,7 @@ final class OrderService
             'code' => CodeGenerator::unique(Order::class, 'D'),
             'branch_id' => $branch->id,
             'user_id' => $customer->id,
+            'reservation_id' => $stay?->id,
             'type' => $details->type,
             'status' => $online ? OrderStatus::AwaitingPayment : OrderStatus::Pending,
             'payment_method' => $method,
@@ -148,7 +172,13 @@ final class OrderService
             $this->snapshotLine($order, $line);
         }
 
-        $this->payments->createFor($order, $method, $dueBy);
+        if ($method !== PaymentMethod::ChargeToStay) {
+            $this->payments->createFor($order, $method, $dueBy);
+        }
+
+        if ($order->status === OrderStatus::Pending) {
+            ActivityOccurred::dispatch(ActivityEvent::OrderCreated, $order);
+        }
 
         return $order;
     }
@@ -297,10 +327,21 @@ final class OrderService
             $attributes['cancellation_reason'] = $reason ? mb_substr($reason, 0, 255) : null;
         }
 
-        $from = $order->status;
         $order->forceFill($attributes)->save();
 
-        OrderStatusChanged::dispatch($order, $from, $to);
+        $event = match ($to) {
+            OrderStatus::Pending => ActivityEvent::OrderCreated, // paid online: now in the branch queue
+            OrderStatus::Confirmed => ActivityEvent::OrderConfirmed,
+            OrderStatus::Preparing => ActivityEvent::OrderPreparing,
+            OrderStatus::Ready => ActivityEvent::OrderReady,
+            OrderStatus::Completed => ActivityEvent::OrderCompleted,
+            OrderStatus::Cancelled, OrderStatus::Rejected => ActivityEvent::OrderCancelled,
+            default => null,
+        };
+
+        if ($event !== null) {
+            ActivityOccurred::dispatch($event, $order);
+        }
     }
 
     private function snapshotLine(Order $order, PricedLine $line): void
