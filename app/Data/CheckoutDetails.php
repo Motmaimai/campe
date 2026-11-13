@@ -15,5 +15,7 @@ final readonly class CheckoutDetails
         public OrderType $type,
         public ?string $location = null,
         public ?string $notes = null,
+        /** The customer's own stay at this branch the order belongs to (required to charge it to the stay). */
+        public ?int $reservationId = null,
     ) {}
 }

@@ -23,6 +23,10 @@ class Reports extends Page
 {
     protected string $view = 'filament.pages.reports';
 
+    protected static ?string $title = 'Báo cáo';
+
+    protected static ?string $navigationLabel = 'Báo cáo';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
     protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Finance;

@@ -7,6 +7,7 @@ namespace App\Filament\Resources\Provinces;
 use App\Enums\Geography\Region;
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\Provinces\Pages\ManageProvinces;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Province;
 use App\Services\Branch\ProvinceService;
 use BackedEnum;
@@ -24,6 +25,14 @@ use UnitEnum;
 /** Official list (code is immutable). Labels/region/order are editable for display only. */
 class ProvinceResource extends Resource
 {
+    use SentenceCaseLabels;
+
+    protected static ?string $modelLabel = 'tỉnh/thành';
+
+    protected static ?string $pluralModelLabel = 'tỉnh/thành';
+
+    protected static ?string $navigationLabel = 'Tỉnh/thành';
+
     protected static ?string $model = Province::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedGlobeAsiaAustralia;
@@ -50,7 +59,7 @@ class ProvinceResource extends Resource
                 TextColumn::make('name')->searchable()->weight('medium'),
                 TextColumn::make('type')->badge()->color('gray'),
                 TextColumn::make('region')->badge()->color('gray'),
-                TextColumn::make('branches_count')->label('Branches')->alignCenter(),
+                TextColumn::make('branches_count')->label('Chi nhánh')->alignCenter(),
             ])
             ->filters([SelectFilter::make('region')->options(Region::class)])
             ->recordActions([EditAction::make()->after(fn () => app(ProvinceService::class)->flush())]);

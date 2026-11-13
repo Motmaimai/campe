@@ -23,7 +23,7 @@ class UnitsRelationManager extends RelationManager
 
     protected static string $relationship = 'units';
 
-    protected static ?string $title = 'Physical units';
+    protected static ?string $title = 'Chỗ thực tế';
 
     protected function canDelete($record): bool
     {
@@ -37,7 +37,7 @@ class UnitsRelationManager extends RelationManager
                 ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('accommodation_type_id', $this->getOwnerRecord()->getKey())),
             TextInput::make('name')->required()->maxLength(120),
             Select::make('status')->options(AccommodationUnitStatus::class)->default(AccommodationUnitStatus::Active)->required()
-                ->helperText('Maintenance and retired units are not sold.'),
+                ->helperText('Chỗ đang bảo trì hoặc ngừng sử dụng sẽ không được bán.'),
             TextInput::make('notes')->maxLength(255),
         ]);
     }
@@ -52,9 +52,9 @@ class UnitsRelationManager extends RelationManager
                 TextColumn::make('status')->badge(),
                 TextColumn::make('notes')->toggleable()->limit(40),
             ])
-            ->headerActions([CreateAction::make()->label('Add unit')])
+            ->headerActions([CreateAction::make()->label('Thêm chỗ')])
             ->recordActions([EditAction::make()])
-            ->emptyStateHeading('No units')
-            ->emptyStateDescription('This accommodation cannot be booked until it has at least one active unit.');
+            ->emptyStateHeading('Chưa có chỗ')
+            ->emptyStateDescription('Loại chỗ ở này chưa thể đặt cho đến khi có ít nhất một chỗ đang hoạt động.');
     }
 }

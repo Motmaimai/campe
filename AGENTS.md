@@ -48,10 +48,34 @@ rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
 - Branch selects use `BranchScope::options($user)` and are hidden/disabled
   for single-branch users; Services re-check the value.
 
+### Language
+- The public site **and the admin** are Vietnamese (`CAMPE_PUBLIC_LOCALE=vi`,
+  `CAMPE_ADMIN_LOCALE=vi`). Enum `getLabel()` returns Vietnamese; public copy is
+  `__('Vietnamese text')`; Filament labels are written in Vietnamese (auto
+  labels go through `translateLabel()` + `lang/vi.json`). Resources use
+  `SentenceCaseLabels` and set `$modelLabel`/`$pluralModelLabel`/`$navigationLabel`.
+  See `docs/VIETNAMESE_LOCALIZATION.md`.
+- Typography is Be Vietnam Pro. Keep heading line-height ≥ 1.2 so stacked
+  diacritics (Ữ, Ặ, Ỗ) never clip, and avoid wide letter-spacing on
+  uppercase Vietnamese.
+
 ### Blade / frontend
+- Never use native `<input type="date">` on the public site (it renders in the
+  browser's locale, e.g. mm/dd/yyyy): use `<x-ui.date-range>`. Never derive
+  dates with `toISOString()` in JS — it shifts by the UTC offset.
+- Grid items default to `min-width: auto`; add `min-w-0` to columns holding
+  flexible content, or one wide row widens the whole page on mobile.
+- Never use a native `<select>` on the public site: use `<x-ui.select>`
+  (accessible combobox; `name` for forms, `wire:model` for Livewire) and
+  `<x-ui.guest-picker>`.
 - Use the components in `resources/views/components` (`x-button`,
   `x-badge`, `x-input`, `x-empty-state`, …) and tokens defined in
   `resources/css/app.css`. Do not hard-code hex colors in templates.
+- Format dates for customers with `vn_date()` ("Thứ Năm, 12/11/2026"), not
+  English `format('D d M')`. Checkout/confirmation pages use
+  `<x-checkout.header>` (steps + breadcrumbs); pending payments render through
+  `<livewire:payment.payment-panel>`, which polls only when the gateway
+  confirms automatically.
 - No queries in views. Eager-load in the entry point.
 - Every interactive view needs loading (`wire:loading`), empty, error and
   success states.
@@ -74,6 +98,31 @@ rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
   `resources/views/filament/admin-styles.blade.php`.
 - **MapLibre's worker must be bundled explicitly** (`?worker&url` +
   `setWorkerUrl`, see `resources/js/map/branch-map.js`).
+- **MySQL/MariaDB identifiers max out at 64 characters.** Laravel's generated
+  index/foreign-key names (`table_col1_col2_index`) can exceed that; SQLite
+  doesn't care, so tests won't warn you. Name long composite indexes
+  explicitly. CI's MySQL job runs every migration.
+- **REPEATABLE READ snapshots**: under MySQL's default isolation a plain read
+  sees the snapshot taken at the transaction's *first* read, even after you
+  acquire a lock. Inventory checks inside a lock must use locking reads
+  (`RoomInventoryService` `locking: true`) and the lock should be the first
+  statement. `ConcurrentBookingTest` races real processes on MySQL to prove it.
+- **Payment settings live in the database.** `payment_settings` rows (edited
+  in *Admin → Payment settings*) override `config('campe.payments.*')`. Read
+  gateway config and availability only through `PaymentGatewayManager`
+  (`isAvailable`, `confirmsAutomatically`, `holdMinutes`), never straight from
+  `config()`. In tests the migration imports the phpunit VietQR env into a row,
+  so change settings via `PaymentSettingsService` and then
+  `$this->app->forgetScopedInstances()`.
+- **Customer and staff notifications go through `ActivityOccurred`.** Dispatch
+  it from the Service (it fires after commit); email (`EmailService`) and
+  Telegram (`TelegramService`) listeners queue deliveries with a unique dedupe
+  key. Never call `Mail::` / Telegram directly from Services or Livewire.
+- **Money owed on a stay comes from `FolioService`** (room + orders charged to
+  the stay + surcharges − discounts − captured payments). Never sum payments
+  ad hoc in views.
+- **Sticky bottom bars** use `bottom-(--bottom-nav-h)` so they sit above the
+  mobile bottom navigation, and must not cover the form the user has to fill.
 - **Business dates**: compare `Branch::today()` (timezone-free date) with
   `DateOnly` columns; never compare a timezone-shifted midnight.
 

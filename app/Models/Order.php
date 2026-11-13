@@ -72,4 +72,20 @@ class Order extends Model
     {
         return Money::of($this->total, $this->currency);
     }
+
+    /** The stay this order belongs to, if any. */
+    public function reservation(): BelongsTo
+    {
+        return $this->belongsTo(Reservation::class);
+    }
+
+    public function invoices(): MorphMany
+    {
+        return $this->morphMany(Invoice::class, 'invoiceable');
+    }
+
+    public function isChargedToStay(): bool
+    {
+        return $this->payment_method === PaymentMethod::ChargeToStay;
+    }
 }

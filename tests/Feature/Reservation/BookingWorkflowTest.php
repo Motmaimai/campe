@@ -15,6 +15,7 @@ use App\Exceptions\Domain\PaymentException;
 use App\Models\AuditLog;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Services\Payment\PaymentService;
 use App\Services\Reservation\ReservationService;
 use App\Services\Reservation\RoomInventoryService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -235,6 +236,11 @@ final class BookingWorkflowTest extends TestCase
         $service->checkIn($staff, $reservation);
         $this->assertSame(ReservationStatus::CheckedIn, $reservation->fresh()->status);
         $this->assertCount(1, $reservation->fresh()->units);
+
+        // The stay must be paid before check-out: a Branch Admin records the cash taken at the desk.
+        app(PaymentService::class)->recordDeskPayment(
+            User::factory()->branchAdmin($branch)->create(), $reservation->fresh(), $reservation->totalMoney(), PaymentMethod::PayAtBranch,
+        );
 
         $service->checkOut($staff, $reservation->fresh());
         $this->assertSame(ReservationStatus::CheckedOut, $reservation->fresh()->status);

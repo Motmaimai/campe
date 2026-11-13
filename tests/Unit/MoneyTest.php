@@ -42,4 +42,12 @@ final class MoneyTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         Money::of('1', 'VND')->plus(Money::of('1', 'USD'));
     }
+
+    public function test_menu_prices_use_thousands_shorthand_only_when_exact(): void
+    {
+        $this->assertSame('35k', format_menu_price('35000.00'));
+        $this->assertSame('1.250k', format_menu_price(1250000));
+        $this->assertSame('35.500', format_menu_price('35500.00'));
+        $this->assertSame('—', format_menu_price(null));
+    }
 }

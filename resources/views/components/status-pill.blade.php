@@ -8,4 +8,4 @@
         default => 'bg-forest-900/5 text-forest-900/70 ring-forest-900/10',
     };
 @endphp
-<span {{ $attributes->class(['inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1', $tone]) }}>{{ $status->getLabel() }}</span>
+<span {{ $attributes->class(['inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1', $tone]) }}>{{ __($status->getLabel()) }}</span>

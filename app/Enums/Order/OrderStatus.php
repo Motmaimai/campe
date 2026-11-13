@@ -82,14 +82,14 @@ enum OrderStatus: string implements HasColor, HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::AwaitingPayment => 'Awaiting payment',
-            self::Pending => 'Awaiting confirmation',
-            self::Confirmed => 'Confirmed',
-            self::Preparing => 'Preparing',
-            self::Ready => 'Ready',
-            self::Completed => 'Completed',
-            self::Cancelled => 'Cancelled',
-            self::Rejected => 'Rejected',
+            self::AwaitingPayment => 'Chờ thanh toán',
+            self::Pending => 'Chờ xác nhận',
+            self::Confirmed => 'Đã xác nhận',
+            self::Preparing => 'Đang chuẩn bị',
+            self::Ready => 'Sẵn sàng phục vụ',
+            self::Completed => 'Hoàn thành',
+            self::Cancelled => 'Đã hủy',
+            self::Rejected => 'Bị từ chối',
         };
     }
 

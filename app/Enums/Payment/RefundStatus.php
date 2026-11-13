@@ -15,7 +15,7 @@ enum RefundStatus: string implements HasColor, HasLabel
 
     public function getLabel(): string
     {
-        return ucfirst($this->value);
+        return ['pending' => 'Đang xử lý', 'succeeded' => 'Đã hoàn tiền', 'failed' => 'Thất bại'][$this->value] ?? $this->value;
     }
 
     public function getColor(): string

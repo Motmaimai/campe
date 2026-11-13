@@ -12,6 +12,7 @@ use App\Filament\Resources\BranchScenes\Pages\EditBranchScene;
 use App\Filament\Resources\BranchScenes\Pages\ListBranchScenes;
 use App\Filament\Resources\BranchScenes\RelationManagers\HotspotsRelationManager;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Branch;
 use App\Models\BranchScene;
 use App\Support\BranchScope;
@@ -33,12 +34,15 @@ use UnitEnum;
 class BranchSceneResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
+
+    protected static ?string $pluralModelLabel = 'trải nghiệm 3D';
 
     protected static ?string $model = BranchScene::class;
 
-    protected static ?string $modelLabel = '3D scene';
+    protected static ?string $modelLabel = 'cảnh 3D';
 
-    protected static ?string $navigationLabel = '3D experiences';
+    protected static ?string $navigationLabel = 'Trải nghiệm 3D';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCube;
 
@@ -49,28 +53,28 @@ class BranchSceneResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(2)->components([
-            Section::make('Scene')->columns(2)->schema([
-                Select::make('branch_id')->label('Branch')
+            Section::make('Cảnh 3D')->columns(2)->schema([
+                Select::make('branch_id')->label('Chi nhánh')
                     ->options(fn () => collect(BranchScope::options(auth()->user()))
                         ->except(Branch::query()->whereHas('scene')->pluck('id')->all())->all())
                     ->default(fn () => BranchScope::defaultBranchId(auth()->user()))
                     ->required()->visibleOn('create')->dehydrated(),
                 Select::make('status')->options(SceneStatus::class)->default(SceneStatus::Draft)->required(),
                 Select::make('environment')->options(SceneEnvironment::class)->default(SceneEnvironment::PineHighland)->required()
-                    ->helperText('Visual preset for the generated scene and lighting.'),
-                Toggle::make('is_demonstration')->label('Demonstration scene')->default(true)->inline(false)
-                    ->helperText('Keep on unless the 3D model is a faithful survey of the real site. Visitors see a "demonstration" notice.'),
+                    ->helperText('Kiểu cảnh và ánh sáng cho cảnh tự tạo.'),
+                Toggle::make('is_demonstration')->label('Cảnh minh họa')->default(true)->inline(false)
+                    ->helperText('Giữ bật trừ khi mô hình 3D là khảo sát chính xác địa điểm thật. Khách sẽ thấy nhãn "minh họa".'),
             ]),
-            Section::make('Custom 3D model (optional)')->schema([
-                FileUpload::make('model_path')->label('GLB model')
+            Section::make('Mô hình 3D riêng (không bắt buộc)')->schema([
+                FileUpload::make('model_path')->label('Mô hình GLB')
                     ->disk('public')->directory('scenes')->visibility('public')
                     ->acceptedFileTypes(['model/gltf-binary', 'application/octet-stream'])
                     ->rules(['extensions:glb'])
                     ->maxSize(30720)
-                    ->helperText('Binary glTF (.glb), up to 30 MB. Optimize with Draco/meshopt and compressed textures.'),
-                TextInput::make('model_attribution')->maxLength(255)->helperText('Credit for the model/survey, shown in the viewer.'),
+                    ->helperText('Tệp glTF nhị phân (.glb), tối đa 30 MB. Nên tối ưu bằng Draco/meshopt và nén texture.'),
+                TextInput::make('model_attribution')->maxLength(255)->helperText('Ghi công mô hình/khảo sát, hiển thị trong trình xem.'),
             ]),
-            Section::make('Default camera')->columns(3)->collapsed()->schema([
+            Section::make('Góc nhìn mặc định')->columns(3)->collapsed()->schema([
                 TextInput::make('camera_x')->numeric()->default(42)->required(),
                 TextInput::make('camera_y')->numeric()->default(34)->minValue(5)->required(),
                 TextInput::make('camera_z')->numeric()->default(42)->required(),
@@ -83,16 +87,16 @@ class BranchSceneResource extends Resource
         return $table
             ->modifyQueryUsing(fn ($query) => $query->with('branch:id,name,slug')->withCount('hotspots'))
             ->columns([
-                TextColumn::make('branch.name')->label('Branch')->weight('medium')->searchable(),
+                TextColumn::make('branch.name')->label('Chi nhánh')->weight('medium')->searchable(),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('environment')->badge()->color('gray'),
-                IconColumn::make('is_demonstration')->label('Demo')->boolean(),
-                IconColumn::make('model_path')->label('Custom model')->boolean()->state(fn (BranchScene $s) => filled($s->model_path)),
-                TextColumn::make('hotspots_count')->label('Hotspots')->alignCenter(),
+                IconColumn::make('is_demonstration')->label('Minh họa')->boolean(),
+                IconColumn::make('model_path')->label('Mô hình riêng')->boolean()->state(fn (BranchScene $s) => filled($s->model_path)),
+                TextColumn::make('hotspots_count')->label('Điểm tương tác')->alignCenter(),
             ])
             ->recordActions([EditAction::make()])
-            ->emptyStateHeading('No 3D experiences')
-            ->emptyStateDescription('Create a scene with hotspots for each branch. A generated demonstration scene works without a custom model.');
+            ->emptyStateHeading('Chưa có trải nghiệm 3D')
+            ->emptyStateDescription('Tạo cảnh 3D có điểm tương tác cho từng chi nhánh. Cảnh minh họa tự tạo hoạt động mà không cần mô hình riêng.');
     }
 
     public static function getRelations(): array

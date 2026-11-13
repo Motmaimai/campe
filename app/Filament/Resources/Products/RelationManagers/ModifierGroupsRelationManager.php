@@ -26,20 +26,20 @@ class ModifierGroupsRelationManager extends RelationManager
 
     protected static string $relationship = 'modifierGroups';
 
-    protected static ?string $title = 'Options & add-ons';
+    protected static ?string $title = 'Tùy chọn & topping';
 
     public function form(Schema $schema): Schema
     {
         return $schema->columns(4)->components([
-            TextInput::make('name')->required()->maxLength(60)->placeholder('Temperature, Sweetness, Extras…')->columnSpan(2),
+            TextInput::make('name')->required()->maxLength(60)->placeholder('Nhiệt độ, Độ ngọt, Topping…')->columnSpan(2),
             Select::make('selection')->options(ModifierSelection::class)->default(ModifierSelection::Single)->required(),
-            TextInput::make('max_selections')->numeric()->integer()->minValue(1)->maxValue(10)->label('Max choices'),
-            Toggle::make('is_required')->label('Customer must choose')->columnSpanFull(),
+            TextInput::make('max_selections')->numeric()->integer()->minValue(1)->maxValue(10)->label('Số lựa chọn tối đa'),
+            Toggle::make('is_required')->label('Khách bắt buộc chọn')->columnSpanFull(),
             Repeater::make('options')->relationship()->columnSpanFull()->columns(3)->orderColumn('sort_order')
                 ->schema([
                     TextInput::make('name')->required()->maxLength(60),
-                    TextInput::make('price_delta')->label('Price change')->numeric()->default(0)->minValue(-9999999)->maxValue(9999999)->suffix('₫'),
-                    Toggle::make('is_active')->label('Available')->default(true)->inline(false),
+                    TextInput::make('price_delta')->label('Thay đổi giá')->numeric()->default(0)->minValue(-9999999)->maxValue(9999999)->suffix('₫'),
+                    Toggle::make('is_active')->label('Còn phục vụ')->default(true)->inline(false),
                 ])
                 ->minItems(1)
                 ->defaultItems(1),
@@ -55,11 +55,11 @@ class ModifierGroupsRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('name')->weight('medium'),
                 TextColumn::make('selection')->badge()->color('gray'),
-                IconColumn::make('is_required')->label('Required')->boolean(),
-                TextColumn::make('options_list')->label('Options')->wrap()->state(fn (ModifierGroup $g) => $g->options
+                IconColumn::make('is_required')->label('Bắt buộc')->boolean(),
+                TextColumn::make('options_list')->label('Tùy chọn')->wrap()->state(fn (ModifierGroup $g) => $g->options
                     ->map(fn ($o) => $o->name.((float) $o->price_delta !== 0.0 ? ' (+'.format_money($o->price_delta).')' : ''))->join(', ')),
             ])
-            ->headerActions([CreateAction::make()->label('Add option group')])
+            ->headerActions([CreateAction::make()->label('Thêm nhóm tùy chọn')])
             ->recordActions([EditAction::make(), DeleteAction::make()]);
     }
 }

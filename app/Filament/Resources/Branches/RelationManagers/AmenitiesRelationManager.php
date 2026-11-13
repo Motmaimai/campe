@@ -18,7 +18,7 @@ class AmenitiesRelationManager extends RelationManager
 
     protected static string $relationship = 'amenities';
 
-    protected static ?string $title = 'Facilities & amenities';
+    protected static ?string $title = 'Tiện ích';
 
     public function table(Table $table): Table
     {

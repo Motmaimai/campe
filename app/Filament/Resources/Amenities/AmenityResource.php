@@ -7,6 +7,7 @@ namespace App\Filament\Resources\Amenities;
 use App\Enums\Branch\AmenityScope;
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\Amenities\Pages\ManageAmenities;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Amenity;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
@@ -22,6 +23,14 @@ use UnitEnum;
 
 class AmenityResource extends Resource
 {
+    use SentenceCaseLabels;
+
+    protected static ?string $modelLabel = 'tiện ích';
+
+    protected static ?string $pluralModelLabel = 'tiện ích';
+
+    protected static ?string $navigationLabel = 'Tiện ích';
+
     protected static ?string $model = Amenity::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;

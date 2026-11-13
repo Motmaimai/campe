@@ -16,11 +16,16 @@ use Filament\Pages\Dashboard as BaseDashboard;
 /** One dashboard; each widget decides visibility from the viewer's permissions. */
 class Dashboard extends BaseDashboard
 {
+    public static function getNavigationLabel(): string
+    {
+        return 'Tổng quan';
+    }
+
     public function getTitle(): string
     {
         $user = auth()->user();
 
-        return $user?->isSuperAdmin() ? 'Campe network overview' : ($user?->primaryBranch()?->name ?? 'Dashboard');
+        return $user?->isSuperAdmin() ? 'Tổng quan hệ thống Campe' : ($user?->primaryBranch()?->name ?? 'Tổng quan');
     }
 
     public function getWidgets(): array

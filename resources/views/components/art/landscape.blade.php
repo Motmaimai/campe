@@ -4,7 +4,7 @@
     [$skyTop, $skyBottom, $far, $mid, $near, $accent] = \App\Support\Artwork::PALETTES[$mood] ?? \App\Support\Artwork::PALETTES['dawn'];
     $id = 'art'.$seed.$mood;
 @endphp
-<svg viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" {{ $attributes->class(['block h-full w-full']) }}>
+<svg viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" {{ $attributes->class(['block h-full w-full overflow-hidden']) }}>
     <defs>
         <linearGradient id="{{ $id }}-sky" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="{{ $skyTop }}"/>

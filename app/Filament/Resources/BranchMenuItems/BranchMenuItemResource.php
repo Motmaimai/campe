@@ -8,6 +8,7 @@ use App\Filament\NavigationGroup;
 use App\Filament\Resources\BranchMenuItems\Pages\ListBranchMenuItems;
 use App\Filament\Support\DomainAction;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\BranchMenuItem;
 use App\Services\Menu\MenuService;
 use App\Support\BranchScope;
@@ -28,12 +29,15 @@ use UnitEnum;
 class BranchMenuItemResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
+
+    protected static ?string $pluralModelLabel = 'thực đơn chi nhánh';
 
     protected static ?string $model = BranchMenuItem::class;
 
-    protected static ?string $modelLabel = 'menu item';
+    protected static ?string $modelLabel = 'món trong thực đơn';
 
-    protected static ?string $navigationLabel = 'Branch menus';
+    protected static ?string $navigationLabel = 'Thực đơn chi nhánh';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedQueueList;
 
@@ -48,32 +52,32 @@ class BranchMenuItemResource extends Resource
             ->defaultSort('sort_order')
             ->reorderable('sort_order')
             ->columns([
-                TextColumn::make('product.name')->label('Product')->searchable()->weight('medium')->description(fn (BranchMenuItem $i) => $i->product->category?->name),
-                TextColumn::make('branch.name')->label('Branch')->visible(fn () => ! BranchScope::isSingleBranch(auth()->user())),
-                TextColumn::make('catalog')->badge()->state(fn (BranchMenuItem $i) => $i->product->isShared() ? 'Shared' : 'Exclusive')
+                TextColumn::make('product.name')->label('Món')->searchable()->weight('medium')->description(fn (BranchMenuItem $i) => $i->product->category?->name),
+                TextColumn::make('branch.name')->label('Chi nhánh')->visible(fn () => ! BranchScope::isSingleBranch(auth()->user())),
+                TextColumn::make('catalog')->badge()->state(fn (BranchMenuItem $i) => $i->product->isShared() ? 'Dùng chung' : 'Riêng')
                     ->color(fn (BranchMenuItem $i) => $i->product->isShared() ? 'info' : 'warning'),
-                IconColumn::make('product.is_active')->label('Product active')->boolean(),
-                IconColumn::make('is_available')->label('Available now')->boolean(),
+                IconColumn::make('product.is_active')->label('Món đang bán')->boolean(),
+                IconColumn::make('is_available')->label('Đang phục vụ')->boolean(),
             ])
             ->filters([
-                SelectFilter::make('branch_id')->label('Branch')->options(fn () => BranchScope::options(auth()->user()))
+                SelectFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
                     ->visible(fn () => ! BranchScope::isSingleBranch(auth()->user())),
-                TernaryFilter::make('is_available')->label('Available'),
+                TernaryFilter::make('is_available')->label('Còn phục vụ'),
             ])
             ->recordActions([
                 Action::make('toggle')
-                    ->label(fn (BranchMenuItem $record) => $record->is_available ? 'Mark sold out' : 'Mark available')
+                    ->label(fn (BranchMenuItem $record) => $record->is_available ? 'Báo hết món' : 'Bật phục vụ')
                     ->icon(fn (BranchMenuItem $record) => $record->is_available ? 'heroicon-o-pause-circle' : 'heroicon-o-play-circle')
                     ->color(fn (BranchMenuItem $record) => $record->is_available ? 'warning' : 'success')
                     ->visible(fn (BranchMenuItem $record) => auth()->user()->can('update', $record))
                     ->action(fn (BranchMenuItem $record) => DomainAction::run(
                         fn () => app(MenuService::class)->setAvailability(auth()->user(), $record, ! $record->is_available),
-                        'Menu updated',
+                        'Đã cập nhật thực đơn',
                     )),
-                DeleteAction::make()->label('Remove from menu'),
+                DeleteAction::make()->label('Gỡ khỏi thực đơn'),
             ])
-            ->emptyStateHeading('This menu is empty')
-            ->emptyStateDescription('Add shared catalog products or create a branch-exclusive drink.');
+            ->emptyStateHeading('Thực đơn đang trống')
+            ->emptyStateDescription('Thêm món từ danh mục chung hoặc tạo món riêng của chi nhánh.');
     }
 
     public static function getPages(): array

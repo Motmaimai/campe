@@ -20,7 +20,7 @@ final class PaymentController extends Controller
         $payment = Payment::query()->where('reference', $payment)->where('user_id', $request->user()->id)->firstOrFail();
 
         if ($payment->status !== PaymentStatus::Pending) {
-            return redirect($this->payableUrl($payment))->with('status', 'This payment is '.strtolower($payment->status->getLabel()).'.');
+            return redirect($this->payableUrl($payment))->with('status', 'This payment is no longer pending.');
         }
 
         $instruction = $payments->instructionFor($payment);

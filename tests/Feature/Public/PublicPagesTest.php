@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Public;
 
+use App\Data\BranchSearchCriteria;
 use App\Enums\Branch\BranchStatus;
 use App\Enums\User\UserRole;
 use App\Livewire\Discovery\DestinationExplorer;
 use App\Models\Branch;
 use App\Models\Province;
 use App\Models\User;
+use App\Services\Branch\BranchService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -34,15 +36,18 @@ final class PublicPagesTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('Wake up in the pines', false)
+            ->assertSee('<html lang="vi"', false)
+            ->assertSee('Tìm chỗ trống')
             ->assertSee('Campe Đà Lạt Pine Hill')
             ->assertSee('Lâm Đồng')
-            ->assertDontSee('Verified stays, in their words'); // no reviews exist: section hidden, nothing fabricated
+            ->assertSee('Săn mây Đà Lạt, ngủ giữa rừng thông') // admin-managed banner
+            ->assertSee('Lều glamping') // translated stay type shortcut
+            ->assertDontSee('Khách đã ở nói gì'); // no reviews exist: section hidden, nothing fabricated
     }
 
     public function test_destinations_pages_and_province_filter(): void
     {
-        $this->get('/destinations')->assertOk()->assertSee('Find your Campe');
+        $this->get('/destinations')->assertOk()->assertSee('Tìm điểm cắm trại của bạn');
 
         $lamDong = Province::query()->where('code', '68')->firstOrFail();
         $this->get("/destinations/{$lamDong->slug}")
@@ -56,7 +61,7 @@ final class PublicPagesTest extends TestCase
     {
         $empty = Province::query()->where('code', '04')->firstOrFail(); // Cao Bằng has no demo branch
 
-        $this->get("/destinations/{$empty->slug}")->assertOk()->assertSee('No Campe in Cao Bằng yet');
+        $this->get("/destinations/{$empty->slug}")->assertOk()->assertSee('Chưa có Campe tại Cao Bằng');
     }
 
     public function test_explorer_search_and_filters(): void
@@ -66,9 +71,80 @@ final class PublicPagesTest extends TestCase
             ->assertSee('Campe Sa Pa Cloud Valley')
             ->assertDontSee('Campe Phú Quốc Sand Dunes')
             ->set('search', '')
-            ->set('kind', 'dome')
+            ->call('toggleKind', 'dome')
+            ->assertSee('Campe Đà Lạt Pine Hill')
+            ->assertSee('Campe Phú Quốc Sand Dunes')
+            ->assertDontSee('Campe Mộc Châu Tea Meadow')
+            ->call('toggleKind', 'tent_pitch') // several types = any of them
+            ->assertSee('Campe Mộc Châu Tea Meadow')
+            ->assertSee('Nhà vòm') // active filter chip
+            ->call('clearFilters')
+            ->assertSet('kinds', []);
+    }
+
+    public function test_homepage_stay_links_with_a_single_value_still_work(): void
+    {
+        $this->get('/destinations?stay=dome')
+            ->assertOk()
             ->assertSee('Campe Đà Lạt Pine Hill')
             ->assertDontSee('Campe Mộc Châu Tea Meadow');
+    }
+
+    public function test_price_band_and_sorting(): void
+    {
+        $component = Livewire::test(DestinationExplorer::class)
+            ->call('setPrice', 'under_500k') // only the tent-pitch branches have a stay under 500.000 ₫
+            ->assertSee('Campe Sa Pa Cloud Valley')
+            ->assertSee('Campe Mộc Châu Tea Meadow')
+            ->assertDontSee('Campe Phú Quốc Sand Dunes')
+            ->call('setPrice', 'under_500k') // clicking again clears it
+            ->assertSet('priceBand', '')
+            ->set('sort', 'price_desc');
+
+        // Highest starting price first: Ba Vì (1.650.000) before Sa Pa (250.000).
+        // (Compare rendered HTML: Livewire's assertSeeInOrder reads JSON with escaped diacritics.)
+        $this->assertBefore('Campe Ba Vì Forest Garden', 'Campe Sa Pa Cloud Valley', $component->html());
+
+        $this->assertBefore('Campe Sa Pa Cloud Valley', 'Campe Ba Vì Forest Garden', $component->set('sort', 'price_asc')->html());
+        $component->set('sort', 'not-a-sort')->assertSet('sort', 'recommended');
+    }
+
+    private function assertBefore(string $first, string $second, string $html): void
+    {
+        $a = mb_strpos($html, $first);
+        $b = mb_strpos($html, $second);
+        $this->assertNotFalse($a, "{$first} not rendered");
+        $this->assertNotFalse($b, "{$second} not rendered");
+        $this->assertLessThan($b, $a, "{$first} should appear before {$second}");
+    }
+
+    public function test_facet_counts_reflect_the_province_scope(): void
+    {
+        $service = app(BranchService::class);
+        $lamDong = Province::query()->where('code', '68')->firstOrFail();
+
+        $all = $service->facets(new BranchSearchCriteria);
+        $scoped = $service->facets(new BranchSearchCriteria(provinceId: $lamDong->id));
+
+        $this->assertSame(5, $all['total']);
+        $this->assertSame(2, $all['kinds']['dome']);
+        $this->assertSame(1, $scoped['total']);
+        $this->assertSame(1, $scoped['kinds']['dome']);
+        $this->assertSame(0, $scoped['kinds']['tent_pitch']);
+    }
+
+    public function test_dates_are_carried_into_availability_links(): void
+    {
+        $in = now('Asia/Ho_Chi_Minh')->addDays(10)->toDateString();
+        $out = now('Asia/Ho_Chi_Minh')->addDays(12)->toDateString();
+
+        Livewire::test(DestinationExplorer::class)
+            ->set('checkIn', $in)
+            ->set('checkOut', $out)
+            ->assertSee('Xem chỗ trống')
+            ->assertSee(e(route('branches.rooms', ['branch' => 'campe-da-lat-pine-hill', 'check_in' => $in, 'check_out' => $out, 'guests' => 2])), false)
+            ->set('checkOut', $in) // inverted dates are ignored
+            ->assertDontSee('Xem chỗ trống');
     }
 
     public function test_branch_page_shows_details_structured_data_and_actions(): void
@@ -79,10 +155,28 @@ final class PublicPagesTest extends TestCase
             ->assertOk()
             ->assertSee($branch->name)
             ->assertSee('"@type":"Campground"', false)
-            ->assertSee('Explore in 3D')
-            ->assertSee('Book a stay')
-            ->assertSee('Bell glamping tent')
+            ->assertSee('Khám phá 3D')
+            ->assertSee('Đặt chỗ nghỉ')
+            ->assertSee('Lều chuông glamping')
             ->assertSee('Cà phê sữa đá');
+    }
+
+    public function test_branch_page_leads_with_a_booking_panel_and_a_printed_style_menu(): void
+    {
+        $branch = $this->branch();
+        $from = $branch->accommodationTypes()->min('base_price');
+
+        $html = $this->get("/branches/{$branch->slug}")->assertOk()
+            ->assertSee('id="dat-cho"', false)
+            ->assertSee('action="'.route('branches.rooms', $branch).'"', false) // dates + guests go straight to availability
+            ->assertSee('Xem chỗ trống &amp; giá', false)
+            ->assertSee(format_money($from))                               // "from" price is the cheapest active stay
+            ->assertSee(e(route('branches.rooms', ['branch' => $branch, 'stay' => 'glamping_tent'])), false)
+            ->assertSee('35k')                                              // menu prices in printed-menu form
+            ->getContent();
+
+        // The booking panel comes before the rest of the page content.
+        $this->assertLessThan(strpos($html, 'id="overview"'), strpos($html, 'id="dat-cho"'));
     }
 
     public function test_draft_and_inactive_branches_are_not_public(): void
@@ -105,7 +199,7 @@ final class PublicPagesTest extends TestCase
             ->assertOk()
             ->assertSee('Demonstration scene')
             ->assertSee('campeExperience', false)
-            ->assertSee('Sunrise viewpoint');
+            ->assertSee('Điểm ngắm bình minh');
 
         $this->assertStringNotContainsString('storage/app', $response->getContent());
     }
@@ -114,8 +208,8 @@ final class PublicPagesTest extends TestCase
     {
         $branch = $this->branch();
 
-        $this->get("/branches/{$branch->slug}/rooms")->assertOk()->assertSee('Choose your dates');
-        $this->get("/branches/{$branch->slug}/menu")->assertOk()->assertSee('Highland cold brew');
+        $this->get("/branches/{$branch->slug}/rooms")->assertOk()->assertSee('Chọn ngày ở của bạn');
+        $this->get("/branches/{$branch->slug}/menu")->assertOk()->assertSee('Cold brew cao nguyên');
         $this->get('/policies')->assertOk();
         $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml')->assertSee(route('branches.show', $branch));
         $this->get('/robots.txt')->assertOk()->assertSee('Disallow: /');
@@ -132,7 +226,7 @@ final class PublicPagesTest extends TestCase
 
         $user = User::query()->where('email', 'mai@example.com')->sole();
         $this->assertSame(UserRole::Customer, $user->role);
-        $this->get('/account')->assertOk()->assertSee('Hello, Mai');
+        $this->get('/account')->assertOk()->assertSee('Xin chào, Mai');
     }
 
     public function test_registration_ignores_role_injection(): void

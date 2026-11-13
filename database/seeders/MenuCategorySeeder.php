@@ -11,17 +11,18 @@ use Illuminate\Support\Str;
 final class MenuCategorySeeder extends Seeder
 {
     private const CATEGORIES = [
-        ['Vietnamese coffee', 'Robusta and arabica from the Central Highlands, brewed the traditional way.'],
-        ['Espresso & brew bar', 'Espresso drinks, pour-over and cold brew.'],
-        ['Tea & infusions', 'Highland teas and herbal infusions.'],
-        ['Non-coffee', 'Chocolate, juices and fruit blends.'],
-        ['Campfire snacks', 'Small bites to share around the fire.'],
+        ['Vietnamese coffee', 'Cà phê Việt', 'Robusta và arabica Tây Nguyên, pha theo cách truyền thống.'],
+        ['Espresso & brew bar', 'Espresso & pha thủ công', 'Đồ uống espresso, pour-over và cold brew.'],
+        ['Tea & infusions', 'Trà & thảo mộc', 'Trà vùng cao và trà thảo mộc.'],
+        ['Non-coffee', 'Không cà phê', 'Sô-cô-la, nước ép và sinh tố.'],
+        ['Campfire snacks', 'Món ăn vặt bên lửa trại', 'Món nhỏ để chia sẻ quanh đống lửa.'],
     ];
 
     public function run(): void
     {
-        foreach (self::CATEGORIES as $i => [$name, $description]) {
-            MenuCategory::query()->updateOrCreate(['slug' => Str::slug($name)], ['name' => $name, 'description' => $description, 'sort_order' => $i]);
+        // The English name is only the stable slug key; the displayed name is Vietnamese.
+        foreach (self::CATEGORIES as $i => [$key, $name, $description]) {
+            MenuCategory::query()->updateOrCreate(['slug' => Str::slug($key)], ['name' => $name, 'description' => $description, 'sort_order' => $i]);
         }
     }
 }

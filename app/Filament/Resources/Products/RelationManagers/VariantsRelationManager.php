@@ -22,7 +22,7 @@ class VariantsRelationManager extends RelationManager
 
     protected static string $relationship = 'variants';
 
-    protected static ?string $title = 'Sizes & prices';
+    protected static ?string $title = 'Cỡ & giá';
 
     protected function canDelete($record): bool
     {
@@ -32,12 +32,12 @@ class VariantsRelationManager extends RelationManager
     public function form(Schema $schema): Schema
     {
         return $schema->columns(2)->components([
-            TextInput::make('name')->required()->maxLength(60)->placeholder('Regular, Large…'),
+            TextInput::make('name')->required()->maxLength(60)->placeholder('Vừa, Lớn…'),
             TextInput::make('sku')->label('SKU')->required()->maxLength(64)->unique(ignoreRecord: true),
             TextInput::make('price')->numeric()->required()->minValue(0)->maxValue(99999999)->suffix('₫'),
             TextInput::make('sort_order')->numeric()->integer()->default(0),
-            Toggle::make('is_default')->label('Pre-selected'),
-            Toggle::make('is_active')->label('Active')->default(true),
+            Toggle::make('is_default')->label('Chọn sẵn'),
+            Toggle::make('is_active')->label('Đang hoạt động')->default(true),
         ]);
     }
 
@@ -49,12 +49,12 @@ class VariantsRelationManager extends RelationManager
                 TextColumn::make('name')->weight('medium'),
                 TextColumn::make('sku')->label('SKU'),
                 TextColumn::make('price')->formatStateUsing(fn ($state) => format_money($state)),
-                IconColumn::make('is_default')->label('Default')->boolean(),
-                IconColumn::make('is_active')->label('Active')->boolean(),
+                IconColumn::make('is_default')->label('Mặc định')->boolean(),
+                IconColumn::make('is_active')->label('Đang hoạt động')->boolean(),
             ])
-            ->headerActions([CreateAction::make()->label('Add size')])
+            ->headerActions([CreateAction::make()->label('Thêm cỡ')])
             ->recordActions([EditAction::make()])
-            ->emptyStateHeading('No sizes yet')
-            ->emptyStateDescription('Add at least one size with a price so customers can order this product.');
+            ->emptyStateHeading('Chưa có cỡ')
+            ->emptyStateDescription('Thêm ít nhất một cỡ có giá để khách có thể gọi món này.');
     }
 }

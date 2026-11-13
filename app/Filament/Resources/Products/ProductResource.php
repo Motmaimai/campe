@@ -12,6 +12,7 @@ use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\RelationManagers\ModifierGroupsRelationManager;
 use App\Filament\Resources\Products\RelationManagers\VariantsRelationManager;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Product;
 use App\Support\BranchScope;
 use BackedEnum;
@@ -37,6 +38,13 @@ use UnitEnum;
 class ProductResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
+
+    protected static ?string $modelLabel = 'món';
+
+    protected static ?string $pluralModelLabel = 'món';
+
+    protected static ?string $navigationLabel = 'Món';
 
     protected static ?string $model = Product::class;
 
@@ -53,11 +61,11 @@ class ProductResource extends Resource
         $isGlobal = fn () => (bool) auth()->user()?->hasPermission(Permission::CatalogManage);
 
         return $schema->columns(3)->components([
-            Section::make('Product')->columnSpan(2)->columns(2)->schema([
+            Section::make('Món')->columnSpan(2)->columns(2)->schema([
                 TextInput::make('name')->required()->maxLength(120),
-                Select::make('menu_category_id')->label('Category')->relationship('category', 'name')->required()->preload(),
-                Select::make('exclusive_branch_id')->label('Availability')
-                    ->options(fn () => ($isGlobal() ? ['' => 'Shared catalog (all branches can list it)'] : []) + collect(BranchScope::options(auth()->user()))->mapWithKeys(fn ($name, $id) => [$id => "Exclusive to {$name}"])->all())
+                Select::make('menu_category_id')->label('Danh mục')->relationship('category', 'name')->required()->preload(),
+                Select::make('exclusive_branch_id')->label('Tình trạng phục vụ')
+                    ->options(fn () => ($isGlobal() ? ['' => 'Danh mục chung (mọi chi nhánh đều có thể bán)'] : []) + collect(BranchScope::options(auth()->user()))->mapWithKeys(fn ($name, $id) => [$id => "Riêng chi nhánh {$name}"])->all())
                     ->default(fn () => $isGlobal() ? '' : BranchScope::defaultBranchId(auth()->user()))
                     ->required(fn () => ! $isGlobal())
                     ->selectablePlaceholder(false)
@@ -65,10 +73,10 @@ class ProductResource extends Resource
                     ->dehydrated(),
                 Textarea::make('description')->rows(3)->maxLength(1000)->columnSpanFull(),
             ]),
-            Section::make('Display')->columnSpan(1)->schema([
-                FileUpload::make('image_path')->label('Photo')->image()->disk('public')->directory('products')->visibility('public')
+            Section::make('Hiển thị')->columnSpan(1)->schema([
+                FileUpload::make('image_path')->label('Ảnh')->image()->disk('public')->directory('products')->visibility('public')
                     ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(3072),
-                Toggle::make('is_active')->label('Active')->default(true),
+                Toggle::make('is_active')->label('Đang hoạt động')->default(true),
                 TextInput::make('sort_order')->numeric()->integer()->default(0),
             ]),
         ]);
@@ -82,15 +90,15 @@ class ProductResource extends Resource
             ->columns([
                 ImageColumn::make('image_path')->label('')->disk('public')->square()->imageSize(40),
                 TextColumn::make('name')->searchable()->weight('medium')->description(fn (Product $p) => $p->category?->name),
-                TextColumn::make('scope')->label('Catalog')->badge()
-                    ->state(fn (Product $p) => $p->isShared() ? 'Shared' : 'Only '.$p->branch?->name)
+                TextColumn::make('scope')->label('Danh mục món')->badge()
+                    ->state(fn (Product $p) => $p->isShared() ? 'Dùng chung' : 'Chỉ có tại '.$p->branch?->name)
                     ->color(fn (Product $p) => $p->isShared() ? 'info' : 'warning'),
                 TextColumn::make('prices')->state(fn (Product $p) => $p->variants->map(fn ($v) => $v->name.' '.format_money($v->price))->join(' · ')),
-                IconColumn::make('is_active')->label('Active')->boolean(),
+                IconColumn::make('is_active')->label('Đang hoạt động')->boolean(),
             ])
             ->filters([
-                SelectFilter::make('menu_category_id')->label('Category')->relationship('category', 'name'),
-                TernaryFilter::make('shared')->label('Catalog')->trueLabel('Shared')->falseLabel('Branch exclusive')
+                SelectFilter::make('menu_category_id')->label('Danh mục')->relationship('category', 'name'),
+                TernaryFilter::make('shared')->label('Danh mục món')->trueLabel('Dùng chung')->falseLabel('Riêng chi nhánh')
                     ->queries(true: fn (Builder $query) => $query->whereNull('branch_id'), false: fn (Builder $query) => $query->whereNotNull('branch_id')),
             ])
             ->recordActions([EditAction::make()->visible(fn (Product $record) => auth()->user()->can('update', $record))]);

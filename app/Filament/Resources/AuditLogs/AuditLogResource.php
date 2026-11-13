@@ -6,8 +6,10 @@ namespace App\Filament\Resources\AuditLogs;
 
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\AuditLogs\Pages\ListAuditLogs;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\AuditLog;
 use App\Models\Branch;
+use App\Support\AuditLabels;
 use BackedEnum;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\KeyValueEntry;
@@ -22,9 +24,15 @@ use UnitEnum;
 
 class AuditLogResource extends Resource
 {
+    use SentenceCaseLabels;
+
+    protected static ?string $modelLabel = 'nhật ký';
+
+    protected static ?string $pluralModelLabel = 'nhật ký thao tác';
+
     protected static ?string $model = AuditLog::class;
 
-    protected static ?string $navigationLabel = 'Audit log';
+    protected static ?string $navigationLabel = 'Nhật ký thao tác';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShieldCheck;
 
@@ -33,10 +41,10 @@ class AuditLogResource extends Resource
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([
-            TextEntry::make('action'),
-            TextEntry::make('user.name')->label('By')->placeholder('System'),
+            TextEntry::make('action')->label('Thao tác')->formatStateUsing(fn (string $state) => AuditLabels::label($state)),
+            TextEntry::make('user.name')->label('Bởi')->placeholder('Hệ thống'),
             TextEntry::make('branch.name')->placeholder('—'),
-            TextEntry::make('auditable_type')->label('Subject')->formatStateUsing(fn ($state, AuditLog $r) => $state ? "{$state} #{$r->auditable_id}" : '—'),
+            TextEntry::make('auditable_type')->label('Đối tượng')->formatStateUsing(fn ($state, AuditLog $r) => $state ? "{$state} #{$r->auditable_id}" : '—'),
             TextEntry::make('ip_address')->placeholder('—'),
             TextEntry::make('created_at')->dateTime('d M Y H:i:s', config('campe.display_timezone')),
             KeyValueEntry::make('properties')->columnSpanFull()
@@ -50,15 +58,15 @@ class AuditLogResource extends Resource
             ->modifyQueryUsing(fn ($query) => $query->with(['user:id,name', 'branch:id,name']))
             ->defaultSort('id', 'desc')
             ->columns([
-                TextColumn::make('created_at')->label('When')->dateTime('d M H:i', config('campe.display_timezone')),
-                TextColumn::make('action')->searchable()->badge()->color('gray'),
-                TextColumn::make('user.name')->label('By')->placeholder('System'),
-                TextColumn::make('branch.name')->label('Branch')->placeholder('—'),
-                TextColumn::make('auditable_type')->label('Subject')->formatStateUsing(fn ($state, AuditLog $r) => $state ? "{$state} #{$r->auditable_id}" : '—'),
+                TextColumn::make('created_at')->label('Thời gian')->dateTime('d M H:i', config('campe.display_timezone')),
+                TextColumn::make('action')->label('Thao tác')->searchable()->badge()->color('gray')->formatStateUsing(fn (string $state) => AuditLabels::label($state)),
+                TextColumn::make('user.name')->label('Bởi')->placeholder('Hệ thống'),
+                TextColumn::make('branch.name')->label('Chi nhánh')->placeholder('—'),
+                TextColumn::make('auditable_type')->label('Đối tượng')->formatStateUsing(fn ($state, AuditLog $r) => $state ? "{$state} #{$r->auditable_id}" : '—'),
             ])
             ->filters([
-                SelectFilter::make('branch_id')->label('Branch')->options(fn () => Branch::query()->orderBy('name')->pluck('name', 'id')),
-                SelectFilter::make('action')->options(fn () => AuditLog::query()->distinct()->orderBy('action')->pluck('action', 'action')),
+                SelectFilter::make('branch_id')->label('Chi nhánh')->options(fn () => Branch::query()->orderBy('name')->pluck('name', 'id')),
+                SelectFilter::make('action')->label('Thao tác')->options(fn () => AuditLog::query()->distinct()->orderBy('action')->pluck('action')->mapWithKeys(fn ($a) => [$a => AuditLabels::label($a)])),
             ])
             ->recordActions([ViewAction::make()]);
     }

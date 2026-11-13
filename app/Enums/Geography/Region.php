@@ -15,9 +15,9 @@ enum Region: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::North => 'Northern Vietnam',
-            self::Central => 'Central Vietnam & Highlands',
-            self::South => 'Southern Vietnam',
+            self::North => 'Miền Bắc',
+            self::Central => 'Miền Trung & Tây Nguyên',
+            self::South => 'Miền Nam',
         };
     }
 }

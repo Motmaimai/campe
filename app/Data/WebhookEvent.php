@@ -11,6 +11,9 @@ final readonly class WebhookEvent
 
     public const FAILED = 'payment.failed';
 
+    /** A genuine notification that concerns no Campe payment (e.g. an outgoing transfer). Logged, then acknowledged. */
+    public const IGNORED = 'ignored';
+
     /** @param array<string, mixed> $payload */
     public function __construct(
         public string $eventId,

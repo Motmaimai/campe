@@ -19,7 +19,7 @@ enum AccommodationUnitStatus: string implements HasColor, HasLabel
 
     public function getLabel(): string
     {
-        return ucfirst($this->value);
+        return ['active' => 'Hoạt động', 'maintenance' => 'Bảo trì', 'retired' => 'Ngừng sử dụng'][$this->value] ?? $this->value;
     }
 
     public function getColor(): string

@@ -18,10 +18,10 @@ class ListPayments extends ListRecords
     public function getTabs(): array
     {
         return [
-            'all' => Tab::make('All'),
-            'transfers' => Tab::make('Transfers to reconcile')->modifyQueryUsing(fn (Builder $query) => $query
-                ->where('status', PaymentStatus::Pending)->where('method', PaymentMethod::BankTransfer)),
-            'captured' => Tab::make('Captured')->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', PaymentStatus::capturedCases())),
+            'all' => Tab::make('Tất cả'),
+            'transfers' => Tab::make('Chuyển khoản cần đối soát')->modifyQueryUsing(fn (Builder $query) => $query
+                ->where('status', PaymentStatus::Pending)->whereIn('method', PaymentMethod::transferMethods())),
+            'captured' => Tab::make('Đã thu')->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', PaymentStatus::capturedCases())),
         ];
     }
 }

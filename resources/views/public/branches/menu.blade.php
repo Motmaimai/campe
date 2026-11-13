@@ -1,6 +1,8 @@
-<x-layouts.app :title="'Menu & ordering · '.$branch->name" :description="'Coffee, tea and campfire snacks at '.$branch->name.'. Order ahead online.'">
-    <x-page-header :eyebrow="$branch->province->name" :title="'The coffee bar at '.$branch->name" lead="Order ahead and pick up at the counter — prices are confirmed on our side at checkout." :back="route('branches.show', $branch)" :back-label="$branch->name" />
-    <section class="container-campe">
+<x-layouts.app :title="__('Thực đơn').' · '.$branch->name" :description="__('Cà phê, trà và đồ ăn nhẹ bên lửa trại tại :name. Gọi món trước trên điện thoại.', ['name' => $branch->name])" header-variant="forest">
+    <x-checkout.header :title="__('Thực đơn :name', ['name' => $branch->name])"
+                       :crumbs="[$branch->name => route('branches.show', $branch)]"
+                       :steps="[__('Chọn món'), __('Thông tin & thanh toán'), __('Theo dõi đơn')]" :current="1" />
+    <section class="container-campe mt-4">
         <livewire:ordering.menu-board :branch="$branch" />
     </section>
 </x-layouts.app>

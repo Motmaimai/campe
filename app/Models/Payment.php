@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\Payment\PaymentMethod;
+use App\Enums\Payment\PaymentPurpose;
 use App\Enums\Payment\PaymentStatus;
 use App\Enums\Payment\RefundStatus;
 use App\Models\Concerns\BelongsToBranch;
@@ -25,6 +26,7 @@ class Payment extends Model
     {
         return [
             'method' => PaymentMethod::class,
+            'purpose' => PaymentPurpose::class,
             'status' => PaymentStatus::class,
             'amount' => 'decimal:2',
             'expires_at' => 'immutable_datetime',

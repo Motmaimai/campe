@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\Payment;
 
+use App\Enums\Notification\ActivityEvent;
 use App\Enums\Payment\PaymentStatus;
 use App\Enums\Payment\RefundStatus;
 use App\Enums\User\Permission;
+use App\Events\ActivityOccurred;
 use App\Exceptions\Domain\PaymentException;
 use App\Models\Payment;
 use App\Models\Refund;
@@ -74,6 +76,8 @@ final class RefundService
                 'amount' => $refund->amount,
                 'reason' => $refund->reason,
             ], $actor);
+
+            ActivityOccurred::dispatch(ActivityEvent::PaymentRefunded, $payment, ['amount' => $refund->amount, 'dedupe' => 'refund-'.$refund->id]);
 
             return $refund;
         });

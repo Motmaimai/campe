@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Services\Reservation;
 
+use App\Data\CheckInDetails;
 use App\Data\GuestDetails;
 use App\Data\StayPeriod;
 use App\Enums\Accommodation\AccommodationStatus;
+use App\Enums\Notification\ActivityEvent;
 use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
 use App\Enums\Reservation\ReservationStatus;
 use App\Enums\User\Permission;
-use App\Events\ReservationConfirmed;
+use App\Events\ActivityOccurred;
 use App\Exceptions\Domain\AccommodationUnavailable;
 use App\Exceptions\Domain\BranchNotAcceptingBusiness;
 use App\Exceptions\Domain\InvalidStateTransition;
@@ -25,6 +27,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Payment\PaymentService;
+use App\Services\Stay\FolioService;
 use App\Support\CodeGenerator;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -46,6 +49,7 @@ final class ReservationService
         private readonly PaymentService $payments,
         private readonly PaymentGatewayManager $gateways,
         private readonly AuditLogger $audit,
+        private readonly FolioService $folios,
     ) {}
 
     public function book(
@@ -81,6 +85,11 @@ final class ReservationService
         PaymentMethod $method,
         string $idempotencyKey,
     ): Reservation {
+        // The lock must be the first statement: it serializes bookings of this type,
+        // and no snapshot read happens before it (see RoomInventoryService on isolation).
+        /** @var AccommodationType $type */
+        $type = AccommodationType::query()->whereKey($type->id)->lockForUpdate()->firstOrFail();
+
         $existing = Reservation::query()
             ->where('user_id', $customer->id)
             ->where('idempotency_key', $idempotencyKey)
@@ -90,8 +99,6 @@ final class ReservationService
             return $existing;
         }
 
-        /** @var AccommodationType $type */
-        $type = AccommodationType::query()->whereKey($type->id)->lockForUpdate()->firstOrFail();
         $branch = $type->branch;
 
         if (! $branch->isBookable()) {
@@ -116,7 +123,7 @@ final class ReservationService
             throw new AccommodationUnavailable("Online bookings are limited to {$maxUnits} units. Please contact the branch for groups.");
         }
 
-        $available = $this->inventory->availableUnits($type, $period);
+        $available = $this->inventory->availableUnits($type, $period, locking: true);
 
         if ($available < $quantity) {
             throw new AccommodationUnavailable($available === 0
@@ -130,7 +137,7 @@ final class ReservationService
 
         $quote = $this->pricing->quote($type, $period, $quantity);
         $prepay = $method->requiresPrepayment();
-        $holdUntil = $prepay ? now()->addMinutes((int) config("campe.reservations.hold_minutes.{$method->value}", 30)) : null;
+        $holdUntil = $prepay ? now()->addMinutes($this->gateways->holdMinutes($method)) : null;
 
         $reservation = new Reservation;
         $reservation->forceFill([
@@ -171,8 +178,10 @@ final class ReservationService
 
         $this->payments->createFor($reservation, $method, $holdUntil);
 
+        ActivityOccurred::dispatch(ActivityEvent::ReservationCreated, $reservation, ['status' => $reservation->status->value]);
+
         if ($reservation->status === ReservationStatus::Confirmed) {
-            ReservationConfirmed::dispatch($reservation);
+            ActivityOccurred::dispatch(ActivityEvent::ReservationConfirmed, $reservation);
         }
 
         return $reservation;
@@ -200,7 +209,7 @@ final class ReservationService
             $type = AccommodationType::query()->whereKey($reservation->accommodation_type_id)->lockForUpdate()->firstOrFail();
             $period = StayPeriod::fromStored($reservation->check_in, $reservation->check_out);
 
-            if ($this->inventory->availableUnits($type, $period, $reservation->id) >= $reservation->quantity) {
+            if ($this->inventory->availableUnits($type, $period, $reservation->id, locking: true) >= $reservation->quantity) {
                 $this->confirm($reservation);
 
                 return;
@@ -288,21 +297,112 @@ final class ReservationService
                 $this->autoAssignUnits($reservation);
             }
 
-            $this->transition($reservation, ReservationStatus::CheckedIn, ['checked_in_at' => now()]);
+            $this->transition($reservation, ReservationStatus::CheckedIn, ['checked_in_at' => now(), 'checked_in_by' => $actor->id]);
             $this->audit->log('reservation.checked_in', $reservation, [], $actor);
 
             return $reservation;
         });
     }
 
-    public function checkOut(User $actor, Reservation $reservation): Reservation
+    /**
+     * Staff complete check-out. The folio (room + orders charged to the stay)
+     * must be settled first; only someone allowed to record payments may
+     * check a guest out with money still owed (e.g. a company that pays later),
+     * and that is audit-logged.
+     */
+    public function checkOut(User $actor, Reservation $reservation, bool $allowOutstanding = false): Reservation
     {
         $this->authorizeOperation($actor, $reservation, Permission::ReservationsCheckIn);
 
-        return DB::transaction(function () use ($actor, $reservation): Reservation {
+        return DB::transaction(function () use ($actor, $reservation, $allowOutstanding): Reservation {
             $reservation = Reservation::query()->lockForUpdate()->findOrFail($reservation->id);
-            $this->transition($reservation, ReservationStatus::CheckedOut, ['checked_out_at' => now()]);
+
+            if ($reservation->status !== ReservationStatus::CheckedIn) {
+                throw InvalidStateTransition::between('reservation', $reservation->status, ReservationStatus::CheckedOut);
+            }
+
+            $folio = $this->folios->for($reservation);
+
+            if (! $folio->isSettled()) {
+                if (! $allowOutstanding || ! $actor->hasPermission(Permission::PaymentsRecordOffline)) {
+                    throw new PaymentException('Khách còn phải thanh toán '.$folio->balance->format().'. Vui lòng thu đủ trước khi trả phòng.');
+                }
+
+                $this->audit->log('reservation.checked_out_with_balance', $reservation, ['balance' => $folio->balance->toDecimal()], $actor);
+            }
+
+            $this->transition($reservation, ReservationStatus::CheckedOut, ['checked_out_at' => now(), 'checked_out_by' => $actor->id]);
             $this->audit->log('reservation.checked_out', $reservation, [], $actor);
+
+            return $reservation;
+        });
+    }
+
+    /**
+     * The guest checks in online: confirms their details and party size.
+     * Staff still verify identity and hand over the unit (checkIn()).
+     */
+    public function requestCheckIn(User $customer, Reservation $reservation, CheckInDetails $details): Reservation
+    {
+        if ($reservation->user_id !== $customer->id) {
+            throw new AuthorizationException('You may not check in for this reservation.');
+        }
+
+        return DB::transaction(function () use ($reservation, $details): Reservation {
+            $reservation = Reservation::query()->with(['branch', 'accommodationType'])->lockForUpdate()->findOrFail($reservation->id);
+
+            if ($reservation->status !== ReservationStatus::Confirmed) {
+                throw new InvalidStateTransition('Chỉ đặt chỗ đã xác nhận mới có thể làm thủ tục nhận phòng trực tuyến.');
+            }
+
+            if (! $reservation->onlineCheckInOpen()) {
+                throw new InvalidStateTransition('Thủ tục nhận phòng trực tuyến mở từ 1 ngày trước ngày nhận phòng.');
+            }
+
+            $capacity = $reservation->accommodationType->max_guests * $reservation->quantity;
+            if ($details->guests < 1 || $details->guests > $capacity) {
+                throw new InvalidStateTransition("Số khách phải từ 1 đến {$capacity}.");
+            }
+
+            $first = $reservation->checkin_requested_at === null;
+
+            $reservation->forceFill([
+                'checkin_requested_at' => now(),
+                'checkin_details' => $details->toArray(),
+                'guests' => $details->guests,
+            ])->save();
+
+            $this->audit->log('reservation.checkin_requested', $reservation, ['guests' => $details->guests]);
+
+            if ($first) {
+                ActivityOccurred::dispatch(ActivityEvent::CheckInRequested, $reservation);
+            }
+
+            return $reservation;
+        });
+    }
+
+    /** The guest asks to check out; staff confirm once the folio is settled. */
+    public function requestCheckOut(User $customer, Reservation $reservation): Reservation
+    {
+        if ($reservation->user_id !== $customer->id) {
+            throw new AuthorizationException('You may not check out for this reservation.');
+        }
+
+        return DB::transaction(function () use ($reservation): Reservation {
+            $reservation = Reservation::query()->lockForUpdate()->findOrFail($reservation->id);
+
+            if ($reservation->status !== ReservationStatus::CheckedIn) {
+                throw new InvalidStateTransition('Chỉ có thể yêu cầu trả phòng khi bạn đang lưu trú.');
+            }
+
+            if ($reservation->checkout_requested_at !== null) {
+                return $reservation; // idempotent
+            }
+
+            $reservation->forceFill(['checkout_requested_at' => now()])->save();
+            $this->audit->log('reservation.checkout_requested', $reservation);
+            ActivityOccurred::dispatch(ActivityEvent::CheckOutRequested, $reservation);
 
             return $reservation;
         });
@@ -354,7 +454,7 @@ final class ReservationService
             AccommodationType::query()->whereKey($reservation->accommodation_type_id)->lockForUpdate()->first();
 
             $free = $this->inventory
-                ->freeUnits($reservation->accommodationType, StayPeriod::fromStored($reservation->check_in, $reservation->check_out), $reservation->id)
+                ->freeUnits($reservation->accommodationType, StayPeriod::fromStored($reservation->check_in, $reservation->check_out), $reservation->id, locking: true)
                 ->modelKeys();
 
             foreach ($unitIds as $unitId) {
@@ -404,8 +504,6 @@ final class ReservationService
             'confirmed_at' => now(),
             'hold_expires_at' => null,
         ]);
-
-        ReservationConfirmed::dispatch($reservation);
     }
 
     private function expire(Reservation $reservation): void
@@ -416,10 +514,13 @@ final class ReservationService
 
     private function autoAssignUnits(Reservation $reservation): void
     {
+        AccommodationType::query()->whereKey($reservation->accommodation_type_id)->lockForUpdate()->first();
+
         $free = $this->inventory->freeUnits(
             $reservation->accommodationType,
             StayPeriod::fromStored($reservation->check_in, $reservation->check_out),
             $reservation->id,
+            locking: true,
         );
 
         if ($free->count() < $reservation->quantity) {
@@ -437,6 +538,19 @@ final class ReservationService
         }
 
         $reservation->forceFill(['status' => $to, ...$attributes])->save();
+
+        $event = match ($to) {
+            ReservationStatus::Confirmed => ActivityEvent::ReservationConfirmed,
+            ReservationStatus::Cancelled => ActivityEvent::ReservationCancelled,
+            ReservationStatus::Expired => ActivityEvent::ReservationExpired,
+            ReservationStatus::CheckedIn => ActivityEvent::CheckedIn,
+            ReservationStatus::CheckedOut => ActivityEvent::CheckedOut,
+            default => null,
+        };
+
+        if ($event !== null) {
+            ActivityOccurred::dispatch($event, $reservation);
+        }
     }
 
     private function authorizeOperation(User $actor, Reservation $reservation, Permission $permission): void

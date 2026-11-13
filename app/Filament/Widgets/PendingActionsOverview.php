@@ -13,7 +13,7 @@ class PendingActionsOverview extends StatsOverviewWidget
 {
     protected static bool $isDiscovered = false;
 
-    protected ?string $heading = 'Needs attention';
+    protected ?string $heading = 'Cần xử lý';
 
     protected ?string $pollingInterval = '30s';
 
@@ -29,10 +29,10 @@ class PendingActionsOverview extends StatsOverviewWidget
         $stat = fn (string $label, int $value, string $icon) => Stat::make($label, $value)->icon($icon)->color($value > 0 ? 'warning' : 'gray');
 
         return [
-            $stat('Orders awaiting confirmation', $pending['orders_awaiting_confirmation'], 'heroicon-o-bell-alert'),
-            $stat('Holds awaiting payment', $pending['reservations_awaiting_payment'], 'heroicon-o-clock'),
-            $stat('Bank transfers to reconcile', $pending['bank_transfers_to_reconcile'], 'heroicon-o-building-library'),
-            $stat('Reviews to moderate', $pending['reviews_to_moderate'], 'heroicon-o-chat-bubble-left-right'),
+            $stat('Đơn chờ xác nhận', $pending['orders_awaiting_confirmation'], 'heroicon-o-bell-alert'),
+            $stat('Giữ chỗ chờ thanh toán', $pending['reservations_awaiting_payment'], 'heroicon-o-clock'),
+            $stat('Chuyển khoản cần đối soát (ngân hàng / VietQR)', $pending['bank_transfers_to_reconcile'], 'heroicon-o-building-library'),
+            $stat('Đánh giá chờ duyệt', $pending['reviews_to_moderate'], 'heroicon-o-chat-bubble-left-right'),
         ];
     }
 }

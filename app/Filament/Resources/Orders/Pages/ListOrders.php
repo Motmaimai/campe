@@ -16,11 +16,19 @@ class ListOrders extends ListRecords
 
     public function getTabs(): array
     {
+        $count = fn (array $statuses) => OrderResource::getEloquentQuery()->whereIn('status', $statuses)->count() ?: null;
+
         return [
-            'open' => Tab::make('Live queue')->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', OrderStatus::openCases())),
-            'awaiting' => Tab::make('Awaiting confirmation')->modifyQueryUsing(fn (Builder $query) => $query->where('status', OrderStatus::Pending)),
-            'ready' => Tab::make('Ready')->modifyQueryUsing(fn (Builder $query) => $query->where('status', OrderStatus::Ready)),
-            'all' => Tab::make('All'),
+            'new' => Tab::make('Đơn mới')->modifyQueryUsing(fn (Builder $query) => $query->where('status', OrderStatus::Pending))
+                ->badge($count([OrderStatus::Pending]))->badgeColor('warning'),
+            'preparing' => Tab::make('Đang chuẩn bị')->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', [OrderStatus::Confirmed, OrderStatus::Preparing]))
+                ->badge($count([OrderStatus::Confirmed, OrderStatus::Preparing])),
+            'ready' => Tab::make('Sẵn sàng phục vụ')->modifyQueryUsing(fn (Builder $query) => $query->where('status', OrderStatus::Ready))
+                ->badge($count([OrderStatus::Ready]))->badgeColor('success'),
+            'unpaid' => Tab::make('Chờ thanh toán')->modifyQueryUsing(fn (Builder $query) => $query->where('status', OrderStatus::AwaitingPayment)),
+            'completed' => Tab::make('Hoàn thành')->modifyQueryUsing(fn (Builder $query) => $query->where('status', OrderStatus::Completed)),
+            'cancelled' => Tab::make('Đã hủy')->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', [OrderStatus::Cancelled, OrderStatus::Rejected])),
+            'all' => Tab::make('Tất cả'),
         ];
     }
 }

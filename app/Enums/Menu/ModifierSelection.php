@@ -14,8 +14,8 @@ enum ModifierSelection: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::Single => 'Choose one',
-            self::Multiple => 'Choose any',
+            self::Single => 'Chọn một',
+            self::Multiple => 'Chọn nhiều',
         };
     }
 }

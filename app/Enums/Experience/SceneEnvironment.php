@@ -16,9 +16,9 @@ enum SceneEnvironment: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::PineHighland => 'Pine highland',
-            self::Riverside => 'Riverside valley',
-            self::Coastal => 'Coastal dunes',
+            self::PineHighland => 'Rừng thông cao nguyên',
+            self::Riverside => 'Thung lũng ven sông',
+            self::Coastal => 'Đồi cát ven biển',
         };
     }
 }

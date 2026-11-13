@@ -26,11 +26,11 @@ class BranchesTable
                     ->description(fn ($record) => $record->province->name),
                 TextColumn::make('type')->badge()->toggleable(),
                 TextColumn::make('status')->badge()->sortable(),
-                TextColumn::make('accommodation_types_count')->label('Stay types')->alignCenter(),
-                TextColumn::make('members_count')->label('Team')->alignCenter()->toggleable(),
-                IconColumn::make('accepts_reservations')->label('Bookings')->boolean()->toggleable(),
-                IconColumn::make('accepts_orders')->label('Orders')->boolean()->toggleable(),
-                IconColumn::make('is_featured')->label('Featured')->boolean()->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('accommodation_types_count')->label('Loại chỗ ở')->alignCenter(),
+                TextColumn::make('members_count')->label('Đội ngũ')->alignCenter()->toggleable(),
+                IconColumn::make('accepts_reservations')->label('Đặt chỗ')->boolean()->toggleable(),
+                IconColumn::make('accepts_orders')->label('Đơn hàng')->boolean()->toggleable(),
+                IconColumn::make('is_featured')->label('Nổi bật')->boolean()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')->since()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
@@ -39,7 +39,7 @@ class BranchesTable
                 SelectFilter::make('province')->relationship('province', 'name')->searchable()->preload(),
             ])
             ->recordActions([EditAction::make()])
-            ->emptyStateHeading('No branches yet')
-            ->emptyStateDescription('Create the first Campe destination to start taking bookings.');
+            ->emptyStateHeading('Chưa có chi nhánh')
+            ->emptyStateDescription('Tạo điểm đến Campe đầu tiên để bắt đầu nhận đặt chỗ.');
     }
 }

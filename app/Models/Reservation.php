@@ -8,6 +8,7 @@ use App\Casts\DateOnly;
 use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
 use App\Enums\Reservation\ReservationStatus;
+use App\Enums\Reservation\StayPhase;
 use App\Models\Concerns\BelongsToBranch;
 use App\Support\Money;
 use Database\Factories\ReservationFactory;
@@ -52,6 +53,9 @@ class Reservation extends Model
             'checked_out_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
             'expired_at' => 'immutable_datetime',
+            'checkin_requested_at' => 'immutable_datetime',
+            'checkout_requested_at' => 'immutable_datetime',
+            'checkin_details' => 'array',
         ];
     }
 
@@ -130,5 +134,50 @@ class Reservation extends Model
         $due = $this->totalMoney()->minus($this->paidMoney());
 
         return $due->isNegative() ? Money::zero($this->currency) : $due;
+    }
+
+    /** Drink orders linked to this stay (charged to it or delivered to it). */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    public function charges(): HasMany
+    {
+        return $this->hasMany(StayCharge::class);
+    }
+
+    public function invoices(): MorphMany
+    {
+        return $this->morphMany(Invoice::class, 'invoiceable');
+    }
+
+    /** Where the guest is in their trip today (branch business date). */
+    public function stayPhase(): StayPhase
+    {
+        $today = $this->branch->today();
+
+        return match ($this->status) {
+            ReservationStatus::PendingPayment => StayPhase::AwaitingPayment,
+            ReservationStatus::Confirmed => $today->gte($this->check_in) ? StayPhase::AwaitingCheckIn : StayPhase::Upcoming,
+            ReservationStatus::CheckedIn => $this->checkout_requested_at !== null || $today->gte($this->check_out) ? StayPhase::AwaitingCheckOut : StayPhase::InHouse,
+            ReservationStatus::CheckedOut => StayPhase::Completed,
+            ReservationStatus::Cancelled, ReservationStatus::Expired, ReservationStatus::NoShow => StayPhase::Cancelled,
+        };
+    }
+
+    /** Online check-in is open from the day before arrival until the last night. */
+    public function onlineCheckInOpen(): bool
+    {
+        $today = $this->branch->today();
+
+        return $this->status === ReservationStatus::Confirmed
+            && $today->gte($this->check_in->subDay())
+            && $today->lt($this->check_out);
+    }
+
+    public function isActiveStay(): bool
+    {
+        return $this->status === ReservationStatus::CheckedIn;
     }
 }

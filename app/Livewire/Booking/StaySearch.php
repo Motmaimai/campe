@@ -66,7 +66,11 @@ final class StaySearch extends Component
             'error' => $error,
             'results' => $results,
             'today' => $branch->today()->toDateString(),
-            'kinds' => $branch->accommodationTypes->where('status', AccommodationStatus::Active)->pluck('kind')->unique()->values(),
+            'kindOptions' => [
+                ['value' => '', 'label' => __('Tất cả loại chỗ ở')],
+                ...$branch->accommodationTypes->where('status', AccommodationStatus::Active)->pluck('kind')->unique()
+                    ->map(fn (AccommodationKind $k) => ['value' => $k->value, 'label' => __($k->getLabel())])->values()->all(),
+            ],
         ]);
     }
 }

@@ -19,7 +19,7 @@ final class BranchController extends Controller
 
         return view('public.branches.show', [
             'branch' => $branches->loadForPublicPage($branch),
-            'menu' => $menu->menuFor($branch)->take(3),
+            'menu' => $menu->menuFor($branch),
             'hasScene' => $scenes->publishedFor($branch) !== null,
             'nearby' => $branches->nearbyInProvince($branch),
         ]);

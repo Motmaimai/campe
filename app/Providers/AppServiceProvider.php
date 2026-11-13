@@ -8,13 +8,23 @@ use App\Models\AccommodationType;
 use App\Models\Branch;
 use App\Models\BranchMenuItem;
 use App\Models\BranchScene;
+use App\Models\HeroBanner;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentSetting;
 use App\Models\Product;
 use App\Models\Reservation;
 use App\Models\Review;
+use App\Models\StayCharge;
+use App\Models\TelegramChannel;
 use App\Models\User;
+use App\Services\Payment\PaymentSettingsService;
 use App\View\Composers\FooterComposer;
+use Filament\Forms\Components\Field;
+use Filament\Infolists\Components\Entry;
+use Filament\Tables\Columns\Column;
+use Filament\Tables\Filters\BaseFilter;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -27,11 +37,19 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // One read of payment settings per request (or queued job); reset between Octane requests.
+        $this->app->scoped(PaymentSettingsService::class);
     }
 
     public function boot(): void
     {
+        // Admin labels Filament derives from field names ("Check in", "Code"…) go through the
+        // Vietnamese JSON translations; explicit Vietnamese labels pass through unchanged.
+        Column::configureUsing(fn ($column) => $column->translateLabel());
+        Field::configureUsing(fn ($field) => $field->translateLabel());
+        BaseFilter::configureUsing(fn ($filter) => $filter->translateLabel());
+        Entry::configureUsing(fn ($entry) => $entry->translateLabel());
+
         // Stable morph aliases so class renames never corrupt payments.payable_type.
         Relation::enforceMorphMap([
             'reservation' => Reservation::class,
@@ -44,6 +62,11 @@ class AppServiceProvider extends ServiceProvider
             'accommodation_type' => AccommodationType::class,
             'branch_menu_item' => BranchMenuItem::class,
             'branch_scene' => BranchScene::class,
+            'hero_banner' => HeroBanner::class,
+            'payment_setting' => PaymentSetting::class,
+            'invoice' => Invoice::class,
+            'stay_charge' => StayCharge::class,
+            'telegram_channel' => TelegramChannel::class,
         ]);
 
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());

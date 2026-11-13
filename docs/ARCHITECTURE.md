@@ -89,14 +89,18 @@ resources/
 | Money | `decimal(12,2)` columns, cast to string, arithmetic via `App\Support\Money` (integer minor units). Currency `VND`. |
 | Time | Stored in UTC (`APP_TIMEZONE=UTC`). Each branch has `timezone` (default `Asia/Ho_Chi_Minh`); business dates (check-in, "today's orders") are computed in the branch timezone. Reservation dates are `DATE` columns (no time). |
 | Date intervals | Stays are half-open `[check_in, check_out)`; nights = `check_out − check_in`. |
-| Inventory | Per accommodation type: sellable units = units with status `active`. Occupancy = Σ `reservation_nights.quantity` for active reservations. Booking locks the `accommodation_types` row (`SELECT … FOR UPDATE`) to serialize concurrent bookings of the same type. |
+| Inventory | Per accommodation type: sellable units = units with status `active`. Occupancy = Σ `reservation_nights.quantity` for active reservations. Booking locks the `accommodation_types` row (`SELECT … FOR UPDATE`) as its first statement to serialize concurrent bookings of the same type, and re-reads inventory with locking reads (`LOCK IN SHARE MODE`) so REPEATABLE READ snapshots can't hide bookings committed while it waited. Verified by `ConcurrentBookingTest` (parallel processes, MySQL/MariaDB only). |
 | Idempotency | Reservations and orders carry a client-generated `idempotency_key` unique per user; webhooks are de-duplicated by `(provider, event_id)`. |
 | Authorization | Laravel Policies + a central permission matrix (`UserRole::permissions()`); branch scope via `User::accessibleBranchIds()` applied in Services and Filament queries. |
 | Payments | `PaymentGateway` contract; gateways registered in `config/campe.php`. A `sandbox` gateway exists for development only and refuses to run in production. |
 | Audit | `AuditLogger` writes `audit_logs` rows for financial, permission and branch-configuration changes. |
 | Caching | Only anonymous, public, branch-agnostic reads (province list with counts) are cached, with explicit invalidation by `BranchService`. Nothing user-specific is cached. |
-| Queues | Notifications are queued (`ShouldQueue`). Default connection `database`. |
-| Scheduler | `reservations:expire-holds` and `orders:expire-unpaid` run every minute. Availability queries also ignore expired holds, so correctness does not depend on the scheduler. |
+| Payments (cont.) | Gateway settings live in `payment_settings` (encrypted; default + per-branch VietQR accounts), merged over `config/campe.php` by `PaymentGatewayManager`. Every amount collected is its own `payments` row (`purpose` initial / balance / desk) with a dynamic VietQR. |
+| Stay folio | `FolioService` derives what a stay owes (room + orders charged to the stay + `stay_charges` − discounts − captured payments). Check-out requires a settled folio. Invoices (`invoices`) are immutable snapshots re-issued when figures change; PDFs via dompdf. |
+| Notifications | Services dispatch `ActivityOccurred` (after commit). Listeners create `email_logs` / `telegram_messages` rows with unique dedupe keys and queue `SendTemplatedEmail` / `SendTelegramMessage` (retry with back-off; admin retry). Email content comes from editable `email_templates` (data-only rendering). |
+| Queues | Email and Telegram deliveries are queued. Default connection `database`; run a worker in production. |
+| Scheduler | `reservations:expire-holds` and `orders:expire-unpaid` run every minute; `campe:stay-reminders` hourly 7:00–20:00. Availability queries also ignore expired holds, so correctness does not depend on the scheduler. |
+| Language | Public site and admin are Vietnamese (see `VIETNAMESE_LOCALIZATION.md`). |
 
 ## Frontend architecture
 - Blade layouts: `layouts/app` (public), with component library under

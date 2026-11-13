@@ -1,10 +1,10 @@
 <x-filament-panels::page>
     <x-filament::section>
         <div class="campe-filters">
-            <label>From
+            <label>Từ ngày
                 <x-filament::input.wrapper><x-filament::input type="date" wire:model.live="from" /></x-filament::input.wrapper>
             </label>
-            <label>To
+            <label>Đến ngày
                 <x-filament::input.wrapper><x-filament::input type="date" wire:model.live="to" /></x-filament::input.wrapper>
             </label>
             <p class="campe-muted" wire:loading.remove>{{ $range->label() }} · {{ config('campe.display_timezone') }}</p>
@@ -13,7 +13,7 @@
     </x-filament::section>
 
     <div class="campe-stat-grid">
-        @foreach (['Reservations' => number_format($summary['reservations']), 'Orders' => number_format($summary['orders']), 'Gross sales' => $summary['gross_sales']->format(), 'Recognized revenue' => $summary['recognized_revenue']->format()] as $label => $value)
+        @foreach (['Đặt chỗ' => number_format($summary['reservations']), 'Đơn hàng' => number_format($summary['orders']), 'Doanh số' => $summary['gross_sales']->format(), 'Doanh thu ghi nhận' => $summary['recognized_revenue']->format()] as $label => $value)
             <x-filament::section>
                 <p class="campe-muted" style="font-size:.875rem">{{ $label }}</p>
                 <p class="campe-stat-value">{{ $value }}</p>
@@ -21,12 +21,12 @@
         @endforeach
     </div>
 
-    <x-filament::section :heading="$isGlobal ? 'By branch' : 'Your branch'"
-        description="Gross sales: committed reservations and orders created in the period. Recognized revenue: payments captured in the period minus refunds processed in the period.">
+    <x-filament::section :heading="$isGlobal ? 'Theo chi nhánh' : 'Chi nhánh của bạn'"
+        description="Doanh số: đặt chỗ và đơn hàng đã chốt được tạo trong kỳ. Doanh thu ghi nhận: tiền thu trong kỳ trừ khoản hoàn tiền trong kỳ.">
         <div class="campe-scroll">
             <table class="campe-table">
                 <thead>
-                    <tr><th>Branch</th><th class="num">Reservations</th><th class="num">Room sales</th><th class="num">Orders</th><th class="num">Drink sales</th><th class="num">Recognized revenue</th></tr>
+                    <tr><th>Chi nhánh</th><th class="num">Đặt chỗ</th><th class="num">Doanh số phòng</th><th class="num">Đơn hàng</th><th class="num">Doanh số đồ uống</th><th class="num">Doanh thu ghi nhận</th></tr>
                 </thead>
                 <tbody>
                     @forelse ($rows as $row)
@@ -39,7 +39,7 @@
                             <td class="num strong">{{ $row['revenue']->format() }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="campe-muted">No branches in your scope.</td></tr>
+                        <tr><td colspan="6" class="campe-muted">Không có chi nhánh trong phạm vi của bạn.</td></tr>
                     @endforelse
                 </tbody>
             </table>

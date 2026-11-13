@@ -6,6 +6,7 @@ namespace App\Services\Reporting;
 
 use App\Enums\Accommodation\AccommodationUnitStatus;
 use App\Enums\Order\OrderStatus;
+use App\Enums\Payment\PaymentStatus;
 use App\Enums\Reservation\ReservationStatus;
 use App\Models\Branch;
 use App\Models\Order;
@@ -44,8 +45,19 @@ final class BranchReportingService
             'awaiting_confirmation' => Order::query()->where('branch_id', $branch->id)->where('status', OrderStatus::Pending)->count(),
             'preparing' => Order::query()->where('branch_id', $branch->id)->whereIn('status', [OrderStatus::Confirmed, OrderStatus::Preparing])->count(),
             'ready' => Order::query()->where('branch_id', $branch->id)->where('status', OrderStatus::Ready)->count(),
-            'arrivals' => Reservation::query()->where('branch_id', $branch->id)->where('check_in', $today)->where('status', ReservationStatus::Confirmed)->count(),
-            'departures' => Reservation::query()->where('branch_id', $branch->id)->where('check_out', $today)->where('status', ReservationStatus::CheckedIn)->count(),
+            'reservations_today' => Reservation::query()->where('branch_id', $branch->id)->whereBetween('created_at', [$start, $end])->count(),
+            'awaiting_payment' => Reservation::query()->where('branch_id', $branch->id)->where('status', ReservationStatus::PendingPayment)->count(),
+            'completed_today' => (clone $ordersToday)->where('status', OrderStatus::Completed)->count(),
+            'revenue_today' => Money::of(DashboardService::decimal(
+                DB::table('payments')->where('branch_id', $branch->id)->whereIn('status', array_map(fn ($s) => $s->value, PaymentStatus::capturedCases()))
+                    ->whereBetween('succeeded_at', [$start, $end])->sum('amount')
+            ))->minus(Money::of(DashboardService::decimal(
+                DB::table('refunds')->join('payments', 'payments.id', '=', 'refunds.payment_id')->where('payments.branch_id', $branch->id)
+                    ->whereBetween('refunds.processed_at', [$start, $end])->sum('refunds.amount')
+            ))),
+            'arrivals' => Reservation::query()->where('branch_id', $branch->id)->where('check_in', '<=', $today)->where('check_out', '>', $today)->where('status', ReservationStatus::Confirmed)->count(),
+            'departures' => Reservation::query()->where('branch_id', $branch->id)->where('status', ReservationStatus::CheckedIn)
+                ->where(fn ($q) => $q->where('check_out', '<=', $today)->orWhereNotNull('checkout_requested_at'))->count(),
             'in_house' => Reservation::query()->where('branch_id', $branch->id)->where('status', ReservationStatus::CheckedIn)->count(),
             'occupied_units' => $occupied,
             'sellable_units' => $sellable,

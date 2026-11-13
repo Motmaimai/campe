@@ -6,9 +6,13 @@ namespace App\Services\Payment;
 
 use App\Data\PaymentInstruction;
 use App\Data\WebhookEvent;
+use App\Enums\Notification\ActivityEvent;
 use App\Enums\Payment\PaymentMethod;
+use App\Enums\Payment\PaymentPurpose;
 use App\Enums\Payment\PaymentStatus;
+use App\Enums\Reservation\ReservationStatus;
 use App\Enums\User\Permission;
+use App\Events\ActivityOccurred;
 use App\Events\PaymentSucceeded;
 use App\Exceptions\Domain\InvalidStateTransition;
 use App\Exceptions\Domain\PaymentException;
@@ -19,6 +23,7 @@ use App\Models\PaymentEvent;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Stay\FolioService;
 use App\Support\Money;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -38,11 +43,17 @@ final class PaymentService
     public function __construct(
         private readonly PaymentGatewayManager $gateways,
         private readonly AuditLogger $audit,
+        private readonly FolioService $folios,
     ) {}
 
-    public function createFor(Reservation|Order $payable, PaymentMethod $method, ?CarbonInterface $expiresAt = null): Payment
-    {
-        $gatewayKey = $this->gateways->gatewayFor($method)->key();
+    public function createFor(
+        Reservation|Order $payable,
+        PaymentMethod $method,
+        ?CarbonInterface $expiresAt = null,
+        ?Money $amount = null,
+        PaymentPurpose $purpose = PaymentPurpose::Initial,
+    ): Payment {
+        $gatewayKey = $purpose === PaymentPurpose::Desk ? 'offline' : $this->gateways->gatewayFor($method)->key();
 
         $payment = new Payment;
         $payment->forceFill([
@@ -52,14 +63,130 @@ final class PaymentService
             'branch_id' => $payable->branch_id,
             'user_id' => $payable->user_id,
             'method' => $method,
+            'purpose' => $purpose,
             'gateway' => $gatewayKey,
             'status' => PaymentStatus::Pending,
-            'amount' => $payable->total,
+            'amount' => $amount?->toDecimal() ?? $payable->total,
             'currency' => $payable->currency,
             'expires_at' => $expiresAt,
         ])->save();
 
         return $payment;
+    }
+
+    /**
+     * Pay what is still owed on a stay (room + drinks charged to it), or part
+     * of it. The amount comes from the server-side folio; a customer may only
+     * choose a smaller amount (partial payment), never a different total.
+     */
+    public function createBalancePayment(User $customer, Reservation $reservation, PaymentMethod $method, ?Money $amount = null): Payment
+    {
+        if ($reservation->user_id !== $customer->id) {
+            throw new AuthorizationException('You may not pay for this reservation.');
+        }
+
+        if (! $method->requiresPrepayment() || ! $this->gateways->isAvailable($method)) {
+            throw new PaymentException('Phương thức thanh toán này hiện không khả dụng.');
+        }
+
+        return DB::transaction(function () use ($reservation, $method, $amount): Payment {
+            $reservation = Reservation::query()->lockForUpdate()->findOrFail($reservation->id);
+
+            if (! in_array($reservation->status, [ReservationStatus::Confirmed, ReservationStatus::CheckedIn, ReservationStatus::CheckedOut], true)) {
+                throw new PaymentException('Đặt chỗ này hiện không cần thanh toán thêm.');
+            }
+
+            $balance = $this->folios->for($reservation)->balance;
+            $amount ??= $balance;
+
+            if ($balance->isZero()) {
+                throw new PaymentException('Bạn đã thanh toán đủ.');
+            }
+
+            $minimum = Money::of('10000', $balance->currency);
+            if ($amount->greaterThan($balance) || ($amount->minor < $minimum->minor && ! $amount->equals($balance)) || $amount->minor % 100 !== 0) {
+                throw new PaymentException('Số tiền thanh toán phải từ '.$minimum->format().' đến '.$balance->format().'.');
+            }
+
+            return $this->openBalancePayment($reservation, $method, $amount);
+        });
+    }
+
+    /**
+     * The open payment for an amount still owed: reuses a pending attempt for
+     * the same method and amount (so a QR already shown stays valid), otherwise
+     * replaces it. Callers authorize and validate the amount.
+     */
+    public function openBalancePayment(Reservation|Order $payable, PaymentMethod $method, Money $amount): Payment
+    {
+        $pending = $payable->payments()->where('method', $method)->where('status', PaymentStatus::Pending)->get();
+
+        foreach ($pending as $existing) {
+            if ($existing->amountMoney()->equals($amount)) {
+                return $existing;
+            }
+
+            if ($existing->purpose === PaymentPurpose::Balance) {
+                $existing->forceFill(['status' => PaymentStatus::Cancelled])->save();
+            }
+        }
+
+        return $this->createFor($payable, $method, null, $amount, PaymentPurpose::Balance);
+    }
+
+    /** Amount still owed on an order (orders charged to a stay are owed through the stay). */
+    public function orderBalance(Order $order): Money
+    {
+        $balance = $order->totalMoney()->minus($this->capturedFor($order));
+
+        return $balance->isNegative() ? Money::zero($order->currency) : $balance;
+    }
+
+    /**
+     * Staff record money received at the desk (cash, card terminal, a transfer
+     * they verified) against a stay folio or an order.
+     */
+    public function recordDeskPayment(User $actor, Reservation|Order $payable, Money $amount, PaymentMethod $method, ?string $note = null): Payment
+    {
+        if (! $actor->hasPermission(Permission::PaymentsRecordOffline) || ! $actor->canAccessBranch($payable->branch_id)) {
+            throw new AuthorizationException('You may not record payments for this branch.');
+        }
+
+        if (! $method->canBeRecordedByStaff()) {
+            throw new PaymentException('Phương thức này không thể ghi nhận thủ công.');
+        }
+
+        return DB::transaction(function () use ($actor, $payable, $amount, $method, $note): Payment {
+            $payable = $payable::query()->lockForUpdate()->findOrFail($payable->getKey());
+            $balance = $payable instanceof Reservation
+                ? $this->folios->for($payable)->balance
+                : $payable->totalMoney()->minus($this->capturedFor($payable));
+
+            if ($amount->minor <= 0 || $amount->greaterThan($balance)) {
+                throw new PaymentException('Số tiền ghi nhận phải lớn hơn 0 và không vượt quá số còn thiếu ('.$balance->format().').');
+            }
+
+            $payment = $this->createFor($payable, $method, null, $amount, PaymentPurpose::Desk);
+            $payment = $this->markSucceeded($payment, null, $actor);
+
+            $this->audit->log('payment.recorded_at_desk', $payment, [
+                'amount' => $payment->amount,
+                'method' => $method->value,
+                'note' => $note ? mb_substr($note, 0, 255) : null,
+            ], $actor);
+
+            return $payment;
+        });
+    }
+
+    private function capturedFor(Reservation|Order $payable): Money
+    {
+        $paid = Money::zero($payable->currency);
+        foreach ($payable->payments()->whereIn('status', PaymentStatus::capturedCases())->with('refunds')->get() as $p) {
+            $paid = $paid->plus($p->netCapturedMoney());
+        }
+
+        return $paid;
     }
 
     public function instructionFor(Payment $payment): PaymentInstruction
@@ -91,6 +218,10 @@ final class PaymentService
                     'type' => $event->type,
                     'payload' => $event->payload,
                 ])->save();
+
+                if ($event->type === WebhookEvent::IGNORED) {
+                    return $record;
+                }
 
                 $payment = Payment::query()
                     ->where('gateway', $gatewayKey)
@@ -135,6 +266,7 @@ final class PaymentService
             ])->save();
 
             PaymentSucceeded::dispatch($payment);
+            $this->announceSuccess($payment);
 
             return $payment;
         });
@@ -157,6 +289,8 @@ final class PaymentService
                 'failure_reason' => mb_substr($reason, 0, 255),
             ])->save();
 
+            ActivityOccurred::dispatch(ActivityEvent::PaymentFailed, $payment);
+
             return $payment;
         });
     }
@@ -168,14 +302,14 @@ final class PaymentService
             ->each(fn (Payment $p) => $p->forceFill(['status' => $as])->save());
     }
 
-    /** Staff confirm that cash/QR at the counter or a bank transfer was received. */
+    /** Staff confirm that cash/QR at the counter, a bank transfer or a VietQR transfer was received. */
     public function recordOfflinePayment(User $actor, Payment $payment): Payment
     {
         if (! $actor->hasPermission(Permission::PaymentsRecordOffline) || ! $actor->canAccessBranch($payment->branch_id)) {
             throw new AuthorizationException('You may not record payments for this branch.');
         }
 
-        if (! in_array($payment->method, [PaymentMethod::PayAtBranch, PaymentMethod::BankTransfer], true)) {
+        if (! $payment->method->canBeRecordedByStaff()) {
             throw new PaymentException('Online payments are confirmed by the payment provider, not manually.');
         }
 
@@ -187,6 +321,29 @@ final class PaymentService
         ], $actor);
 
         return $payment;
+    }
+
+    /** Tell the payer (and staff) — "partial" while a stay folio or order still has a balance. */
+    private function announceSuccess(Payment $payment): void
+    {
+        $payable = $payment->payable;
+        $remaining = match (true) {
+            $payable instanceof Reservation => $this->folios->for($payable->fresh())->balance,
+            $payable instanceof Order => $payable->totalMoney()->minus($this->capturedFor($payable)),
+            default => null,
+        };
+
+        $partial = $remaining !== null && ! $remaining->isZero() && ! $remaining->isNegative();
+
+        if ($payable instanceof Reservation && ! $partial) {
+            // Settled: older open attempts must not be paid again.
+            $payable->payments()->where('status', PaymentStatus::Pending)->whereKeyNot($payment->id)
+                ->update(['status' => PaymentStatus::Cancelled->value]);
+        }
+
+        ActivityOccurred::dispatch($partial ? ActivityEvent::PaymentPartial : ActivityEvent::PaymentSucceeded, $payment, [
+            'remaining' => $remaining?->toDecimal(),
+        ]);
     }
 
     private function applyEvent(Payment $payment, WebhookEvent $event): void
@@ -209,6 +366,16 @@ final class PaymentService
             ]);
 
             // Never fulfil on a mismatched amount; the event stays recorded for reconciliation.
+            return;
+        }
+
+        if ($payment->status === PaymentStatus::Succeeded && $payment->provider_reference !== null && $event->providerReference !== $payment->provider_reference) {
+            // A second, distinct transfer for an already-paid reference (customer paid twice).
+            $this->audit->log('payment.duplicate_capture_requires_review', $payment, [
+                'provider_reference' => $event->providerReference,
+                'amount' => $event->amount,
+            ]);
+
             return;
         }
 

@@ -13,6 +13,7 @@ use App\Filament\Resources\AccommodationTypes\Pages\ListAccommodationTypes;
 use App\Filament\Resources\AccommodationTypes\RelationManagers\RatesRelationManager;
 use App\Filament\Resources\AccommodationTypes\RelationManagers\UnitsRelationManager;
 use App\Filament\Support\ScopedToUserBranches;
+use App\Filament\Support\SentenceCaseLabels;
 use App\Models\AccommodationType;
 use App\Support\BranchScope;
 use BackedEnum;
@@ -35,12 +36,15 @@ use UnitEnum;
 class AccommodationTypeResource extends Resource
 {
     use ScopedToUserBranches;
+    use SentenceCaseLabels;
+
+    protected static ?string $pluralModelLabel = 'loại chỗ ở';
 
     protected static ?string $model = AccommodationType::class;
 
-    protected static ?string $modelLabel = 'accommodation';
+    protected static ?string $modelLabel = 'loại chỗ ở';
 
-    protected static ?string $navigationLabel = 'Accommodation';
+    protected static ?string $navigationLabel = 'Chỗ ở';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHomeModern;
 
@@ -53,11 +57,11 @@ class AccommodationTypeResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(3)->components([
-            Section::make('Accommodation')
+            Section::make('Chỗ ở')
                 ->columnSpan(2)
                 ->columns(2)
                 ->schema([
-                    Select::make('branch_id')->label('Branch')
+                    Select::make('branch_id')->label('Chi nhánh')
                         ->options(fn () => BranchScope::options(auth()->user()))
                         ->default(fn () => BranchScope::defaultBranchId(auth()->user()))
                         ->required()
@@ -65,19 +69,19 @@ class AccommodationTypeResource extends Resource
                         ->disabled(fn () => BranchScope::isSingleBranch(auth()->user()))
                         ->dehydrated(),
                     TextInput::make('name')->required()->maxLength(120),
-                    TextInput::make('slug')->alphaDash()->maxLength(140)->helperText('Leave blank to generate.'),
+                    TextInput::make('slug')->alphaDash()->maxLength(140)->helperText('Để trống để tự tạo.'),
                     Select::make('kind')->options(AccommodationKind::class)->required(),
                     Select::make('status')->options(AccommodationStatus::class)->default(AccommodationStatus::Active)->required(),
                     TextInput::make('max_guests')->numeric()->integer()->minValue(1)->maxValue(20)->required(),
-                    TextInput::make('base_price')->label('Base price per night')->numeric()->minValue(0)->maxValue(999999999)->suffix('₫')->required(),
+                    TextInput::make('base_price')->label('Giá gốc mỗi đêm')->numeric()->minValue(0)->maxValue(999999999)->suffix('₫')->required(),
                     TextInput::make('bed_configuration')->maxLength(120),
-                    TextInput::make('size_sqm')->label('Size')->numeric()->integer()->minValue(1)->suffix('m²'),
+                    TextInput::make('size_sqm')->label('Cỡ')->numeric()->integer()->minValue(1)->suffix('m²'),
                     Textarea::make('description')->rows(4)->maxLength(3000)->columnSpanFull(),
                 ]),
-            Section::make('Presentation')
+            Section::make('Trình bày')
                 ->columnSpan(1)
                 ->schema([
-                    FileUpload::make('cover_image_path')->label('Photo')
+                    FileUpload::make('cover_image_path')->label('Ảnh')
                         ->image()->disk('public')->directory('accommodation')->visibility('public')
                         ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(5120),
                     TextInput::make('sort_order')->numeric()->integer()->default(0),
@@ -96,20 +100,20 @@ class AccommodationTypeResource extends Resource
             ->columns([
                 TextColumn::make('name')->searchable()->weight('medium')->description(fn (AccommodationType $r) => $r->branch->name),
                 TextColumn::make('kind')->badge(),
-                TextColumn::make('max_guests')->label('Guests')->alignCenter(),
-                TextColumn::make('sellable_units_count')->label('Sellable units')->alignCenter(),
-                TextColumn::make('base_price')->label('Base / night')->formatStateUsing(fn ($state) => format_money($state))->sortable(),
+                TextColumn::make('max_guests')->label('Số khách')->alignCenter(),
+                TextColumn::make('sellable_units_count')->label('Chỗ có thể bán')->alignCenter(),
+                TextColumn::make('base_price')->label('Giá gốc / đêm')->formatStateUsing(fn ($state) => format_money($state))->sortable(),
                 TextColumn::make('status')->badge(),
             ])
             ->filters([
-                SelectFilter::make('branch_id')->label('Branch')->options(fn () => BranchScope::options(auth()->user()))
+                SelectFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
                     ->visible(fn () => ! BranchScope::isSingleBranch(auth()->user())),
                 SelectFilter::make('status')->options(AccommodationStatus::class),
                 SelectFilter::make('kind')->options(AccommodationKind::class),
             ])
             ->recordActions([EditAction::make()])
-            ->emptyStateHeading('No accommodation yet')
-            ->emptyStateDescription('Add tents, cabins or domes, then create their physical units.');
+            ->emptyStateHeading('Chưa có chỗ ở')
+            ->emptyStateDescription('Thêm lều, nhà gỗ hoặc nhà vòm, sau đó tạo các chỗ thực tế.');
     }
 
     public static function getRelations(): array

@@ -17,11 +17,11 @@ final class DomainAction
         try {
             $operation();
         } catch (DomainException $e) {
-            Notification::make()->title('Not possible')->body($e->getMessage())->danger()->send();
+            Notification::make()->title('Không thể thực hiện')->body($e->getMessage())->danger()->send();
 
             return false;
         } catch (AuthorizationException $e) {
-            Notification::make()->title('Not allowed')->body($e->getMessage())->danger()->send();
+            Notification::make()->title('Không được phép')->body($e->getMessage())->danger()->send();
 
             return false;
         }

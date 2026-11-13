@@ -65,7 +65,7 @@ Role rules are defined in [SECURITY_AND_PERMISSIONS.md](SECURITY_AND_PERMISSIONS
 4. `ReservationService::book()` locks the accommodation type row, re-checks
    availability, snapshots nightly prices and creates the reservation:
    - *Pay at branch* → `confirmed` immediately; balance is due at check-in.
-   - *Bank transfer* / *online gateway* → `pending_payment` with an inventory
+   - *Bank transfer* / *VietQR* / *online gateway* → `pending_payment` with an inventory
      hold that expires (`config/campe.php`).
 5. Payment confirmation arrives only via verified gateway webhook or an
    authorized admin recording an offline payment — never from a return URL.

@@ -21,6 +21,8 @@ Three.js · MapLibre · PHPUnit 12 · MySQL (SQLite in tests).
    `App\Exceptions\Domain\InvalidStateTransition`.
 3. **Server is the source of truth** for prices, totals, availability and
    payment status. Never trust browser-submitted amounts or a return URL.
+   Payment gateway settings (VietQR account, SePay key) are stored encrypted
+   in `payment_settings` and read through `PaymentGatewayManager`.
 4. **Branch isolation:** any query over branch-owned data must be scoped with
    `forUserScope($user)` or an explicit accessible-branch check. Add a
    cross-branch test for every new branch-scoped feature.
@@ -30,7 +32,9 @@ Three.js · MapLibre · PHPUnit 12 · MySQL (SQLite in tests).
 7. **Transactions + locks** for bookings (`lockForUpdate` on the
    accommodation type), orders and payment state changes. Idempotency keys
    on reservation/order creation; `(provider, event_id)` for webhooks.
-8. **Audit** sensitive actions through `AuditLogger`.
+8. **Audit** sensitive actions through `AuditLogger`. Customer emails and
+   staff Telegram messages are triggered only by `App\Events\ActivityOccurred`
+   (queued, deduplicated); what a stay owes comes only from `FolioService`.
 9. **No fake data presented as real:** demo seeders are guarded from
    production; the 3D demo scene is labeled as a demonstration; dashboards
    only show database-derived metrics; the sandbox payment gateway refuses

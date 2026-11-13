@@ -1,35 +1,59 @@
-@props(['branch', 'size' => 'md', 'headingLevel' => 'h3'])
+{{-- Booking-style listing card for a branch. `query` (check_in, check_out, guests…) sends the visitor straight to availability. --}}
+@props(['branch', 'headingLevel' => 'h3', 'query' => [], 'size' => 'md'])
 @php
-    $large = $size === 'lg';
     $mood = \App\Support\Artwork::moodFor($branch->scene?->environment?->value ?? null, $branch->id);
+    $closed = $branch->status === \App\Enums\Branch\BranchStatus::TemporarilyClosed;
+    $query = array_filter($query);
+    $href = $query !== [] && $branch->isBookable() ? route('branches.rooms', ['branch' => $branch, ...$query]) : route('branches.show', $branch);
+    $amenities = $branch->relationLoaded('amenities') ? $branch->amenities->take(3) : collect();
 @endphp
-<article {{ $attributes->class(['group relative flex flex-col overflow-hidden rounded-(--radius-card) bg-forest-950 text-ivory-50 shadow-(--shadow-soft) transition duration-500 hover:shadow-(--shadow-lift)']) }}>
-    <div @class(['relative overflow-hidden', 'aspect-[16/11] lg:aspect-auto lg:min-h-[30rem] lg:flex-1' => $large, 'aspect-[4/3]' => ! $large])>
+<article {{ $attributes->class(['group relative flex flex-col overflow-hidden rounded-(--radius-card) border border-forest-900/10 bg-white shadow-(--shadow-soft) transition duration-300 hover:-translate-y-0.5 hover:shadow-(--shadow-lift)']) }}>
+    <div class="relative aspect-[4/3] overflow-hidden bg-forest-100">
         @if ($cover = $branch->coverUrl())
-            <img src="{{ $cover }}" alt="{{ $branch->name }}" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]">
+            <img src="{{ $cover }}" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]">
         @else
-            <x-art.landscape :seed="$branch->id" :mood="$mood" class="transition duration-700 group-hover:scale-[1.03]" />
+            <x-art.landscape :seed="$branch->id" :mood="$mood" class="transition duration-700 group-hover:scale-[1.04]" />
         @endif
-        <div class="absolute inset-0 bg-gradient-to-t from-forest-950/85 via-forest-950/10 to-transparent"></div>
-        <div class="absolute top-4 left-4 flex flex-wrap gap-2">
-            @if ($branch->status === \App\Enums\Branch\BranchStatus::TemporarilyClosed)
-                <span class="rounded-full bg-ivory-50/95 px-3 py-1 text-xs font-semibold text-earth-700">Temporarily closed</span>
+        <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
+            @if ($closed)
+                <span class="rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-earth-700 shadow-sm">{{ __('Tạm đóng cửa') }}</span>
             @endif
             @if ($branch->hasPublishedScene())
-                <span class="inline-flex items-center gap-1 rounded-full bg-forest-950/60 px-3 py-1 text-xs font-semibold backdrop-blur"><x-heroicon-m-cube class="h-3.5 w-3.5" /> 3D tour</span>
+                <span class="inline-flex items-center gap-1 rounded-full bg-forest-900/80 px-2.5 py-1 text-xs font-semibold text-ivory-50 backdrop-blur"><x-heroicon-m-cube class="h-3.5 w-3.5" /> {{ __('Tham quan 3D') }}</span>
             @endif
         </div>
     </div>
-    <div class="absolute inset-x-0 bottom-0 p-5 sm:p-6">
-        <p class="text-xs font-semibold tracking-[0.16em] text-ember-300 uppercase">{{ $branch->province->name }}</p>
-        <{{ $headingLevel }} @class(['mt-1 font-display leading-tight', 'text-3xl sm:text-4xl' => $large, 'text-2xl' => ! $large])>
-            <a href="{{ route('branches.show', $branch) }}" class="after:absolute after:inset-0 focus-visible:outline-none">{{ $branch->name }}</a>
+    <div class="flex flex-1 flex-col p-4">
+        <p class="flex items-center gap-1 text-xs font-medium text-forest-900/60"><x-heroicon-m-map-pin class="h-3.5 w-3.5 text-ember-500" /> {{ $branch->province->name }}</p>
+        <{{ $headingLevel }} class="mt-1 text-lg leading-snug font-bold text-forest-950">
+            <a href="{{ $href }}" class="after:absolute after:inset-0 focus-visible:outline-none">{{ $branch->name }}</a>
         </{{ $headingLevel }}>
         @if ($branch->tagline)
-            <p @class(['mt-2 text-ivory-100/80', 'max-w-xl text-base' => $large, 'line-clamp-2 text-sm' => ! $large])>{{ $branch->tagline }}</p>
+            <p class="mt-1 line-clamp-2 text-sm leading-relaxed text-forest-900/70">{{ $branch->tagline }}</p>
         @endif
-        @if ($branch->from_price)
-            <p class="mt-3 text-sm text-ivory-100/90">Stays from <span class="font-semibold text-ivory-50">{{ format_money($branch->from_price) }}</span> / night</p>
+        @if ($amenities->isNotEmpty())
+            <ul class="mt-3 flex flex-wrap gap-1.5" aria-label="{{ __('Tiện ích') }}">
+                @foreach ($amenities as $amenity)
+                    <li class="rounded-md bg-forest-50 px-2 py-0.5 text-xs text-forest-800">{{ $amenity->name }}</li>
+                @endforeach
+            </ul>
         @endif
+        <div class="mt-auto flex items-end justify-between gap-3 border-t border-dashed border-forest-900/12 pt-3">
+            <p class="text-xs text-forest-900/60">
+                @isset($branch->stay_count)
+                    {{ $branch->stay_count }} {{ __('loại chỗ ở') }}
+                @else
+                    {{ __($branch->type->getLabel()) }}
+                @endisset
+            </p>
+            @if ($branch->from_price)
+                <p class="text-right leading-tight">
+                    <span class="block text-[0.7rem] text-forest-900/55">{{ __('Giá từ') }}</span>
+                    <span class="text-base font-bold text-forest-950">{{ format_money($branch->from_price) }}</span><span class="text-xs text-forest-900/60"> / {{ __('đêm') }}</span>
+                </p>
+            @else
+                <p class="text-sm font-semibold text-forest-700">{{ __('Xem chi tiết') }}</p>
+            @endif
+        </div>
     </div>
 </article>

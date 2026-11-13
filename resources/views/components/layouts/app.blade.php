@@ -1,14 +1,16 @@
 @props([
     'title' => null,
-    'description' => 'Campe — premium camping and coffee destinations across Vietnam. Explore branches in 3D, book tents and cabins, and order drinks to your campsite.',
+    'description' => 'Campe — điểm đến cắm trại và cà phê trên khắp Việt Nam. Tham quan 3D, đặt lều, nhà gỗ, glamping và gọi đồ uống tới tận khu cắm trại.',
     'canonical' => null,
     'ogImage' => null,
     'noindex' => false,
     'overlayHeader' => false,
+    'headerVariant' => 'light',
+    'bottomNav' => true,
 ])
 @php
     $brand = config('campe.brand.name');
-    $fullTitle = $title ? "{$title} · {$brand}" : "{$brand} — Camping & Coffee in Vietnam";
+    $fullTitle = $title ? "{$title} · {$brand}" : "{$brand} — ".__('Đặt chỗ cắm trại & glamping tại Việt Nam');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth">
@@ -27,6 +29,7 @@
     <meta property="og:description" content="{{ $description }}">
     <meta property="og:url" content="{{ $canonical ?? url()->current() }}">
     <meta property="og:type" content="website">
+    <meta property="og:locale" content="{{ str_replace('-', '_', app()->getLocale()) === 'vi' ? 'vi_VN' : app()->getLocale() }}">
     @if ($ogImage)
         <meta property="og:image" content="{{ $ogImage }}">
     @endif
@@ -37,26 +40,40 @@
     <script>window.CampeMapConfig = @js(['styleUrl' => config('campe.map.style_url'), 'tileUrl' => config('campe.map.tile_url'), 'attribution' => config('campe.map.attribution')]);</script>
     {{ $head ?? '' }}
 </head>
-<body class="min-h-screen flex flex-col" style="--site-header-h: {{ config('campe.demo_mode') ? '6.25rem' : '4.5rem' }}">
-    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] btn btn-light">Skip to content</a>
+<body @class(['min-h-screen flex flex-col', 'has-bottom-nav' => $bottomNav]) style="--site-header-h: {{ config('campe.demo_mode') ? '6.25rem' : '4.5rem' }}">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] btn btn-light">{{ __('Bỏ qua đến nội dung') }}</a>
 
-    <x-site.header :overlay="$overlayHeader" />
+    <x-site.header :overlay="$overlayHeader" :variant="$headerVariant" />
 
     <main id="main" class="flex-1" tabindex="-1">
-        @if (session('status'))
-            <div class="container-campe pt-28" role="status">
-                <p class="rounded-xl border border-forest-700/20 bg-forest-50 px-4 py-3 text-sm text-forest-900">{{ session('status') }}</p>
-            </div>
-        @endif
-        @if ($errors->has('domain'))
-            <div class="container-campe pt-28" role="alert">
-                <p class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $errors->first('domain') }}</p>
+        {{-- Flash messages float under the header so they never push page bands around. --}}
+        @if (session('status') || $errors->has('domain'))
+            <div x-data="{ show: true }" @if (! $errors->has('domain')) x-init="setTimeout(() => show = false, 7000)" @endif x-show="show" x-transition.opacity
+                 class="pointer-events-none fixed inset-x-0 top-[calc(var(--site-header-h)+0.75rem)] z-40 px-4">
+                <div @class([
+                        'pointer-events-auto mx-auto flex max-w-lg items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-(--shadow-lift)',
+                        'border-red-200 bg-red-50 text-red-800' => $errors->has('domain'),
+                        'border-forest-700/20 bg-white text-forest-900' => ! $errors->has('domain'),
+                     ]) @if ($errors->has('domain')) role="alert" @else role="status" @endif>
+                    @if ($errors->has('domain'))
+                        <x-heroicon-m-exclamation-circle class="mt-px h-5 w-5 shrink-0" />
+                        <p class="flex-1">{{ __($errors->first('domain')) }}</p>
+                    @else
+                        <x-heroicon-m-check-circle class="mt-px h-5 w-5 shrink-0 text-forest-600" />
+                        <p class="flex-1">{{ __(session('status')) }}</p>
+                    @endif
+                    <button type="button" @click="show = false" class="-m-1 rounded p-1 opacity-60 hover:opacity-100" aria-label="{{ __('Đóng') }}"><x-heroicon-m-x-mark class="h-4 w-4" /></button>
+                </div>
             </div>
         @endif
         {{ $slot }}
     </main>
 
     <x-site.footer />
+
+    @if ($bottomNav)
+        <x-site.bottom-nav />
+    @endif
 
     @livewireScriptConfig
 </body>

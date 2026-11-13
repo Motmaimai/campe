@@ -13,17 +13,19 @@ enum NavigationGroup: string implements HasLabel
     case Menu = 'menu';
     case Finance = 'finance';
     case People = 'people';
+    case Communication = 'communication';
     case Platform = 'platform';
 
     public function getLabel(): string
     {
         return match ($this) {
-            self::Operations => 'Operations',
-            self::Branch => 'Branch & stays',
-            self::Menu => 'Menu',
-            self::Finance => 'Finance & reports',
-            self::People => 'People',
-            self::Platform => 'Platform',
+            self::Operations => 'Vận hành',
+            self::Branch => 'Chi nhánh & lưu trú',
+            self::Menu => 'Thực đơn',
+            self::Finance => 'Tài chính & báo cáo',
+            self::People => 'Nhân sự',
+            self::Communication => 'Quản lý Email & thông báo',
+            self::Platform => 'Hệ thống',
         };
     }
 }

@@ -51,13 +51,13 @@ enum PaymentStatus: string implements HasColor, HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::Pending => 'Pending',
-            self::Succeeded => 'Paid',
-            self::Failed => 'Failed',
-            self::Cancelled => 'Cancelled',
-            self::Expired => 'Expired',
-            self::PartiallyRefunded => 'Partially refunded',
-            self::Refunded => 'Refunded',
+            self::Pending => 'Chờ thanh toán',
+            self::Succeeded => 'Đã thanh toán',
+            self::Failed => 'Thất bại',
+            self::Cancelled => 'Đã hủy',
+            self::Expired => 'Hết hạn',
+            self::PartiallyRefunded => 'Hoàn tiền một phần',
+            self::Refunded => 'Đã hoàn tiền',
         };
     }
 
