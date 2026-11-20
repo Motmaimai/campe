@@ -8,6 +8,8 @@ use App\Enums\Handover\ItemCondition;
 use App\Enums\Reservation\ReservationStatus;
 use App\Enums\User\Permission;
 use App\Enums\User\UserRole;
+use App\Filament\Resources\InventoryTemplates\Pages\CreateInventoryTemplate;
+use App\Filament\Resources\InventoryTemplates\Pages\EditInventoryTemplate;
 use App\Livewire\Handover\SignHandover;
 use App\Livewire\Staff\HandoverChecklist;
 use App\Livewire\Staff\ReservationDetail;
@@ -15,6 +17,7 @@ use App\Models\InventoryTemplate;
 use App\Models\User;
 use App\Services\Handover\HandoverService;
 use App\Services\Handover\InventoryTemplateService;
+use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -138,6 +141,39 @@ final class StaffPortalTest extends TestCase
 
         $this->actingAs(User::factory()->staff($branch)->create())->get('/staff/reports')->assertOk()->assertDontSee('Doanh thu POS');
         $this->actingAs(User::factory()->branchAdmin($branch)->create())->get('/staff/reports')->assertOk()->assertSee('Doanh thu POS');
+    }
+
+    public function test_admin_creates_and_edits_a_template_through_filament(): void
+    {
+        $branch = $this->branch();
+        $type = $this->accommodationType($branch);
+        $this->actingAs(User::factory()->branchAdmin($branch)->create());
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        Livewire::test(CreateInventoryTemplate::class)
+            ->fillForm([
+                'branch_id' => $branch->id,
+                'name' => 'Lều tiêu chuẩn',
+                'accommodation_type_id' => $type->id,
+                'items' => [
+                    ['name' => 'Remote', 'standard_quantity' => 1, 'unit' => 'cái', 'expected_condition' => ItemCondition::Good, 'is_required' => true],
+                    ['name' => 'Khăn tắm', 'standard_quantity' => 2, 'unit' => 'cái', 'expected_condition' => ItemCondition::Used, 'is_required' => false],
+                ],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $template = InventoryTemplate::query()->sole();
+        $this->assertSame([ItemCondition::Good, ItemCondition::Used], $template->items->pluck('expected_condition')->all());
+
+        Livewire::test(EditInventoryTemplate::class, ['record' => $template->getRouteKey()])
+            ->assertFormSet(['name' => 'Lều tiêu chuẩn'])
+            ->fillForm(['name' => 'Lều tiêu chuẩn v2'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('Lều tiêu chuẩn v2', $template->fresh()->name);
+        $this->assertSame(2, $template->items()->count());
     }
 
     public function test_inventory_templates_are_admin_managed_and_branch_scoped(): void

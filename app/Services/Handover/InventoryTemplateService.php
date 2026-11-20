@@ -88,7 +88,7 @@ final class InventoryTemplateService
                     'category' => filled($item['category'] ?? null) ? mb_substr(trim((string) $item['category']), 0, 60) : null,
                     'standard_quantity' => max(0, min(999, (int) ($item['standard_quantity'] ?? 1))),
                     'unit' => mb_substr(trim((string) ($item['unit'] ?? 'cái')), 0, 20) ?: 'cái',
-                    'expected_condition' => ItemCondition::tryFrom((string) ($item['expected_condition'] ?? '')) ?? ItemCondition::Good,
+                    'expected_condition' => self::condition($item['expected_condition'] ?? null),
                     'is_required' => (bool) ($item['is_required'] ?? true),
                     'notes' => filled($item['notes'] ?? null) ? mb_substr(trim((string) $item['notes']), 0, 255) : null,
                     'reference_image_path' => $item['reference_image_path'] ?? null,
@@ -100,6 +100,12 @@ final class InventoryTemplateService
 
             return $template;
         });
+    }
+
+    /** Filament enum selects hand over the enum itself; plain arrays/forms send its value. */
+    private static function condition(mixed $value): ItemCondition
+    {
+        return $value instanceof ItemCondition ? $value : (ItemCondition::tryFrom(is_scalar($value) ? (string) $value : '') ?? ItemCondition::Good);
     }
 
     private function authorize(User $actor, int $branchId): void
