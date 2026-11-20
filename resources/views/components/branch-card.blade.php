@@ -1,5 +1,5 @@
 {{-- Booking-style listing card for a branch. `query` (check_in, check_out, guests…) sends the visitor straight to availability. --}}
-@props(['branch', 'headingLevel' => 'h3', 'query' => [], 'size' => 'md'])
+@props(['branch', 'headingLevel' => 'h3', 'query' => [], 'size' => 'md', 'actions' => false])
 @php
     $mood = \App\Support\Artwork::moodFor($branch->scene?->environment?->value ?? null, $branch->id);
     $closed = $branch->status === \App\Enums\Branch\BranchStatus::TemporarilyClosed;
@@ -55,5 +55,15 @@
                 <p class="text-sm font-semibold text-forest-700">{{ __('Xem chi tiết') }}</p>
             @endif
         </div>
+        @if ($actions)
+            <div class="relative z-10 mt-3 grid grid-cols-2 gap-2">
+                <a href="{{ route('branches.show', $branch) }}" class="btn btn-secondary btn-sm justify-center">{{ __('Xem chi tiết') }}</a>
+                @if ($branch->isBookable() && ($branch->stay_count ?? 1) > 0)
+                    <a href="{{ route('branches.rooms', ['branch' => $branch, ...$query]) }}" class="btn btn-primary btn-sm justify-center">{{ __('Đặt chỗ') }}</a>
+                @else
+                    <span class="btn btn-sm justify-center bg-ivory-100 text-forest-900/50" aria-disabled="true">{{ $branch->isBookable() ? __('Chỉ có cà phê') : __('Tạm ngưng nhận đặt') }}</span>
+                @endif
+            </div>
+        @endif
     </div>
 </article>

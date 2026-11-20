@@ -127,7 +127,12 @@ Audit and plan: `docs/PROJECT_AUDIT.md`, `docs/IMPLEMENTATION_PLAN.md`.
 Handover: `docs/DEPLOYMENT_GUIDE.md` (queue worker, scheduler, SMTP, SePay,
 Telegram), `docs/PAYMENT_VIETQR.md` (VietQR, partial payments, invoices),
 `docs/EMAIL_SYSTEM.md`, `docs/TELEGRAM_INTEGRATION.md`,
-`docs/MOBILE_FIRST_UX.md`, `docs/VIETNAMESE_LOCALIZATION.md`.
+`docs/MOBILE_FIRST_UX.md`, `docs/VIETNAMESE_LOCALIZATION.md`, `docs/POS.md` (counter POS).
+
+**Homepage mode** (Admin → Hệ thống → *Cấu hình trang chủ*): *Tự động* (1 public branch → one-branch
+homepage with booking, ≥2 → multi-branch listing, 0 → empty state), *Một cơ sở* (featured branch),
+*Nhiều cơ sở*. Hero, CTA, featured stays/amenities, section visibility and SEO are set there.
+See `docs/HOMEPAGE.md` and `docs/plans/dynamic-homepage.md`.
 
 ### Language
 

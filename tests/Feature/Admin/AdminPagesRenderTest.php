@@ -55,7 +55,7 @@ final class AdminPagesRenderTest extends TestCase
             '/admin/users', '/admin/users/create',
             '/admin/provinces', '/admin/amenities', '/admin/menu-categories', '/admin/audit-logs',
             '/admin/hero-banners', '/admin/hero-banners/create', '/admin/hero-banners/'.HeroBanner::query()->value('id').'/edit',
-            '/admin/reports',
+            '/admin/reports', '/admin/homepage-settings',
         ];
     }
 

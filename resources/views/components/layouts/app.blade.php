@@ -1,6 +1,6 @@
 @props([
     'title' => null,
-    'description' => 'Campe — điểm đến cắm trại và cà phê trên khắp Việt Nam. Tham quan 3D, đặt lều, nhà gỗ, glamping và gọi đồ uống tới tận khu cắm trại.',
+    'description' => null,
     'canonical' => null,
     'ogImage' => null,
     'noindex' => false,
@@ -9,6 +9,7 @@
     'bottomNav' => true,
 ])
 @php
+    $description ??= 'Campe — điểm đến cắm trại và cà phê trên khắp Việt Nam. Tham quan 3D, đặt lều, nhà gỗ, glamping và gọi đồ uống tới tận khu cắm trại.';
     $brand = config('campe.brand.name');
     $fullTitle = $title ? "{$title} · {$brand}" : "{$brand} — ".__('Đặt chỗ cắm trại & glamping tại Việt Nam');
 @endphp

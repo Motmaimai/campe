@@ -178,6 +178,9 @@ solely to reduce context usage.
   it from the Service (it fires after commit); email (`EmailService`) and
   Telegram (`TelegramService`) listeners queue deliveries with a unique dedupe
   key. Never call `Mail::` / Telegram directly from Services or Livewire.
+- **The homepage layout is decided only by `HomepageService::resolve()`** (Auto/Single/Multi over
+  public branches). Never hardcode a branch id; the single-branch homepage reuses `StaySearch`
+  for booking — do not add a second availability/pricing path.
 - **Counter (POS) sales go through `PosOrderService`**, which reuses `OrderPricingService`,
   `OrderService::createCounterOrder` and `PaymentService`; never write POS orders or payments
   directly. Screen amounts are whole đồng; `Money` keeps 2 decimals (`Money::of(45000)`), so

@@ -29,6 +29,8 @@ final class HomeSearchAndBannersTest extends TestCase
 
     public function test_only_live_banners_show_in_order(): void
     {
+        $this->branch();
+        $this->branch(); // banners belong to the multi-branch homepage
         HeroBanner::factory()->create(['title' => 'Thứ hai', 'sort_order' => 2]);
         HeroBanner::factory()->create(['title' => 'Thứ nhất', 'sort_order' => 1]);
         HeroBanner::factory()->create(['title' => 'Đang ẩn', 'is_active' => false]);
@@ -42,6 +44,8 @@ final class HomeSearchAndBannersTest extends TestCase
 
     public function test_homepage_falls_back_to_illustrated_slide_without_banners(): void
     {
+        $this->branch();
+        $this->branch();
         $this->get('/')->assertOk()->assertSee('Thức dậy giữa rừng thông. Pha chậm buổi sáng.');
     }
 

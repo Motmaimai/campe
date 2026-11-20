@@ -9,6 +9,7 @@ use App\Models\Branch;
 use App\Models\BranchMenuItem;
 use App\Models\BranchScene;
 use App\Models\HeroBanner;
+use App\Models\HomepageSetting;
 use App\Models\Invoice;
 use App\Models\MenuCategory;
 use App\Models\ModifierGroup;
@@ -23,6 +24,8 @@ use App\Models\Review;
 use App\Models\StayCharge;
 use App\Models\TelegramChannel;
 use App\Models\User;
+use App\Services\Content\HomepageService;
+use App\Services\Content\HomepageSettingsService;
 use App\Services\Payment\PaymentSettingsService;
 use App\Services\Pos\PosMenuService;
 use App\View\Composers\FooterComposer;
@@ -61,6 +64,11 @@ class AppServiceProvider extends ServiceProvider
             $model::deleted(fn () => PosMenuService::flush());
         }
 
+        // Homepage mode depends on which branches are public; settings are flushed by their service.
+        Branch::saved(fn () => HomepageService::flushBranches());
+        Branch::deleted(fn () => HomepageService::flushBranches());
+        HomepageSetting::saved(fn () => HomepageSettingsService::flush());
+
         // Stable morph aliases so class renames never corrupt payments.payable_type.
         Relation::enforceMorphMap([
             'reservation' => Reservation::class,
@@ -74,6 +82,7 @@ class AppServiceProvider extends ServiceProvider
             'branch_menu_item' => BranchMenuItem::class,
             'branch_scene' => BranchScene::class,
             'hero_banner' => HeroBanner::class,
+            'homepage_setting' => HomepageSetting::class,
             'payment_setting' => PaymentSetting::class,
             'invoice' => Invoice::class,
             'stay_charge' => StayCharge::class,

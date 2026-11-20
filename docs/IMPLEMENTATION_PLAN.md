@@ -48,6 +48,10 @@ với Backend + Database thật. Trạng thái: ✅ xong · 🟡 đang làm · �
 - Migration chỉ thêm/nới: `orders.channel`, `orders.created_by` (+ unique idempotency theo nhân viên), `orders.user_id` cho phép NULL, `payments.tendered_amount`.
 - `PosOrderService`, `PosMenuService` (cache), `/pos`, `/pos/orders`, in 58/80 mm; tiền mặt/VietQR/ghi lưu trú; quyền `pos.operate`, `pos.discount`. Chi tiết `docs/POS.md`.
 
+## GĐ9 – Trang chủ động (Auto / Một cơ sở / Nhiều cơ sở) ✅
+- Bảng mới `homepage_settings`; `HomepageSettingsService`, `HomepageService` (resolver); Filament *Cấu hình trang chủ*.
+- Trang chủ một cơ sở dùng chung booking engine (`StaySearch`). Chi tiết `docs/HOMEPAGE.md`, kế hoạch `docs/plans/dynamic-homepage.md`.
+
 ## GĐ6–7 – Kiểm thử & bàn giao ✅
 - Feature/Unit test cho từng nghiệp vụ; chạy SQLite + MariaDB.
 - Playwright 7 viewport; tài liệu `VIETNAMESE_LOCALIZATION`, `MOBILE_FIRST_UX`, `PAYMENT_VIETQR`,

@@ -1,4 +1,5 @@
-<x-layouts.app header-variant="forest" :title="null">
+<x-layouts.app header-variant="forest" :title="$config->seoTitle" :description="$config->seoDescription ?? null" :canonical="url('/')"
+               :og-image="$config->seoImageUrl() ?? $config->heroImageUrl() ?? $banners->first()?->imageUrl()">
     <x-slot:head>
         <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'Campe', 'url' => url('/'), 'logo' => asset('favicon.svg')], JSON_UNESCAPED_SLASHES) !!}</script>
         @if ($banners->isNotEmpty())
@@ -43,14 +44,21 @@
             @empty
                 {{-- No banners configured: illustrated brand slide (never a stock photo presented as a real branch). --}}
                 <div class="absolute inset-0">
-                    <x-art.landscape :seed="5" mood="dawn" class="absolute inset-0" />
+                    @if ($heroImage = $config->heroImageUrl())
+                        <img src="{{ $heroImage }}" alt="" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover">
+                    @else
+                        <x-art.landscape :seed="5" mood="dawn" class="absolute inset-0" />
+                    @endif
                     <div class="absolute inset-0 bg-gradient-to-r from-forest-950/80 via-forest-950/35 to-transparent"></div>
                     <div class="container-campe relative flex h-full flex-col justify-center pb-24 text-ivory-50 sm:pb-16">
                         <p class="inline-flex w-fit items-center gap-2 rounded-full bg-ember-500/90 px-3 py-1 text-xs font-semibold text-white">
                             <x-icon.camp name="campfire" class="h-4 w-4" /> {{ __('Cắm trại & Cà phê · Việt Nam') }}
                         </p>
-                        <h1 id="hero-title" class="mt-4 max-w-2xl text-display-xl text-white">{{ __('Thức dậy giữa rừng thông. Pha chậm buổi sáng.') }}</h1>
-                        <p class="mt-3 max-w-xl text-base text-ivory-100/90 sm:text-lg">{{ __('Lều glamping, nhà gỗ và bãi cắm trại cùng quầy cà phê chất lượng — tại cao nguyên, thung lũng và bờ biển Việt Nam.') }}</p>
+                        <h1 id="hero-title" class="mt-4 max-w-2xl text-display-xl text-white">{{ $config->heroTitle ?? __('Thức dậy giữa rừng thông. Pha chậm buổi sáng.') }}</h1>
+                        <p class="mt-3 max-w-xl text-base text-ivory-100/90 sm:text-lg">{{ $config->heroSubtitle ?? __('Lều glamping, nhà gỗ và bãi cắm trại cùng quầy cà phê chất lượng — tại cao nguyên, thung lũng và bờ biển Việt Nam.') }}</p>
+                        @if ($config->ctaLabel && $config->ctaUrl)
+                            <a href="{{ $config->ctaUrl }}" class="btn btn-light mt-6 w-fit">{{ $config->ctaLabel }} <x-heroicon-m-arrow-right class="h-4 w-4" /></a>
+                        @endif
                     </div>
                 </div>
             @endforelse
@@ -129,6 +137,7 @@
     </section>
 
     {{-- ================= Featured destinations ================= --}}
+    @if ($config->shows('destinations'))
     <section class="bg-topo py-14 sm:py-16" aria-labelledby="featured-title">
         <div class="container-campe">
             <div class="flex flex-wrap items-end justify-between gap-4">
@@ -143,15 +152,16 @@
             @else
                 <div class="scroll-row mt-8">
                     @foreach ($featured as $branch)
-                        <x-branch-card :branch="$branch" />
+                        <x-branch-card :branch="$branch" :actions="true" />
                     @endforeach
                 </div>
             @endif
         </div>
     </section>
+    @endif
 
     {{-- ================= Browse by region ================= --}}
-    @if ($provincesByRegion->isNotEmpty())
+    @if ($config->shows('regions') && $provincesByRegion->isNotEmpty())
         @php $firstRegion = $provincesByRegion->keys()->first(); @endphp
         <section class="py-14 sm:py-16" aria-labelledby="regions-title" x-data="{ tab: @js($firstRegion) }">
             <div class="container-campe">
@@ -188,7 +198,7 @@
     @endif
 
     {{-- ================= Stays ================= --}}
-    @if ($stays->isNotEmpty())
+    @if ($config->shows('stays') && $stays->isNotEmpty())
         <section id="stays" class="scroll-mt-28 bg-ivory-100 py-14 sm:py-16" aria-labelledby="stays-title">
             <div class="container-campe">
                 <div class="flex flex-wrap items-end justify-between gap-4">
@@ -207,7 +217,7 @@
     @endif
 
     {{-- ================= Coffee bar ================= --}}
-    @if ($drinks->isNotEmpty())
+    @if ($config->shows('coffee') && $drinks->isNotEmpty())
         <section id="coffee" class="scroll-mt-28" aria-labelledby="coffee-title">
             <x-site.pine-ridge class="bg-ivory-100 text-forest-900" />
             <div class="bg-topo-dark py-14 text-ivory-50 sm:py-16">
@@ -238,7 +248,7 @@
     @endif
 
     {{-- ================= Reviews: only genuine, moderated reviews from completed stays ================= --}}
-    @if ($reviews->isNotEmpty())
+    @if ($config->shows('reviews') && $reviews->isNotEmpty())
         <section class="py-14 sm:py-16" aria-labelledby="reviews-title">
             <div class="container-campe">
                 <h2 id="reviews-title" class="text-2xl sm:text-3xl">{{ __('Khách đã ở nói gì') }}</h2>

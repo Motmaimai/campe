@@ -94,6 +94,7 @@ type are serialized; different types proceed in parallel.
 
 | Table / column | Purpose |
 |---|---|
+| `homepage_settings` | One row, written only by `HomepageSettingsService`: `mode` (`HomepageMode` auto/single/multi), `featured_branch_id → branches` **nullOnDelete**, hero texts/image, CTA, `featured_amenity_ids` / `featured_accommodation_type_ids` / `sections` (json), SEO title/description/image, `updated_by`. |
 | `orders.channel`, `orders.created_by` | `channel` = `online` (website) or `pos` (counter, `OrderChannel`). `created_by` = staff member who rang a POS sale; POS idempotency is `UNIQUE(created_by, idempotency_key)`. `user_id` is **nullable** (since 2026-11-19): a walk-in counter customer has no account; online orders always set it. Index `(branch_id, channel, created_at)`. |
 | `payments.tendered_amount` | Cash handed over at the POS; change = `tendered_amount − amount`. Null for every other payment. |
 | `orders.reservation_id` | The stay an order belongs to. With `payment_method = charge_to_stay` the order has no payment of its own and is settled through the stay folio. |
