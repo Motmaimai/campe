@@ -33,6 +33,8 @@ use App\Services\Stay\FolioService;
 use App\Support\Money;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\Concerns\BuildsCampeFixtures;
 use Tests\TestCase;
@@ -204,8 +206,8 @@ final class PosOrderTest extends TestCase
 
         try {
             app(PosOrderService::class)->confirmTransfer($staff, $order);
-            $this->fail('Staff may not confirm transfers by hand');
-        } catch (AuthorizationException) {
+            $this->fail('Staff need a screenshot to confirm a transfer');
+        } catch (PaymentException) {
         }
         $this->assertSame(OrderStatus::AwaitingPayment, $order->fresh()->status);
 
@@ -216,6 +218,46 @@ final class PosOrderTest extends TestCase
         $this->assertSame(OrderStatus::Confirmed, $order->status);
         $this->assertSame(1, $order->payments()->where('status', PaymentStatus::Succeeded)->count());
         $this->assertTrue(AuditLog::query()->where('action', 'payment.recorded_offline')->exists());
+    }
+
+    public function test_staff_confirm_a_pos_transfer_with_a_screenshot_on_both_screens(): void
+    {
+        Storage::fake('local');
+        $this->enableVietQr();
+        $staff = User::factory()->staff($this->shop)->create();
+        $orderA = $this->checkout($staff, ['method' => PaymentMethod::VietQr, 'tendered' => null, 'idempotencyKey' => 'qa']);
+        $orderB = $this->checkout($staff, ['method' => PaymentMethod::VietQr, 'tendered' => null, 'idempotencyKey' => 'qb']);
+        $this->actingAs($staff);
+
+        // POS screen (renderless): refused without a photo, accepted with one.
+        $pos = Livewire::test(PosTerminal::class);
+        $this->assertFalse($pos->call('confirmTransfer', $orderA->code)->effects['returns'][0]['ok']);
+        $res = $pos->set('proof', UploadedFile::fake()->image('ck.png', 400, 800))
+            ->call('confirmTransfer', $orderA->code)->effects['returns'][0];
+        $this->assertTrue($res['ok']);
+        $this->assertTrue($res['order']['paid']);
+
+        $payment = $orderA->payments()->sole();
+        $this->assertSame(PaymentStatus::Succeeded, $payment->status);
+        $this->assertSame($staff->id, $payment->recorded_by);
+        Storage::disk('local')->assertExists($payment->proof_path);
+        $this->assertTrue(AuditLog::query()->where('action', 'payment.transfer_confirmed_with_proof')->exists());
+
+        // Order screen: same rule.
+        Livewire::test(PosOrders::class)->call('select', $orderB->code)
+            ->assertSee('Xác nhận đã nhận chuyển khoản')
+            ->call('confirmTransfer')->assertHasErrors('proof')
+            ->set('proof', UploadedFile::fake()->image('ck.jpg'))
+            ->call('confirmTransfer')->assertSee('Đã xác nhận nhận chuyển khoản')->assertSee('ảnh GD');
+        $this->assertSame(OrderStatus::Confirmed, $orderB->fresh()->status);
+        $this->assertSame(1, $orderB->payments()->count(), 'no second payment');
+        $this->get(route('staff.payments.proof', $orderB->payments()->sole()->reference))->assertOk();
+
+        // Another branch cannot confirm or see the proof.
+        $other = User::factory()->staff($this->branch())->create();
+        $this->actingAs($other)->get(route('staff.payments.proof', $payment->reference))->assertNotFound();
+        $this->expectException(AuthorizationException::class);
+        app(PosOrderService::class)->confirmTransfer($other, $orderA->fresh(), UploadedFile::fake()->image('x.png'));
     }
 
     public function test_vietqr_is_not_offered_when_disabled(): void

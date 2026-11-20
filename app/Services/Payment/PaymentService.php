@@ -247,6 +247,48 @@ final class PaymentService
         });
     }
 
+    /**
+     * Desk staff confirm that a pending transfer (VietQR / bank transfer) of
+     * a stay or an order arrived, with the transaction screenshot as
+     * evidence (payments.collect_desk). Captures that exact payment once
+     * (idempotent with a later webhook) and audits the proof's SHA-256.
+     */
+    public function confirmTransferWithProof(User $staff, Payment $payment, UploadedFile $proof, ?string $note = null): Payment
+    {
+        if (! $staff->hasPermission(Permission::PaymentsCollectDesk) || ! $staff->canAccessBranch($payment->branch_id)) {
+            throw new AuthorizationException('Bạn không có quyền xác nhận chuyển khoản tại chi nhánh này.');
+        }
+
+        if (! in_array($payment->method, PaymentMethod::transferMethods(), true)) {
+            throw new PaymentException('Giao dịch này không phải chuyển khoản.');
+        }
+
+        if (! in_array($proof->getMimeType(), ['image/jpeg', 'image/png', 'image/webp'], true) || $proof->getSize() > 8 * 1024 * 1024) {
+            throw new PaymentException('Ảnh giao dịch phải là JPG/PNG/WebP, tối đa 8 MB.');
+        }
+
+        return DB::transaction(function () use ($staff, $payment, $proof, $note): Payment {
+            $payment = Payment::query()->lockForUpdate()->findOrFail($payment->id);
+
+            if ($payment->status !== PaymentStatus::Pending) {
+                throw new PaymentException($payment->status === PaymentStatus::Succeeded ? 'Giao dịch này đã được xác nhận.' : 'Giao dịch này không còn chờ xác nhận.');
+            }
+
+            $proofHash = hash_file('sha256', $proof->getRealPath());
+            $payment->forceFill(['proof_path' => $proof->store("payments/{$payment->reference}", 'local')])->save();
+            $payment = $this->markSucceeded($payment, null, $staff);
+
+            $this->audit->log('payment.transfer_confirmed_with_proof', $payment, [
+                'amount' => $payment->amount,
+                'method' => $payment->method->value,
+                'proof_sha256' => $proofHash,
+                'note' => $note ? mb_substr($note, 0, 255) : null,
+            ], $staff);
+
+            return $payment;
+        });
+    }
+
     /** Amount still owed on an order (orders charged to a stay are owed through the stay). */
     public function orderBalance(Order $order): Money
     {

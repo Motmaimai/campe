@@ -4,6 +4,7 @@
         'types' => $types,
         'canDiscount' => $canDiscount,
         'canConfirm' => $canConfirmTransfer,
+        'proofOptional' => $proofOptional,
     ]))" class="flex h-dvh flex-col">
 
     @include('livewire.pos.partials.header', ['branch' => $branch, 'branches' => $branches])

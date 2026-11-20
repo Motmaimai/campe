@@ -40,10 +40,25 @@
                 </dl>
                 <p class="mt-3 flex items-center gap-2 text-sm text-forest-900/70">
                     <span class="h-2 w-2 animate-pulse rounded-full bg-ember-500"></span>
-                    <span x-text="result.qr.auto ? 'Đang chờ ngân hàng xác nhận tự động…' : 'Chờ quản lý đối soát tài khoản và xác nhận.'"></span>
+                    <span x-text="result.qr.auto ? 'Đang chờ ngân hàng xác nhận tự động…' : (canConfirm ? 'Khi khách chuyển xong, chụp ảnh giao dịch và xác nhận.' : 'Chờ quản lý đối soát tài khoản và xác nhận.')"></span>
                 </p>
                 <div class="mt-5 grid w-full gap-2">
-                    <button type="button" x-show="canConfirm" @click="confirmTransfer()" :disabled="busy" class="h-11 rounded-md bg-forest-800 text-sm font-semibold text-white disabled:opacity-50">Xác nhận đã nhận tiền</button>
+                    <template x-if="canConfirm">
+                        <div class="grid gap-2 rounded-md bg-ivory-50 p-3 text-left ring-1 ring-forest-900/8">
+                            <p class="text-sm font-semibold">Khách đã chuyển khoản?</p>
+                            <label class="flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-forest-900/25 bg-white px-3 py-2.5 text-sm hover:border-forest-700/50"
+                                   x-on:livewire-upload-start="proofUploading = true" x-on:livewire-upload-finish="proofUploading = false; proofName = $event.target.files?.[0]?.name || 'Đã chọn ảnh'" x-on:livewire-upload-error="proofUploading = false; error = 'Tải ảnh thất bại, thử lại.'">
+                                <x-heroicon-o-camera class="h-5 w-5 shrink-0 text-forest-900/50" />
+                                <span class="min-w-0 flex-1">
+                                    <span class="font-medium">Ảnh chụp giao dịch</span><span x-show="!proofOptional" class="text-ember-600"> *</span>
+                                    <span class="block truncate text-xs text-forest-900/55" x-text="proofUploading ? 'Đang tải ảnh…' : (proofName || 'Màn hình app ngân hàng của khách. JPG/PNG, ≤ 8 MB.')"></span>
+                                </span>
+                                <input type="file" accept="image/*" capture="environment" wire:model="proof" class="sr-only">
+                            </label>
+                            <button type="button" @click="confirmTransfer()" :disabled="busy || proofUploading || (!proofOptional && !proofName)"
+                                    class="h-11 rounded-md bg-forest-800 text-sm font-semibold text-white disabled:opacity-40">Xác nhận đã nhận chuyển khoản</button>
+                        </div>
+                    </template>
                     <button type="button" @click="cancelQr()" :disabled="busy" class="h-11 rounded-md text-sm font-medium text-forest-900/70 hover:bg-ivory-100">Hủy mã, chọn cách khác</button>
                 </div>
             </div>

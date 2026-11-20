@@ -126,7 +126,8 @@
                         <ul class="space-y-1 text-sm">
                             @foreach ($detail->payments as $p)
                                 <li class="flex justify-between gap-2">
-                                    <span>{{ $p->method->getLabel() }} · {{ $p->status->getLabel() }}@if ($p->recordedBy) <span class="text-forest-900/50">({{ $p->recordedBy->name }})</span>@endif</span>
+                                    <span>{{ $p->method->getLabel() }} · {{ $p->status->getLabel() }}@if ($p->recordedBy) <span class="text-forest-900/50">({{ $p->recordedBy->name }})</span>@endif
+                                        @if ($p->proof_path) · <a href="{{ route('staff.payments.proof', $p->reference) }}" target="_blank" class="text-forest-700 underline">ảnh GD</a>@endif</span>
                                     <span class="tabular-nums">{{ format_money($p->amount) }}</span>
                                 </li>
                                 @if ($p->tendered_amount !== null)
@@ -145,8 +146,19 @@
 
                 <div class="shrink-0 space-y-2 border-t border-forest-900/8 p-4">
                     @if ($pendingTransfer && $canConfirmTransfer)
-                        <button type="button" wire:click="confirmTransfer" wire:loading.attr="disabled" wire:confirm="Xác nhận đã kiểm tra tài khoản và nhận đủ {{ format_money($pendingTransfer->amount) }}?"
-                                class="h-11 w-full rounded-md bg-forest-800 text-sm font-semibold text-white disabled:opacity-50">Xác nhận đã nhận chuyển khoản</button>
+                        <form wire:submit="confirmTransfer" class="space-y-2 rounded-md bg-ivory-50 p-3 ring-1 ring-forest-900/8">
+                            <p class="text-sm font-semibold">Khách đã chuyển {{ format_money($pendingTransfer->amount) }}?</p>
+                            <label class="flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-forest-900/25 bg-white px-3 py-2.5 text-sm hover:border-forest-700/50">
+                                <x-heroicon-o-camera class="h-5 w-5 shrink-0 text-forest-900/50" />
+                                <span class="min-w-0 flex-1"><span class="font-medium">Ảnh chụp giao dịch</span>@unless ($proofOptional)<span class="text-ember-600"> *</span>@endunless
+                                    <span class="block text-xs text-forest-900/55">Màn hình app ngân hàng của khách hoặc biên lai. JPG/PNG, ≤ 8 MB.</span></span>
+                                <input type="file" accept="image/*" capture="environment" wire:model="proof" class="sr-only">
+                            </label>
+                            <div wire:loading wire:target="proof" class="text-xs text-forest-900/55">Đang tải ảnh…</div>
+                            @if ($proof && method_exists($proof, 'temporaryUrl'))<img src="{{ $proof->temporaryUrl() }}" alt="Ảnh giao dịch đã chọn" class="max-h-36 rounded-md ring-1 ring-forest-900/10">@endif
+                            @error('proof')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
+                            <button class="h-11 w-full rounded-md bg-forest-800 text-sm font-semibold text-white disabled:opacity-50" wire:loading.attr="disabled" wire:target="confirmTransfer,proof">Xác nhận đã nhận chuyển khoản</button>
+                        </form>
                     @endif
                     @if ($detail->status !== OrderStatus::AwaitingPayment && ($next = $detail->status->nextFulfilmentStep()))
                         <button type="button" wire:click="advance" wire:loading.attr="disabled" class="h-11 w-full rounded-md bg-forest-800 text-sm font-semibold text-white disabled:opacity-50">

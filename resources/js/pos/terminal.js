@@ -36,6 +36,9 @@ export function registerPos(Alpine) {
         types: config.types,
         canDiscount: config.canDiscount,
         canConfirm: config.canConfirm,
+        proofOptional: config.proofOptional,
+        proofName: '',
+        proofUploading: false,
 
         category: 'all',
         query: '',
@@ -150,7 +153,7 @@ export function registerPos(Alpine) {
         clearCart() {
             this.lines = []; this.tendered = ''; this.discount = ''; this.discountReason = ''; this.location = '';
             this.customerName = ''; this.customerPhone = ''; this.notes = ''; this.stayId = null; this.error = '';
-            this.method = 'cash'; this.key = newKey(); this.stopPoll(); this.result = null;
+            this.method = 'cash'; this.key = newKey(); this.stopPoll(); this.result = null; this.proofName = '';
         },
         get count() { return this.lines.reduce((s, l) => s + l.quantity, 0); },
         get subtotal() { return this.lines.reduce((s, l) => s + l.unit * l.quantity, 0); },
@@ -233,7 +236,7 @@ export function registerPos(Alpine) {
             const res = await this.$wire.confirmTransfer(this.result.code);
             this.busy = false;
             if (!res.ok) { this.error = res.error; return; }
-            this.result = res.order; this.stopPoll();
+            this.result = res.order; this.stopPoll(); this.proofName = '';
             if (res.order.paid) printOrder(res.order.code, 'receipt');
         },
         async cancelQr() {

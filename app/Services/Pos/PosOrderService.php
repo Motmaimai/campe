@@ -36,6 +36,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -188,7 +189,11 @@ final class PosOrderService
      * A Branch Admin confirms by hand that the VietQR transfer for a counter
      * sale arrived (when SePay is not connected). Opening the QR never does.
      */
-    public function confirmTransfer(User $staff, Order $order): Order
+    /**
+     * With a screenshot: any desk staff with payments.collect_desk. Without
+     * one: only payments.record_offline (manager reconciling the account).
+     */
+    public function confirmTransfer(User $staff, Order $order, ?UploadedFile $proof = null): Order
     {
         $this->authorize($staff, $order->branch_id);
 
@@ -203,8 +208,14 @@ final class PosOrderService
             throw new PaymentException('Đơn này không có giao dịch chuyển khoản đang chờ.');
         }
 
-        // Checks payments.record_offline + branch, captures once, writes the audit log.
-        $this->payments->recordOfflinePayment($staff, $payment);
+        if ($proof !== null) {
+            $this->payments->confirmTransferWithProof($staff, $payment, $proof);
+        } elseif ($staff->hasPermission(Permission::PaymentsRecordOffline)) {
+            // Checks payments.record_offline + branch, captures once, writes the audit log.
+            $this->payments->recordOfflinePayment($staff, $payment);
+        } else {
+            throw new PaymentException('Vui lòng tải lên ảnh chụp giao dịch chuyển khoản để xác nhận.');
+        }
 
         return $order->refresh();
     }

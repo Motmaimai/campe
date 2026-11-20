@@ -25,7 +25,7 @@ lệch thì từ chối (`PosPriceChanged`) và trả menu mới để nhân vi�
 | Thanh toán | Trạng thái | Ghi chú |
 |---|---|---|
 | Tiền mặt | `AwaitingPayment` → thu tiền (`Desk`, `cash`, `tendered_amount`) → `Pending` → `Confirmed` | Khách đưa < tổng ⇒ từ chối (không có cơ chế ghi nợ). Audit `pos.cash_collected`. |
-| VietQR | `AwaitingPayment` + giao dịch `pending` (hạn `orderPaymentWindowMinutes`) | Mở QR **không** đánh dấu đã trả. SePay tự xác nhận, hoặc người có `payments.record_offline` bấm xác nhận (`recordOfflinePayment` + audit). Quá hạn ⇒ lịch tự hủy như đơn online. |
+| VietQR | `AwaitingPayment` + giao dịch `pending` (hạn `orderPaymentWindowMinutes`) | Mở QR **không** đánh dấu đã trả. SePay tự xác nhận; hoặc nhân viên có `payments.collect_desk` **tải ảnh giao dịch** rồi xác nhận (`PaymentService::confirmTransferWithProof`, audit kèm SHA-256 ảnh) — trên màn POS (khung QR) hoặc màn Đơn hàng; quản lý có `payments.record_offline` có thể xác nhận không cần ảnh (đối soát tài khoản). Luôn xác nhận đúng giao dịch đang chờ, không tạo giao dịch mới. Quá hạn ⇒ lịch tự hủy như đơn online. |
 | Ghi vào lưu trú | `Pending` → `Confirmed` | Chỉ khách **đã nhận phòng** tại chính chi nhánh; tiền vào folio. |
 
 Sau đó: Xác nhận → Đang chuẩn bị → Sẵn sàng → Hoàn thành theo `OrderStatus::nextFulfilmentStep()`; không có ô chọn trạng thái tự do.

@@ -22,12 +22,15 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 /** POS order history: recent / in progress / completed / cancelled, detail, reprint, cancel. */
 #[Layout('components.layouts.staff', ['title' => 'Đơn hàng'])]
 final class PosOrders extends Component
 {
+    use WithFileUploads;
     use WithPagination;
 
     #[Locked]
@@ -52,6 +55,9 @@ final class PosOrders extends Component
     public ?string $selected = null;
 
     public string $cancelReason = '';
+
+    /** Transfer screenshot for confirming a pending VietQR payment. */
+    public ?TemporaryUploadedFile $proof = null;
 
     public ?string $flash = null;
 
@@ -89,7 +95,10 @@ final class PosOrders extends Component
 
     public function confirmTransfer(PosOrderService $pos): void
     {
-        $this->act(fn (Order $o) => $pos->confirmTransfer($this->user(), $o), 'Đã xác nhận nhận tiền.');
+        $this->validate(['proof' => [$this->user()->hasPermission(Permission::PaymentsRecordOffline) ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192']],
+            ['proof.required' => 'Vui lòng tải lên ảnh chụp giao dịch chuyển khoản.'], ['proof' => 'ảnh giao dịch']);
+        $this->act(fn (Order $o) => $pos->confirmTransfer($this->user(), $o, $this->proof), 'Đã xác nhận nhận chuyển khoản.');
+        $this->reset('proof');
     }
 
     public function cancel(PosOrderService $pos): void
@@ -121,7 +130,8 @@ final class PosOrders extends Component
             'detail' => $detail,
             'staffOptions' => User::query()->whereHas('branches', fn ($q) => $q->whereKey($branch->id))->orderBy('name')->pluck('name', 'id'),
             'canCancelPaid' => $user->hasPermission(Permission::RefundsCreate),
-            'canConfirmTransfer' => $user->hasPermission(Permission::PaymentsRecordOffline),
+            'canConfirmTransfer' => $user->hasPermission(Permission::PaymentsCollectDesk) || $user->hasPermission(Permission::PaymentsRecordOffline),
+            'proofOptional' => $user->hasPermission(Permission::PaymentsRecordOffline),
             'pendingTransfer' => $detail?->payments->first(fn ($p) => $p->status === PaymentStatus::Pending && $p->method === PaymentMethod::VietQr),
             'isPaid' => $detail !== null && $detail->payments->contains(fn ($p) => in_array($p->status, PaymentStatus::capturedCases(), true)),
             'canCancel' => $detail !== null && $detail->status->canTransitionTo(OrderStatus::Cancelled),

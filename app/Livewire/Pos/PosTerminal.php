@@ -27,10 +27,13 @@ use App\Support\VietQr;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Renderless;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 /**
  * The counter screen. The cart lives in the browser (Alpine) so adding an
@@ -40,6 +43,8 @@ use Livewire\Component;
 #[Layout('components.layouts.staff-pos', ['title' => 'Bán hàng'])]
 final class PosTerminal extends Component
 {
+    use WithFileUploads;
+
     private const DETAIL_LABELS = [
         'Bank' => 'Ngân hàng', 'Bank name' => 'Ngân hàng', 'Account name' => 'Chủ tài khoản',
         'Account number' => 'Số tài khoản', 'Amount' => 'Số tiền', 'Transfer content' => 'Nội dung CK',
@@ -47,6 +52,9 @@ final class PosTerminal extends Component
 
     #[Locked]
     public int $branchId;
+
+    /** Transfer screenshot for confirming a pending VietQR payment at the counter. */
+    public ?TemporaryUploadedFile $proof = null;
 
     public function mount(PosOrderService $pos): void
     {
@@ -105,7 +113,14 @@ final class PosTerminal extends Component
     public function confirmTransfer(string $code, PosOrderService $pos): array
     {
         try {
-            return ['ok' => true, 'order' => $this->summary($pos->confirmTransfer($this->staff(), $this->order($code)))];
+            $this->validate(['proof' => [$this->staff()->hasPermission(Permission::PaymentsRecordOffline) ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192']],
+                ['proof.required' => 'Vui lòng tải lên ảnh chụp giao dịch chuyển khoản.'], ['proof' => 'ảnh giao dịch']);
+            $order = $pos->confirmTransfer($this->staff(), $this->order($code), $this->proof);
+            $this->reset('proof');
+
+            return ['ok' => true, 'order' => $this->summary($order)];
+        } catch (ValidationException $e) {
+            return ['ok' => false, 'error' => $e->validator->errors()->first()];
         } catch (DomainException|AuthorizationException $e) {
             return ['ok' => false, 'error' => __($e->getMessage())];
         }
@@ -153,7 +168,8 @@ final class PosTerminal extends Component
             'methods' => array_map(fn (PaymentMethod $m) => ['value' => $m->value, 'label' => $m->getLabel()], $pos->methods()),
             'types' => array_map(fn (OrderType $t) => ['value' => $t->value, 'label' => $t->getLabel(), 'location' => $t->requiresLocation()], OrderType::posCases()),
             'canDiscount' => $staff->hasPermission(Permission::PosDiscount),
-            'canConfirmTransfer' => $staff->hasPermission(Permission::PaymentsRecordOffline),
+            'canConfirmTransfer' => $staff->hasPermission(Permission::PaymentsCollectDesk) || $staff->hasPermission(Permission::PaymentsRecordOffline),
+            'proofOptional' => $staff->hasPermission(Permission::PaymentsRecordOffline),
         ]);
     }
 
