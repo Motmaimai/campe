@@ -9,7 +9,7 @@
                     <button type="button" wire:click="$set('tab', '{{ $key }}')" @class([
                         'shrink-0 rounded-md px-3.5 py-2 text-sm font-medium transition',
                         'bg-forest-800 text-white' => $tab === $key, 'text-forest-900/70 hover:bg-white' => $tab !== $key,
-                    ])>{{ $label }}</button>
+                    ])>{{ $label }}@if (($counts[$key] ?? 0) > 0) <span @class(['ml-1 rounded-full px-1.5 text-xs', 'bg-white/20' => $tab === $key, 'bg-ember-500/15 text-ember-600' => $tab !== $key])>{{ $counts[$key] }}</span>@endif</button>
                 @endforeach
             </nav>
             <label class="relative block lg:w-80">
@@ -23,7 +23,7 @@
         <div class="overflow-hidden rounded-lg bg-white ring-1 ring-forest-900/6" wire:loading.class="opacity-60">
             <table class="hidden w-full text-sm md:table">
                 <thead class="border-b border-forest-900/8 text-left text-xs text-forest-900/55 uppercase">
-                    <tr><th class="px-4 py-3 font-medium">Đặt chỗ</th><th class="px-4 py-3 font-medium">Chỗ ở</th><th class="px-4 py-3 font-medium">Ngày ở</th><th class="px-4 py-3 font-medium">Trạng thái</th><th class="px-4 py-3 font-medium">Thanh toán</th><th></th></tr>
+                    <tr><th class="px-4 py-3 font-medium">Đặt chỗ</th><th class="px-4 py-3 font-medium">Chỗ ở</th><th class="px-4 py-3 font-medium">Ngày ở</th><th class="px-4 py-3 font-medium">Trạng thái</th><th class="px-4 py-3 font-medium">Thanh toán</th><th class="px-4 py-3 font-medium">Việc tiếp theo</th><th></th></tr>
                 </thead>
                 <tbody class="divide-y divide-forest-900/6">
                     @forelse ($reservations as $r)
@@ -41,10 +41,11 @@
                                 @elseif ($paid > 0)<x-staff.badge tone="warn">Đã thu một phần</x-staff.badge>
                                 @else<x-staff.badge>Chưa thanh toán</x-staff.badge>@endif
                             </td>
-                            <td class="px-4 py-3 text-right"><a href="{{ route('staff.reservations.show', $r) }}" class="btn btn-secondary btn-sm">Mở</a></td>
+                            <td class="px-4 py-3">@if ($next = \App\Services\Staff\StaffOperationsService::nextAction($r, $today))<span class="font-medium text-forest-800">{{ $next }}</span>@else<span class="text-forest-900/40">—</span>@endif</td>
+                            <td class="px-4 py-3 text-right"><a href="{{ route('staff.reservations.show', $r) }}" class="btn btn-primary btn-sm">Xử lý</a></td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="px-4 py-14 text-center text-forest-900/50">Không có đặt chỗ nào.</td></tr>
+                        <tr><td colspan="7" class="px-4 py-14 text-center text-forest-900/50">Không có đặt chỗ nào.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -56,6 +57,7 @@
                             <div class="min-w-0 flex-1">
                                 <p class="truncate font-semibold">{{ $r->guest_name }}</p>
                                 <p class="truncate text-sm text-forest-900/60">{{ $r->code }} · {{ $r->check_in->format('d/m') }} → {{ $r->check_out->format('d/m') }} · {{ $r->units->pluck('name')->join(', ') ?: $r->accommodationType->name }}</p>
+                                @if ($next = \App\Services\Staff\StaffOperationsService::nextAction($r, $today))<p class="text-sm font-medium text-forest-800">→ {{ $next }}</p>@endif
                             </div>
                             <x-staff.badge>{{ $r->status->getLabel() }}</x-staff.badge>
                         </a>

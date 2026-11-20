@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Staff;
 
 use App\Enums\Handover\ItemCondition;
+use App\Enums\Payment\PaymentStatus;
 use App\Enums\Reservation\ReservationStatus;
 use App\Enums\User\Permission;
 use App\Enums\User\UserRole;
@@ -17,6 +18,10 @@ use App\Models\InventoryTemplate;
 use App\Models\User;
 use App\Services\Handover\HandoverService;
 use App\Services\Handover\InventoryTemplateService;
+use App\Services\Payment\PaymentService;
+use App\Services\Payment\PaymentSettingsService;
+use App\Services\Staff\StayWorkflowService;
+use App\Support\Money;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -104,7 +109,7 @@ final class StaffPortalTest extends TestCase
 
         $this->actingAs($staff);
         Livewire::test(ReservationDetail::class, ['reservation' => $reservation])
-            ->assertSee('Lập biên bản nhận phòng')
+            ->assertSee('Bắt đầu kiểm kê')
             ->call('checkInWithoutHandover')
             ->assertSee('hãy lập biên bản');
         $this->assertSame(ReservationStatus::Confirmed, $reservation->fresh()->status);
@@ -166,6 +171,74 @@ final class StaffPortalTest extends TestCase
 
         // Another branch's admin still cannot open the reservation.
         $this->actingAs(User::factory()->branchAdmin($this->branch())->create())->get("/admin/reservations/{$reservation->code}")->assertNotFound();
+    }
+
+    public function test_stay_workflow_guides_the_desk_with_money(): void
+    {
+        $branch = $this->branch();
+        $type = $this->accommodationType($branch, price: '1000000.00');
+        $template = InventoryTemplate::query()->create(['branch_id' => $branch->id, 'accommodation_type_id' => $type->id, 'name' => 'Mẫu']);
+        $template->items()->create(['name' => 'Remote']);
+        $reservation = $this->book($type, $this->stay(0, 2)); // 2 nights, pay at branch
+        $staff = User::factory()->staff($branch)->create();
+
+        $flow = app(StayWorkflowService::class)->for($reservation->fresh());
+        $states = collect($flow['steps'])->pluck('state', 'key');
+        $this->assertSame('done', $states['booking']);
+        $this->assertSame('current', $states['room'], 'No unit yet: assigning is the next job');
+        $this->assertSame('todo', $states['inventory_in']);
+        $this->assertTrue($flow['money']['balance']->equals(Money::of(2000000)));
+        $this->assertStringContainsString('2.000.000', collect($flow['steps'])->firstWhere('key', 'payment_in')['detail']);
+
+        $this->actingAs($staff);
+        Livewire::test(ReservationDetail::class, ['reservation' => $reservation])
+            ->assertSee('Việc cần làm')->assertSee('Còn phải thu')->assertSee('Gán chỗ tự động')
+            ->assertSee('báo Quản lý chi nhánh ghi nhận') // staff cannot record cash
+            ->call('assignUnits')->assertSee('Đã gán chỗ')
+            ->call('recordDeskPayment')->assertSee('You may not record payments');
+
+        $this->assertSame('current', collect(app(StayWorkflowService::class)->for($reservation->fresh())['steps'])->pluck('state', 'key')['inventory_in']);
+
+        // Branch Admin records cash at the desk through the same screen (PaymentService, audited).
+        $this->actingAs(User::factory()->branchAdmin($branch)->create());
+        Livewire::test(ReservationDetail::class, ['reservation' => $reservation])
+            ->set('deskAmount', '2.000.000')->set('deskMethod', 'cash')
+            ->call('recordDeskPayment')->assertSee('Đã ghi nhận 2.000.000');
+        $flow = app(StayWorkflowService::class)->for($reservation->fresh());
+        $this->assertTrue($flow['money']['balance']->isZero());
+        $this->assertSame('done', collect($flow['steps'])->pluck('state', 'key')['payment_in']);
+    }
+
+    public function test_desk_qr_needs_vietqr_and_never_marks_paid(): void
+    {
+        $branch = $this->branch();
+        $reservation = $this->book($this->accommodationType($branch), $this->stay(0, 1));
+        $staff = User::factory()->staff($branch)->create();
+
+        app(PaymentSettingsService::class)->updateVietQr(User::factory()->superAdmin()->create(), [
+            'enabled' => true, 'bank_bin' => '970422', 'account_number' => '0981772022', 'account_name' => 'Campe', 'sepay_webhook_token' => null,
+        ]);
+        $this->app->forgetScopedInstances();
+
+        $this->actingAs($staff);
+        Livewire::test(ReservationDetail::class, ['reservation' => $reservation])
+            ->call('showPaymentQr')->assertSee('Khách quét để chuyển');
+        $payment = $reservation->payments()->latest('id')->first();
+        $this->assertSame(PaymentStatus::Pending, $payment->status);
+
+        $this->expectException(AuthorizationException::class);
+        app(PaymentService::class)->openDeskBalanceQr(User::factory()->staff($this->branch())->create(), $reservation);
+    }
+
+    public function test_sidebar_groups_stays_and_drinks(): void
+    {
+        $branch = $this->branch();
+        $this->book($this->accommodationType($branch), $this->stay(0, 1));
+
+        $this->actingAs(User::factory()->staff($branch)->create())->get('/staff/dashboard')->assertOk()
+            ->assertSeeInOrder(['Lưu trú', 'Đặt chỗ', 'Đồ uống', 'Bán hàng (POS)', 'Đơn hàng', 'Tổng hợp'])
+            ->assertSee('1 việc chờ');
+        $this->get('/staff/check-in')->assertOk()->assertSee('Kiểm kê &amp; giao phòng', false);
     }
 
     public function test_reports_hide_sales_without_branch_report_permission(): void

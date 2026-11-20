@@ -66,13 +66,15 @@ final class ReservationBoard extends Component
         return view('livewire.staff.reservation-board', [
             'branch' => $branch,
             'tabs' => $tabs,
+            'counts' => $ops->tabCounts($this->user(), $branch),
+            'today' => $branch->today(),
             'reservations' => $ops->board($this->user(), $branch, $tab, $this->search ?: null)
                 ->when($tab === 'all', fn ($q) => $q->latest('check_in'))
                 ->paginate(20),
             'heading' => match ($this->board) {
                 'check-in' => 'Nhận phòng',
                 'check-out' => 'Trả phòng',
-                default => 'Đặt chỗ',
+                default => 'Đặt chỗ & nhận/trả phòng',
             },
         ])->title(match ($this->board) {
             'check-in' => 'Nhận phòng', 'check-out' => 'Trả phòng', default => 'Đặt chỗ'

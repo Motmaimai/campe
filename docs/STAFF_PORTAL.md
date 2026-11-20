@@ -33,6 +33,25 @@ Middleware `staff` (`EnsureStaffPortalAccess`) + quyền riêng của từng mà
 **URL POS cũ:** `/pos` → `/staff/pos`, `/pos/orders` → `/staff/orders`, `/pos/orders/{mã}/print` → `/staff/orders/{mã}/print`
 (301, chỉ GET, giữ query; trang đích vẫn kiểm tra đăng nhập/quyền/chi nhánh). POS chưa từng có endpoint POST riêng (dùng Livewire), webhook thanh toán không đổi.
 
+## Menu
+
+**Tổng quan** · **Lưu trú** → *Đặt chỗ* (gồm cả nhận/trả phòng; số trên menu = khách chờ nhận + chờ trả hôm nay) ·
+**Đồ uống** → *Bán hàng (POS)*, *Đơn hàng* (số = đơn đang xử lý) · **Tổng hợp** → *Hóa đơn*, *Báo cáo*.
+`/staff/check-in`, `/staff/check-out` vẫn hoạt động (mở sẵn tab tương ứng). Danh sách đặt chỗ có số trên tab và cột **Việc tiếp theo**.
+
+## Quy trình một lượt lưu trú (trang đặt chỗ)
+
+`StayWorkflowService` (chỉ đọc) tính 9 bước; bước đầu tiên chưa xong được tô cam “Việc cần làm” kèm hướng dẫn và nút thao tác:
+
+1. Xác nhận đặt chỗ · 2. Kiểm tra & gán phòng (*Gán chỗ tự động*) · 3. Kiểm kê khi nhận phòng (biên bản; bỏ qua nếu chưa có mẫu) ·
+4. Thu tiền phòng (nên thu khi nhận phòng) · 5. Giao phòng · 6. Trong thời gian lưu trú (đồ uống ghi lưu trú, phụ phí) ·
+7. Kiểm tra trả phòng (so với biên bản đã ký; bất thường chờ quản lý) · 8. Thu tiền còn lại (bắt buộc trước khi trả phòng) · 9. Trả phòng.
+
+Khối **Thanh toán**: tiền phòng, phụ phí, giảm giá, đồ uống ghi lưu trú, **tổng phải thu**, **đã thu**, **còn phải thu**, các khoản đã nhận và chuyển khoản đang chờ.
+Nhân viên bấm **Hiện mã VietQR** cho khách quét số còn lại (`PaymentService::openDeskBalanceQr`; không tự đánh dấu đã thu — SePay hoặc quản lý xác nhận).
+**Ghi nhận đã thu tại quầy** (tiền mặt/chuyển khoản) chỉ hiện với quyền `payments.record_offline` (Quản lý), qua `recordDeskPayment` có audit.
+Quy trình không đổi nghiệp vụ: thu đủ chỉ bắt buộc khi trả phòng (quy tắc folio hiện có).
+
 ## Biên bản bàn giao
 
 1. **Mẫu kiểm kê** — Admin → Chi nhánh → *Mẫu kiểm kê tài sản* (quyền `inventory.manage`): theo loại chỗ ở hoặc một chỗ cụ thể (ưu tiên),
@@ -73,7 +92,7 @@ từ chối ký, phí cần quyền, vắng mặt, chéo chi nhánh, 123 mục),
 ## Hướng dẫn nhanh cho nhân viên
 
 1. Đăng nhập → **Tổng quan**: xem khách cần nhận/trả phòng.
-2. **Nhận phòng** → chọn khách → *Lập biên bản nhận phòng* → kiểm từng mục (hoặc *Đánh dấu còn lại: đủ & tốt* rồi sửa mục khác) → chụp ảnh nếu có hư hỏng →
+2. **Đặt chỗ** (tab *Chờ nhận phòng*) → **Xử lý** → làm theo bước đang tô cam. Ví dụ nhận phòng: chọn khách → *Lập biên bản nhận phòng* → kiểm từng mục (hoặc *Đánh dấu còn lại: đủ & tốt* rồi sửa mục khác) → chụp ảnh nếu có hư hỏng →
    *Khóa & mời khách ký* → đưa máy cho khách (*Khách ký trên máy này*, tích “đã đối chiếu giấy tờ”) hoặc cho khách quét QR → nhân viên ký → xong, khách đã nhận phòng.
 3. **Trả phòng** → *Kiểm tra trả phòng* → kiểm lại → khóa → khách ký hoặc ghi ý kiến không đồng ý → nhân viên ký. Nếu có bất thường, báo quản lý xử lý trước khi bấm *Trả phòng*.
 4. **Bán hàng (POS)** như trước; sau khi tạo đơn bấm **Hiển thị cho khách** để khách xem hóa đơn/quét VietQR.

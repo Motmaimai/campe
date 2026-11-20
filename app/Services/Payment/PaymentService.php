@@ -134,6 +134,37 @@ final class PaymentService
         return $this->createFor($payable, $method, null, $amount, PaymentPurpose::Balance);
     }
 
+    /**
+     * Desk: a VietQR code for what the stay still owes, shown to the guest on
+     * the staff screen. Opening it never marks anything paid — SePay or a
+     * manager (recordOfflinePayment, audited) confirms the transfer.
+     */
+    public function openDeskBalanceQr(User $staff, Reservation $reservation): Payment
+    {
+        if (! $staff->hasPermission(Permission::ReservationsCheckIn) || ! $staff->canAccessBranch($reservation->branch_id)) {
+            throw new AuthorizationException('Bạn không có quyền thu tiền cho đặt chỗ này.');
+        }
+
+        if (! $this->gateways->isAvailable(PaymentMethod::VietQr)) {
+            throw new PaymentException('VietQR chưa được bật trong cấu hình thanh toán.');
+        }
+
+        return DB::transaction(function () use ($reservation): Payment {
+            $reservation = Reservation::query()->lockForUpdate()->findOrFail($reservation->id);
+
+            if (! in_array($reservation->status, [ReservationStatus::Confirmed, ReservationStatus::CheckedIn, ReservationStatus::CheckedOut], true)) {
+                throw new PaymentException('Đặt chỗ này hiện không cần thu thêm.');
+            }
+
+            $balance = $this->folios->for($reservation)->balance;
+            if ($balance->isZero() || $balance->isNegative()) {
+                throw new PaymentException('Khách đã thanh toán đủ.');
+            }
+
+            return $this->openBalancePayment($reservation, PaymentMethod::VietQr, $balance);
+        });
+    }
+
     /** Amount still owed on an order (orders charged to a stay are owed through the stay). */
     public function orderBalance(Order $order): Money
     {

@@ -1,82 +1,124 @@
 @php
     use App\Enums\Reservation\ReservationStatus;
     use App\Enums\Handover\HandoverStatus;
+    use App\Enums\Payment\PaymentStatus;
+    use App\Services\Staff\StayWorkflowService as W;
+    $steps = $workflow['steps'];
+    $money = $workflow['money'];
+    $confirmed = $r->status === ReservationStatus::Confirmed;
+    $inHouse = $r->status === ReservationStatus::CheckedIn;
     $statusTone = fn ($s) => match ($s) { HandoverStatus::Completed => 'success', HandoverStatus::Disputed => 'danger', HandoverStatus::AwaitingSignatures => 'warn', default => 'neutral' };
 @endphp
-<div>
-    <x-staff.page-header :title="$r->guest_name" :subtitle="$r->code.' · '.$r->accommodationType->name.' · '.$r->check_in->format('d/m').' → '.$r->check_out->format('d/m/Y')">
-        <x-slot:actions>
-            <a href="{{ url()->previous() !== url()->current() ? url()->previous() : route('staff.reservations') }}" class="btn btn-secondary btn-sm">← Quay lại</a>
-            @if ($folio)
-                <a href="{{ route('invoices.show', ['kind' => 'stay', 'code' => $r->code]) }}" target="_blank" class="btn btn-secondary btn-sm"><x-heroicon-o-printer class="h-4 w-4" /> Hóa đơn</a>
-            @endif
-        </x-slot:actions>
-    </x-staff.page-header>
+<div @if ($qr) wire:poll.6s @endif>
+    {{-- Header: who, where, when --}}
+    <div class="border-b border-forest-900/8 bg-white px-4 py-5 lg:px-6">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0">
+                <a href="{{ route('staff.reservations') }}" class="text-sm text-forest-900/55 hover:underline">← Đặt chỗ</a>
+                <h1 class="mt-1 text-2xl font-bold tracking-tight">{{ $r->guest_name }}</h1>
+                <p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-forest-900/65">
+                    <span class="font-mono font-semibold text-forest-900">{{ $r->code }}</span>
+                    <span>{{ $r->accommodationType->name }}{{ $r->units->isNotEmpty() ? ' · '.$r->units->pluck('name')->join(', ') : '' }}</span>
+                    <span>{{ $r->check_in->format('d/m') }} → {{ $r->check_out->format('d/m/Y') }} · {{ $r->nights }} đêm · {{ $r->guests }} khách</span>
+                    <a href="tel:{{ $r->guest_phone }}" class="hover:underline">{{ $r->guest_phone }}</a>
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <x-staff.badge :tone="match ($r->status) { ReservationStatus::CheckedIn => 'dark', ReservationStatus::Confirmed => 'success', ReservationStatus::CheckedOut => 'neutral', default => 'danger' }">{{ $r->status->getLabel() }}</x-staff.badge>
+                @if ($money)
+                    <x-staff.badge :tone="$money['balance']->isZero() ? 'success' : 'warn'">{{ $money['balance']->isZero() ? 'Đã thu đủ' : 'Còn thu '.$money['balance']->format() }}</x-staff.badge>
+                    <a href="{{ route('invoices.show', ['kind' => 'stay', 'code' => $r->code]) }}" target="_blank" class="btn btn-secondary btn-sm"><x-heroicon-o-printer class="h-4 w-4" /> Hóa đơn</a>
+                @endif
+            </div>
+        </div>
+        @if ($r->checkin_requested_at && $confirmed)
+            <p class="mt-3 rounded-md bg-ember-500/10 px-3 py-2 text-sm text-ember-600">Khách đã làm thủ tục nhận phòng trực tuyến lúc {{ $r->checkin_requested_at->timezone($r->branch->timezone)->format('H:i d/m') }} — đối chiếu giấy tờ khi khách đến.</p>
+        @endif
+    </div>
 
-    <div class="grid gap-6 px-4 pb-12 lg:grid-cols-[1fr_22rem] lg:px-6">
-        <div class="min-w-0 space-y-6">
-            @if ($flash)<p class="rounded-md bg-forest-50 px-4 py-2.5 text-sm text-forest-800" role="status">{{ $flash }}</p>@endif
-            @if ($failure)<p class="rounded-md bg-red-50 px-4 py-2.5 text-sm text-red-800" role="alert">{{ $failure }}</p>@endif
+    <div class="grid gap-6 px-4 py-6 pb-16 lg:grid-cols-[minmax(0,1fr)_23rem] lg:px-6">
+        {{-- ============ Workflow ============ --}}
+        <section aria-labelledby="flow-title" class="min-w-0">
+            <h2 id="flow-title" class="sr-only">Quy trình lưu trú</h2>
+            @if ($flash)<p class="mb-4 rounded-md bg-forest-50 px-4 py-2.5 text-sm text-forest-800" role="status">{{ $flash }}</p>@endif
+            @if ($failure)<p class="mb-4 rounded-md bg-red-50 px-4 py-2.5 text-sm text-red-800" role="alert">{{ $failure }}</p>@endif
 
-            {{-- Next step --}}
-            <section class="rounded-lg bg-white p-5 ring-1 ring-forest-900/6" aria-labelledby="next-title">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h2 id="next-title" class="font-semibold">Trạng thái: {{ $r->status->getLabel() }}</h2>
-                        @if ($r->checkin_requested_at && $r->status === ReservationStatus::Confirmed)
-                            <p class="text-sm text-ember-600">Khách đã gửi yêu cầu nhận phòng trực tuyến lúc {{ $r->checkin_requested_at->timezone($r->branch->timezone)->format('H:i d/m') }}.</p>
-                        @endif
-                    </div>
-                    @if ($canOperate)
-                        <div class="flex flex-wrap gap-2">
-                            @if ($r->status === ReservationStatus::Confirmed)
-                                @if ($needsHandover)
-                                    <button type="button" wire:click="startCheckIn" wire:loading.attr="disabled" class="btn btn-primary">{{ $checkInHandover ? 'Tiếp tục biên bản nhận phòng' : 'Lập biên bản nhận phòng' }}</button>
-                                @else
-                                    <button type="button" wire:click="checkInWithoutHandover" wire:loading.attr="disabled" wire:confirm="Nhận phòng cho {{ $r->guest_name }}? (chỗ ở này chưa có mẫu kiểm kê)" class="btn btn-primary" @disabled(! $isToday)>Nhận phòng</button>
-                                @endif
-                            @elseif ($r->status === ReservationStatus::CheckedIn)
-                                @if ($checkInHandover?->status === HandoverStatus::Completed)
-                                    <button type="button" wire:click="startCheckOut" wire:loading.attr="disabled" class="btn btn-primary">{{ $checkOutHandover ? 'Tiếp tục kiểm tra trả phòng' : 'Kiểm tra trả phòng' }}</button>
-                                @endif
-                                @if (! $checkInHandover || ($checkOutHandover && $checkOutHandover->status->isFinal()))
-                                    <button type="button" wire:click="checkOut" wire:loading.attr="disabled" wire:confirm="Xác nhận trả phòng cho {{ $r->guest_name }}?" class="btn btn-secondary">Trả phòng</button>
-                                @endif
+            <ol class="relative space-y-2">
+                @foreach ($steps as $n => $step)
+                    @php
+                        $state = $step['state'];
+                        $isCurrent = $state === W::CURRENT;
+                    @endphp
+                    <li @class([
+                        'relative flex gap-4 rounded-lg p-4 transition',
+                        'bg-white ring-2 ring-ember-500/70' => $isCurrent,
+                        'bg-white ring-1 ring-forest-900/6' => ! $isCurrent && $state !== W::BLOCKED,
+                        'opacity-55' => $state === W::BLOCKED || $state === W::SKIPPED,
+                    ]) @if ($isCurrent) aria-current="step" @endif>
+                        <span @class([
+                            'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold',
+                            'bg-forest-700 text-white' => $state === W::DONE,
+                            'bg-ember-500 text-white' => $isCurrent,
+                            'bg-ivory-100 text-forest-900/60' => in_array($state, [W::TODO, W::BLOCKED, W::SKIPPED], true),
+                        ])>
+                            @if ($state === W::DONE)<x-heroicon-m-check class="h-4.5 w-4.5" />@elseif ($state === W::SKIPPED)–@else{{ $n + 1 }}@endif
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="font-semibold">{{ $step['title'] }}</h3>
+                                @if ($isCurrent)<x-staff.badge tone="warn">Việc cần làm</x-staff.badge>@elseif ($state === W::SKIPPED)<x-staff.badge>Không áp dụng</x-staff.badge>@endif
+                            </div>
+                            <p class="mt-1 text-sm text-forest-900/70">{{ $step['detail'] }}</p>
+
+                            @if ($canOperate)
+                                <div class="mt-3 flex flex-wrap gap-2 empty:hidden">
+                                    @switch($step['key'])
+                                        @case('room')
+                                            @if ($confirmed && $r->units->isEmpty())
+                                                <button type="button" wire:click="assignUnits" wire:loading.attr="disabled" class="btn btn-secondary btn-sm">Gán chỗ tự động</button>
+                                            @endif
+                                            @break
+                                        @case('inventory_in')
+                                            @if ($confirmed && $needsHandover)
+                                                <button type="button" wire:click="startCheckIn" wire:loading.attr="disabled" @class(['btn btn-sm', 'btn-primary' => $isCurrent, 'btn-secondary' => ! $isCurrent])>{{ $checkInHandover ? 'Tiếp tục biên bản' : 'Bắt đầu kiểm kê' }}</button>
+                                            @elseif ($checkInHandover)
+                                                <a href="{{ route('staff.handovers.show', $checkInHandover) }}" class="btn btn-secondary btn-sm">Xem biên bản</a>
+                                            @endif
+                                            @break
+                                        @case('payment_in')
+                                        @case('settle')
+                                            @if ($money && ! $money['balance']->isZero() && $step['state'] !== W::BLOCKED)
+                                                <a href="#thanh-toan" class="btn btn-sm {{ $isCurrent ? 'btn-primary' : 'btn-secondary' }}">Thu tiền</a>
+                                            @endif
+                                            @break
+                                        @case('check_in')
+                                            @if ($confirmed && ! $needsHandover)
+                                                <button type="button" wire:click="checkInWithoutHandover" wire:loading.attr="disabled" wire:confirm="Giao phòng cho {{ $r->guest_name }}?" class="btn btn-primary btn-sm" @disabled(! $isToday)>Nhận phòng</button>
+                                            @elseif ($confirmed && $checkInHandover?->status === HandoverStatus::Completed)
+                                                <button type="button" wire:click="retryHandover({{ $checkInHandover->id }})" class="btn btn-primary btn-sm">Nhận phòng</button>
+                                            @endif
+                                            @break
+                                        @case('inventory_out')
+                                            @if ($inHouse && $checkInHandover?->status === HandoverStatus::Completed)
+                                                <button type="button" wire:click="startCheckOut" wire:loading.attr="disabled" @class(['btn btn-sm', 'btn-primary' => $isCurrent, 'btn-secondary' => ! $isCurrent])>{{ $checkOutHandover ? 'Mở biên bản trả phòng' : 'Bắt đầu kiểm tra' }}</button>
+                                            @endif
+                                            @break
+                                        @case('check_out')
+                                            @if ($inHouse && (! $checkInHandover || ($checkOutHandover && $checkOutHandover->status->isFinal())))
+                                                <button type="button" wire:click="checkOut" wire:loading.attr="disabled" wire:confirm="Xác nhận trả phòng cho {{ $r->guest_name }}?" class="btn btn-sm {{ $isCurrent ? 'btn-primary' : 'btn-secondary' }}">Trả phòng</button>
+                                            @endif
+                                            @break
+                                    @endswitch
+                                </div>
                             @endif
                         </div>
-                    @endif
-                </div>
-                @if ($r->status === ReservationStatus::Confirmed && ! $isToday)
-                    <p class="mt-2 text-sm text-forest-900/60">Nhận phòng từ ngày {{ $r->check_in->format('d/m/Y') }}.</p>
-                @endif
-            </section>
-
-            {{-- Handovers --}}
-            <section class="rounded-lg bg-white ring-1 ring-forest-900/6" aria-labelledby="ho-title">
-                <h2 id="ho-title" class="border-b border-forest-900/6 px-5 py-3 font-semibold">Biên bản bàn giao</h2>
-                <ul class="divide-y divide-forest-900/6">
-                    @forelse ($r->handovers->sortBy('id') as $h)
-                        <li class="flex flex-wrap items-center gap-3 px-5 py-3">
-                            <div class="min-w-0 flex-1">
-                                <p class="font-medium">{{ $h->type->getLabel() }} <span class="text-sm font-normal text-forest-900/50">· phiên bản {{ $h->version }}</span></p>
-                                <p class="text-sm text-forest-900/60">{{ $h->signatures->count() }}/2 chữ ký @if ($h->completed_at) · hoàn tất {{ $h->completed_at->timezone($r->branch->timezone)->format('H:i d/m') }}@endif</p>
-                            </div>
-                            <x-staff.badge :tone="$statusTone($h->status)">{{ $h->status->getLabel() }}</x-staff.badge>
-                            <a href="{{ route('staff.handovers.show', $h) }}" class="btn btn-secondary btn-sm">Mở</a>
-                            @if ($h->pdf_path)<a href="{{ route('staff.handovers.pdf', $h) }}" class="btn btn-secondary btn-sm">PDF</a>@endif
-                            @if ($canOperate && $h->status->isFinal() && in_array($r->status, [ReservationStatus::Confirmed, ReservationStatus::CheckedIn], true))
-                                <button type="button" wire:click="retryHandover({{ $h->id }})" class="text-sm font-medium text-forest-700 hover:underline">Áp dụng vào đặt chỗ</button>
-                            @endif
-                        </li>
-                    @empty
-                        <li class="px-5 py-6 text-sm text-forest-900/50">Chưa có biên bản.</li>
-                    @endforelse
-                </ul>
-            </section>
+                    </li>
+                @endforeach
+            </ol>
 
             {{-- Incidents --}}
             @if ($r->incidents->isNotEmpty() || $r->status === ReservationStatus::CheckedOut)
-                <section class="rounded-lg bg-white ring-1 ring-forest-900/6" aria-labelledby="inc-title">
+                <section class="mt-6 rounded-lg bg-white ring-1 ring-forest-900/6" aria-labelledby="inc-title">
                     <h2 id="inc-title" class="border-b border-forest-900/6 px-5 py-3 font-semibold">Bất thường & sự cố</h2>
                     <ul class="divide-y divide-forest-900/6">
                         @foreach ($r->incidents as $i)
@@ -113,32 +155,96 @@
                     @endif
                 </section>
             @endif
-        </div>
+        </section>
 
-        <aside class="space-y-6">
-            <section class="rounded-lg bg-white p-5 text-sm ring-1 ring-forest-900/6">
-                <h2 class="font-semibold">Thông tin khách</h2>
-                <dl class="mt-3 space-y-2">
-                    <div class="flex justify-between gap-3"><dt class="text-forest-900/60">Điện thoại</dt><dd><a href="tel:{{ $r->guest_phone }}" class="hover:underline">{{ $r->guest_phone }}</a></dd></div>
-                    <div class="flex justify-between gap-3"><dt class="text-forest-900/60">Số khách</dt><dd>{{ $r->guests }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt class="text-forest-900/60">Chỗ</dt><dd class="text-right">{{ $r->units->pluck('name')->join(', ') ?: 'Chưa gán' }}</dd></div>
-                </dl>
-            </section>
-            @if ($folio)
-                <section class="rounded-lg bg-white p-5 text-sm ring-1 ring-forest-900/6">
-                    <div class="flex items-center justify-between"><h2 class="font-semibold">Folio lưu trú</h2><x-staff.badge :tone="$folio->balance->isZero() ? 'success' : 'warn'">{{ $folio->status->getLabel() }}</x-staff.badge></div>
-                    <dl class="mt-3 space-y-2">
-                        <div class="flex justify-between"><dt class="text-forest-900/60">Tiền phòng</dt><dd class="tabular-nums">{{ $folio->roomTotal->format() }}</dd></div>
-                        <div class="flex justify-between"><dt class="text-forest-900/60">Đồ uống ghi lưu trú</dt><dd class="tabular-nums">{{ $folio->ordersTotal->format() }}</dd></div>
-                        <div class="flex justify-between font-semibold"><dt>Tổng</dt><dd class="tabular-nums">{{ $folio->total->format() }}</dd></div>
-                        <div class="flex justify-between"><dt class="text-forest-900/60">Đã thanh toán</dt><dd class="tabular-nums">{{ $folio->paid->format() }}</dd></div>
-                        <div class="flex justify-between text-base font-bold"><dt>Còn lại</dt><dd class="tabular-nums">{{ $folio->balance->format() }}</dd></div>
+        {{-- ============ Money + documents ============ --}}
+        <aside class="space-y-4 lg:sticky lg:top-4 lg:self-start">
+            @if ($money)
+                <section id="thanh-toan" class="scroll-mt-4 rounded-lg bg-white p-5 ring-1 ring-forest-900/6" aria-labelledby="money-title">
+                    <h2 id="money-title" class="font-semibold">Thanh toán</h2>
+                    <dl class="mt-3 space-y-1.5 text-sm">
+                        <div class="flex justify-between"><dt class="text-forest-900/60">Tiền phòng</dt><dd class="whitespace-nowrap tabular-nums">{{ $money['room']->format() }}</dd></div>
+                        @if (! $money['charges']->isZero())<div class="flex justify-between"><dt class="text-forest-900/60">Phụ phí</dt><dd class="whitespace-nowrap tabular-nums">{{ $money['charges']->format() }}</dd></div>@endif
+                        @if (! $money['discounts']->isZero())<div class="flex justify-between"><dt class="text-forest-900/60">Giảm giá</dt><dd class="whitespace-nowrap tabular-nums">−{{ $money['discounts']->format() }}</dd></div>@endif
+                        @if (! $money['orders']->isZero())<div class="flex justify-between"><dt class="text-forest-900/60">Đồ uống ghi lưu trú</dt><dd class="whitespace-nowrap tabular-nums">{{ $money['orders']->format() }}</dd></div>@endif
+                        <div class="flex justify-between border-t border-forest-900/8 pt-1.5 font-semibold"><dt>Tổng phải thu</dt><dd class="whitespace-nowrap tabular-nums">{{ $money['total']->format() }}</dd></div>
+                        <div class="flex justify-between text-forest-700"><dt>Đã thu</dt><dd class="whitespace-nowrap tabular-nums">{{ $money['paid']->format() }}</dd></div>
                     </dl>
-                    @if (! $folio->balance->isZero())
-                        <p class="mt-3 text-xs text-forest-900/55">Thu tiền bổ sung do Quản lý chi nhánh ghi nhận trong trang quản trị, hoặc khách trả bằng VietQR trên điện thoại.</p>
+                    <div @class(['mt-3 rounded-md px-4 py-3', 'bg-forest-50 text-forest-800' => $money['balance']->isZero(), 'bg-ember-500/10 text-ember-600' => ! $money['balance']->isZero()])>
+                        <p class="text-xs font-medium uppercase">Còn phải thu</p>
+                        <p class="text-2xl font-bold tabular-nums">{{ $money['balance']->format() }}</p>
+                    </div>
+
+                    @if ($money['payments']->isNotEmpty())
+                        <h3 class="mt-4 text-xs font-semibold text-forest-900/55 uppercase">Các khoản đã nhận</h3>
+                        <ul class="mt-1.5 space-y-1.5 text-sm">
+                            @foreach ($money['payments'] as $p)
+                                <li class="flex justify-between gap-3">
+                                    <span class="min-w-0">{{ $p->method->getLabel() }} <span class="text-forest-900/50">· {{ ($p->succeeded_at ?? $p->created_at)->timezone($r->branch->timezone)->format('d/m H:i') }}</span></span>
+                                    <span class="shrink-0 whitespace-nowrap tabular-nums">{{ $p->amountMoney()->format() }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                    @if ($money['pendingTransfers']->isNotEmpty())
+                        <h3 class="mt-4 text-xs font-semibold text-forest-900/55 uppercase">Chuyển khoản đang chờ xác nhận</h3>
+                        <ul class="mt-1.5 space-y-1.5 text-sm">
+                            @foreach ($money['pendingTransfers'] as $p)
+                                <li class="flex justify-between gap-3 text-ember-600">
+                                    <span class="min-w-0">{{ $p->method->getLabel() }} · {{ $p->reference }}</span>
+                                    <span class="shrink-0 whitespace-nowrap tabular-nums">{{ $p->amountMoney()->format() }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                        <p class="mt-1 text-xs text-forest-900/55">Chưa tính vào “Đã thu” cho đến khi ngân hàng/quản lý xác nhận.</p>
+                    @endif
+
+                    @if (! $money['balance']->isZero() && $canOperate)
+                        <div class="mt-4 space-y-3 border-t border-forest-900/8 pt-4">
+                            @if ($qr && $qr['svg'])
+                                <div class="text-center">
+                                    <p class="text-sm font-semibold">Khách quét để chuyển {{ $qr['amount'] }}</p>
+                                    <div class="mx-auto mt-2 w-52">{!! $qr['svg'] !!}</div>
+                                    <p class="mt-1 text-xs text-forest-900/55">{{ $qr['auto'] ? 'Tự xác nhận khi ngân hàng báo có.' : 'Quản lý đối soát và xác nhận khoản chuyển khoản.' }}</p>
+                                    <button type="button" wire:click="hidePaymentQr" class="mt-2 text-sm text-forest-700 hover:underline">Ẩn mã</button>
+                                </div>
+                            @else
+                                <button type="button" wire:click="showPaymentQr" class="btn btn-primary w-full justify-center"><x-heroicon-o-qr-code class="h-4.5 w-4.5" /> Hiện mã VietQR {{ $money['balance']->format() }}</button>
+                            @endif
+                            @if ($canRecordPayment)
+                                <form wire:submit="recordDeskPayment" class="grid gap-2">
+                                    <p class="text-xs font-semibold text-forest-900/55 uppercase">Ghi nhận đã thu tại quầy</p>
+                                    <div class="grid grid-cols-[1fr_auto] gap-2">
+                                        <input wire:model="deskAmount" inputmode="numeric" placeholder="{{ number_format($money['balance']->minor / 100, 0, ',', '.') }}" class="h-10 rounded-md border-0 bg-ivory-50 text-right text-sm tabular-nums ring-1 ring-forest-900/10">
+                                        <select wire:model="deskMethod" class="h-10 rounded-md border-0 bg-ivory-50 py-0 text-sm ring-1 ring-forest-900/10">
+                                            <option value="cash">Tiền mặt</option>
+                                            <option value="bank_transfer">Chuyển khoản</option>
+                                        </select>
+                                    </div>
+                                    <button class="btn btn-secondary btn-sm justify-center" wire:confirm="Xác nhận đã nhận số tiền này?">Ghi nhận</button>
+                                </form>
+                            @else
+                                <p class="text-xs text-forest-900/55">Thu tiền mặt: báo Quản lý chi nhánh ghi nhận (nhân viên không tự xác nhận khoản thu).</p>
+                            @endif
+                        </div>
                     @endif
                 </section>
             @endif
+
+            <section class="rounded-lg bg-white p-5 ring-1 ring-forest-900/6" aria-labelledby="ho-title">
+                <h2 id="ho-title" class="font-semibold">Biên bản bàn giao</h2>
+                <ul class="mt-2 space-y-2 text-sm">
+                    @forelse ($r->handovers->sortBy('id') as $h)
+                        <li class="flex flex-wrap items-center gap-2">
+                            <a href="{{ route('staff.handovers.show', $h) }}" class="min-w-0 flex-1 font-medium hover:underline">{{ $h->type->getLabel() }}</a>
+                            <x-staff.badge :tone="$statusTone($h->status)">{{ $h->status->getLabel() }}</x-staff.badge>
+                            @if ($h->pdf_path)<a href="{{ route('staff.handovers.pdf', $h) }}" class="text-forest-700 hover:underline">PDF</a>@endif
+                        </li>
+                    @empty
+                        <li class="text-forest-900/50">Chưa có biên bản.</li>
+                    @endforelse
+                </ul>
+            </section>
         </aside>
     </div>
 </div>

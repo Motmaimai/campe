@@ -20,6 +20,7 @@ use App\Models\RoomInspectionIncident;
 use App\Models\User;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -93,6 +94,33 @@ final class StaffOperationsService
                 $q->where(fn (Builder $w) => $w->where('code', 'like', mb_strtoupper($term))
                     ->orWhere('guest_name', 'like', $term)->orWhere('guest_phone', 'like', $term));
             });
+    }
+
+    /** Counts shown on the working tabs. @return array<string, int> */
+    public function tabCounts(User $user, Branch $branch): array
+    {
+        $this->authorize($user, $branch, Permission::ReservationsView);
+        $today = $branch->today()->toDateString();
+        $q = fn () => Reservation::query()->where('branch_id', $branch->id);
+
+        return [
+            'arrivals' => $q()->where('status', ReservationStatus::Confirmed)->whereDate('check_in', '<=', $today)->count(),
+            'in_house' => $q()->where('status', ReservationStatus::CheckedIn)->whereDate('check_out', '>', $today)->count(),
+            'departures' => $q()->where('status', ReservationStatus::CheckedIn)->whereDate('check_out', '<=', $today)->count(),
+        ];
+    }
+
+    /** One-line "what to do next" for a list row (the detail page has the full checklist). */
+    public static function nextAction(Reservation $r, CarbonInterface $today): ?string
+    {
+        return match (true) {
+            $r->status === ReservationStatus::PendingPayment => 'Chờ khách thanh toán giữ chỗ',
+            $r->status === ReservationStatus::Confirmed && $r->check_in->gt($today) => $r->units->isEmpty() ? 'Gán & chuẩn bị phòng' : 'Chuẩn bị phòng',
+            $r->status === ReservationStatus::Confirmed => 'Kiểm kê & giao phòng',
+            $r->status === ReservationStatus::CheckedIn && $r->check_out->gt($today) => 'Đang lưu trú',
+            $r->status === ReservationStatus::CheckedIn => 'Kiểm tra, thu tiền & trả phòng',
+            default => null,
+        };
     }
 
     /** @return array<string, mixed> */

@@ -6,18 +6,24 @@ namespace App\Livewire\Staff;
 
 use App\Enums\Handover\HandoverStatus;
 use App\Enums\Handover\HandoverType;
+use App\Enums\Payment\PaymentMethod;
+use App\Enums\Payment\PaymentStatus;
 use App\Enums\Reservation\ReservationStatus;
 use App\Enums\User\Permission;
 use App\Exceptions\Domain\DomainException;
+use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\RoomHandover;
 use App\Models\RoomInspectionIncident;
 use App\Models\User;
 use App\Services\Handover\HandoverService;
 use App\Services\Handover\IncidentService;
+use App\Services\Payment\PaymentService;
 use App\Services\Reservation\ReservationService;
+use App\Services\Staff\StayWorkflowService;
 use App\Services\Stay\FolioService;
 use App\Support\Money;
+use App\Support\VietQr;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -43,6 +49,13 @@ final class ReservationDetail extends Component
 
     public string $reportItem = '';
 
+    /** Pending VietQR payment shown to the guest (polls only while shown). */
+    public ?int $qrPaymentId = null;
+
+    public string $deskAmount = '';
+
+    public string $deskMethod = 'cash';
+
     public string $reportNote = '';
 
     public function mount(Reservation $reservation): void
@@ -50,6 +63,37 @@ final class ReservationDetail extends Component
         // IDOR: another branch's reservation is simply not found.
         abort_unless($this->user()->hasPermission(Permission::ReservationsView) && $this->user()->canAccessBranch($reservation->branch_id), 404);
         $this->reservationId = $reservation->id;
+    }
+
+    /** Same automatic assignment check-in uses, done ahead so the room can be prepared. */
+    public function assignUnits(ReservationService $reservations): void
+    {
+        $this->run(function () use ($reservations): void {
+            $reservations->prepareForCheckIn($this->user(), $this->reservation());
+            $this->flash = 'Đã gán chỗ.';
+        });
+    }
+
+    public function showPaymentQr(PaymentService $payments): void
+    {
+        $this->run(fn () => $this->qrPaymentId = $payments->openDeskBalanceQr($this->user(), $this->reservation())->id);
+    }
+
+    public function hidePaymentQr(): void
+    {
+        $this->qrPaymentId = null;
+    }
+
+    /** Money received at the desk — payments.record_offline only (Branch Admin), audited by PaymentService. */
+    public function recordDeskPayment(PaymentService $payments): void
+    {
+        $this->run(function () use ($payments): void {
+            $amount = (int) preg_replace('/\D/', '', $this->deskAmount);
+            $method = PaymentMethod::tryFrom($this->deskMethod) ?? PaymentMethod::Cash;
+            $payments->recordDeskPayment($this->user(), $this->reservation(), Money::of($amount), $method, 'Thu tại quầy (Cổng vận hành)');
+            $this->deskAmount = '';
+            $this->flash = 'Đã ghi nhận '.Money::of($amount)->format().'.';
+        });
     }
 
     public function startCheckIn(HandoverService $handovers): void
@@ -126,7 +170,7 @@ final class ReservationDetail extends Component
         });
     }
 
-    public function render(FolioService $folios, HandoverService $handovers): View
+    public function render(FolioService $folios, HandoverService $handovers, StayWorkflowService $workflow, PaymentService $payments): View
     {
         $reservation = $this->reservation()->load([
             'units:accommodation_units.id,name', 'accommodationType:id,name', 'branch:id,name,timezone',
@@ -137,7 +181,26 @@ final class ReservationDetail extends Component
         $checkIn = $reservation->handovers->firstWhere('type', HandoverType::CheckIn);
         $checkOut = $reservation->handovers->firstWhere('type', HandoverType::CheckOut);
 
+        $qr = null;
+        if ($this->qrPaymentId !== null) {
+            $payment = Payment::query()->where('payable_type', $reservation->getMorphClass())->where('payable_id', $reservation->id)->find($this->qrPaymentId);
+            if ($payment?->status === PaymentStatus::Pending) {
+                try {
+                    $instruction = $payments->instructionFor($payment);
+                    $qr = ['svg' => $instruction->qrPayload ? VietQr::svg($instruction->qrPayload) : null, 'amount' => $payment->amountMoney()->format(), 'auto' => $instruction->confirmsAutomatically];
+                } catch (DomainException) {
+                    $qr = null;
+                }
+            } elseif ($payment !== null && in_array($payment->status, PaymentStatus::capturedCases(), true)) {
+                $this->flash = 'Đã nhận '.$payment->amountMoney()->format().' qua VietQR.';
+                $this->qrPaymentId = null;
+            }
+        }
+
         return view('livewire.staff.reservation-detail', [
+            'workflow' => $workflow->for($reservation),
+            'qr' => $qr,
+            'canRecordPayment' => $user->hasPermission(Permission::PaymentsRecordOffline),
             'r' => $reservation,
             'folio' => in_array($reservation->status, [ReservationStatus::Confirmed, ReservationStatus::CheckedIn, ReservationStatus::CheckedOut], true) ? $folios->for($reservation) : null,
             'checkInHandover' => $checkIn,

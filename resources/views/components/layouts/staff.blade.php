@@ -26,15 +26,29 @@
             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-ember-500 text-white"><x-heroicon-s-fire class="h-4.5 w-4.5" /></span>
             <span x-show="!mini" class="font-bold tracking-tight whitespace-nowrap">Campe <span class="font-medium text-ivory-100/50">Vận hành</span></span>
         </div>
-        <nav class="flex-1 space-y-0.5 overflow-y-auto px-2 py-2">
-            @foreach ($staffNav as $item)
-                @php $on = request()->routeIs($item['active']); @endphp
-                <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}" @if ($on) aria-current="page" @endif
-                   @class(['flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition',
-                           'bg-ivory-50/10 text-white' => $on, 'text-ivory-100/70 hover:bg-ivory-50/5 hover:text-white' => ! $on])>
-                    <x-dynamic-component :component="$item['icon']" class="h-5 w-5 shrink-0" />
-                    <span x-show="!mini" class="truncate">{{ $item['label'] }}</span>
-                </a>
+        <nav class="flex-1 overflow-y-auto px-2 py-2">
+            @foreach ($staffNav as $group)
+                <div class="mb-3">
+                    @if ($group['label'])
+                        <p x-show="!mini" class="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-ivory-100/40 uppercase">{{ $group['label'] }}</p>
+                        <div x-show="mini" x-cloak class="mx-3 my-2 border-t border-ivory-50/10"></div>
+                    @endif
+                    @foreach ($group['items'] as $item)
+                        @php
+                            $on = request()->routeIs(...$item['active']);
+                            $count = $item['badge'] ? ($staffBadges[$item['badge']] ?? 0) : 0;
+                        @endphp
+                        <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}" @if ($on) aria-current="page" @endif
+                           @class(['relative flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition',
+                                   'bg-ivory-50/10 text-white' => $on, 'text-ivory-100/70 hover:bg-ivory-50/5 hover:text-white' => ! $on])>
+                            <x-dynamic-component :component="$item['icon']" class="h-5 w-5 shrink-0" />
+                            <span x-show="!mini" class="flex-1 truncate">{{ $item['label'] }}</span>
+                            @if ($count > 0)
+                                <span :class="mini ? 'absolute top-1 right-1' : ''" class="flex h-5 min-w-5 items-center justify-center rounded-full bg-ember-500 px-1.5 text-[11px] font-bold text-white" aria-label="{{ $count }} việc chờ">{{ $count }}</span>
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
             @endforeach
         </nav>
         <div class="border-t border-ivory-50/10 p-2">
