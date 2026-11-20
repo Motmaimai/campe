@@ -22,6 +22,9 @@ class Payment extends Model
 
     protected $guarded = ['*'];
 
+    /** @var list<string> */
+    protected $hidden = ['proof_path'];
+
     protected function casts(): array
     {
         return [

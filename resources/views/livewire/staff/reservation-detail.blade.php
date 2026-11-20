@@ -180,7 +180,10 @@
                         <ul class="mt-1.5 space-y-1.5 text-sm">
                             @foreach ($money['payments'] as $p)
                                 <li class="flex justify-between gap-3">
-                                    <span class="min-w-0">{{ $p->method->getLabel() }} <span class="text-forest-900/50">· {{ ($p->succeeded_at ?? $p->created_at)->timezone($r->branch->timezone)->format('d/m H:i') }}</span></span>
+                                    <span class="min-w-0">{{ $p->method->getLabel() }} <span class="text-forest-900/50">· {{ ($p->succeeded_at ?? $p->created_at)->timezone($r->branch->timezone)->format('d/m H:i') }}{{ $p->recordedBy ? ' · '.$p->recordedBy->name : '' }}</span>
+                                        @if ($p->proof_path) · <a href="{{ route('staff.payments.proof', $p->reference) }}" target="_blank" class="text-forest-700 underline">ảnh GD</a>@endif
+                                        @if ($p->tendered_amount !== null) <span class="block text-xs text-forest-900/50">Khách đưa {{ format_money($p->tendered_amount) }}</span>@endif
+                                    </span>
                                     <span class="shrink-0 whitespace-nowrap tabular-nums">{{ $p->amountMoney()->format() }}</span>
                                 </li>
                             @endforeach
@@ -200,32 +203,74 @@
                     @endif
 
                     @if (! $money['balance']->isZero() && $canOperate)
-                        <div class="mt-4 space-y-3 border-t border-forest-900/8 pt-4">
-                            @if ($qr && $qr['svg'])
-                                <div class="text-center">
-                                    <p class="text-sm font-semibold">Khách quét để chuyển {{ $qr['amount'] }}</p>
-                                    <div class="mx-auto mt-2 w-52">{!! $qr['svg'] !!}</div>
-                                    <p class="mt-1 text-xs text-forest-900/55">{{ $qr['auto'] ? 'Tự xác nhận khi ngân hàng báo có.' : 'Quản lý đối soát và xác nhận khoản chuyển khoản.' }}</p>
-                                    <button type="button" wire:click="hidePaymentQr" class="mt-2 text-sm text-forest-700 hover:underline">Ẩn mã</button>
-                                </div>
-                            @else
-                                <button type="button" wire:click="showPaymentQr" class="btn btn-primary w-full justify-center"><x-heroicon-o-qr-code class="h-4.5 w-4.5" /> Hiện mã VietQR {{ $money['balance']->format() }}</button>
+                        @php $balanceDong = intdiv($money['balance']->minor, 100); @endphp
+                        <div x-data="{ mode: @js($qr ? 'qr' : 'cash'), amount: '', tendered: '' }" x-init="$watch('mode', m => { if (m === 'qr' && ! @js((bool) $qr)) $wire.showPaymentQr(); if (m !== 'qr') $wire.set('deskMethod', m === 'transfer' ? 'transfer' : 'cash') })"
+                             class="mt-4 border-t border-forest-900/8 pt-4">
+                            <p class="text-xs font-semibold text-forest-900/55 uppercase">Thu tiền</p>
+                            <div class="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-ivory-100 p-1" role="radiogroup" aria-label="Cách thu">
+                                @foreach (['cash' => 'Tiền mặt', 'qr' => 'VietQR', 'transfer' => 'Chuyển khoản'] as $key => $label)
+                                    <button type="button" role="radio" :aria-checked="mode === '{{ $key }}'" @click="mode = '{{ $key }}'"
+                                            :class="mode === '{{ $key }}' ? 'bg-white font-semibold shadow-xs' : 'text-forest-900/60'" class="h-9 rounded-md text-sm">{{ $label }}</button>
+                                @endforeach
+                            </div>
+
+                            @if ($canCollect)
+                                {{-- Cash --}}
+                                <form x-show="mode === 'cash'" wire:submit="collectPayment" class="mt-3 grid gap-2">
+                                    <label class="text-sm">Số tiền thu
+                                        <input wire:model="deskAmount" x-model="amount" inputmode="numeric" placeholder="{{ number_format($balanceDong, 0, ',', '.') }}"
+                                               class="mt-1 h-11 w-full rounded-md border-0 bg-ivory-50 text-right text-base font-semibold tabular-nums ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
+                                    </label>
+                                    <button type="button" @click="amount = '{{ $balanceDong }}'; $wire.set('deskAmount', '{{ $balanceDong }}')" class="justify-self-start text-sm font-medium text-forest-700 hover:underline">Thu đủ {{ $money['balance']->format() }}</button>
+                                    <label class="text-sm">Khách đưa (tùy chọn)
+                                        <input wire:model="deskTendered" x-model="tendered" inputmode="numeric" placeholder="0"
+                                               class="mt-1 h-11 w-full rounded-md border-0 bg-ivory-50 text-right text-base tabular-nums ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
+                                    </label>
+                                    <p x-show="(parseInt(tendered.replace(/\D/g,'')) || 0) > 0" class="flex justify-between text-sm">
+                                        <span class="text-forest-900/60">Tiền thối</span>
+                                        <span class="font-semibold tabular-nums" x-text="(() => { const d = (parseInt(tendered.replace(/\D/g,'')) || 0) - (parseInt(amount.replace(/\D/g,'')) || 0); return d < 0 ? 'Thiếu ' + new Intl.NumberFormat('vi-VN').format(-d) + ' ₫' : new Intl.NumberFormat('vi-VN').format(d) + ' ₫' })()"></span>
+                                    </p>
+                                    <input wire:model="deskNote" maxlength="255" placeholder="Ghi chú (tùy chọn)" class="h-10 rounded-md border-0 bg-ivory-50 text-sm ring-1 ring-forest-900/10">
+                                    <button class="btn btn-primary justify-center" wire:loading.attr="disabled" wire:target="collectPayment" wire:confirm="Xác nhận đã nhận tiền mặt?">Xác nhận đã nhận tiền mặt</button>
+                                </form>
                             @endif
-                            @if ($canRecordPayment)
-                                <form wire:submit="recordDeskPayment" class="grid gap-2">
-                                    <p class="text-xs font-semibold text-forest-900/55 uppercase">Ghi nhận đã thu tại quầy</p>
-                                    <div class="grid grid-cols-[1fr_auto] gap-2">
-                                        <input wire:model="deskAmount" inputmode="numeric" placeholder="{{ number_format($money['balance']->minor / 100, 0, ',', '.') }}" class="h-10 rounded-md border-0 bg-ivory-50 text-right text-sm tabular-nums ring-1 ring-forest-900/10">
-                                        <select wire:model="deskMethod" class="h-10 rounded-md border-0 bg-ivory-50 py-0 text-sm ring-1 ring-forest-900/10">
-                                            <option value="cash">Tiền mặt</option>
-                                            <option value="bank_transfer">Chuyển khoản</option>
-                                        </select>
+
+                            {{-- VietQR on screen, then confirm with a screenshot --}}
+                            <div x-show="mode === 'qr'" x-cloak class="mt-3">
+                                @if ($qr && $qr['svg'])
+                                    <div class="text-center">
+                                        <p class="text-sm font-semibold">Khách quét để chuyển {{ $qr['amount'] }}</p>
+                                        <div class="mx-auto mt-2 w-52">{!! $qr['svg'] !!}</div>
+                                        <p class="mt-1 text-xs text-forest-900/55">{{ $qr['auto'] ? 'Tự xác nhận khi ngân hàng báo có.' : 'Màn hình tự cập nhật khi giao dịch được xác nhận.' }}</p>
                                     </div>
-                                    <button class="btn btn-secondary btn-sm justify-center" wire:confirm="Xác nhận đã nhận số tiền này?">Ghi nhận</button>
+                                    @if ($canCollect)
+                                        <form wire:submit="confirmQrTransfer" class="mt-3 grid gap-2 border-t border-forest-900/8 pt-3">
+                                            <p class="text-sm font-medium">Khách đã chuyển khoản?</p>
+                                            <x-staff.proof-upload />
+                                            <button class="btn btn-primary justify-center" wire:loading.attr="disabled" wire:target="confirmQrTransfer,deskProof">Xác nhận đã nhận chuyển khoản</button>
+                                        </form>
+                                    @endif
+                                    <button type="button" wire:click="hidePaymentQr" @click="mode = 'cash'" class="mt-2 w-full text-center text-sm text-forest-700 hover:underline">Ẩn mã</button>
+                                @else
+                                    <button type="button" wire:click="showPaymentQr" class="btn btn-primary w-full justify-center"><x-heroicon-o-qr-code class="h-4.5 w-4.5" /> Hiện mã VietQR {{ $money['balance']->format() }}</button>
+                                @endif
+                            </div>
+
+                            {{-- Transfer made another way (own app / account number): amount + screenshot --}}
+                            @if ($canCollect)
+                                <form x-show="mode === 'transfer'" x-cloak wire:submit="collectPayment" class="mt-3 grid gap-2">
+                                    <label class="text-sm">Số tiền đã chuyển
+                                        <input wire:model="deskAmount" inputmode="numeric" placeholder="{{ number_format($balanceDong, 0, ',', '.') }}"
+                                               class="mt-1 h-11 w-full rounded-md border-0 bg-ivory-50 text-right text-base font-semibold tabular-nums ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
+                                    </label>
+                                    <x-staff.proof-upload />
+                                    <input wire:model="deskNote" maxlength="255" placeholder="Ghi chú: ngân hàng, mã giao dịch…" class="h-10 rounded-md border-0 bg-ivory-50 text-sm ring-1 ring-forest-900/10">
+                                    <button class="btn btn-primary justify-center" wire:loading.attr="disabled" wire:target="collectPayment,deskProof">Xác nhận đã nhận chuyển khoản</button>
                                 </form>
                             @else
-                                <p class="text-xs text-forest-900/55">Thu tiền mặt: báo Quản lý chi nhánh ghi nhận (nhân viên không tự xác nhận khoản thu).</p>
+                                <p class="mt-3 text-xs text-forest-900/55">Bạn chưa có quyền ghi nhận khoản thu. Báo Quản lý chi nhánh.</p>
                             @endif
+                            <p class="mt-3 text-xs text-forest-900/50">Mọi khoản thu được ghi tên người thu, thời gian và ảnh giao dịch (nếu có). Không thu vượt số còn phải thu.</p>
                         </div>
                     @endif
                 </section>

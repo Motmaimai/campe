@@ -30,6 +30,8 @@ enum Permission: string
     case PaymentsRecordOffline = 'payments.record_offline';
     /** Ring up counter sales at the branch POS and take cash for them. */
     case PosOperate = 'pos.operate';
+    /** Collect a stay's payment at the desk: cash (with change) or a transfer confirmed with a screenshot. Audited; never above what is owed. */
+    case PaymentsCollectDesk = 'payments.collect_desk';
     /** Give a discount on a POS sale (reason required, audited). */
     case PosDiscount = 'pos.discount';
     /** Manage room inventory templates (what is checked at handover) and their approved terms. */

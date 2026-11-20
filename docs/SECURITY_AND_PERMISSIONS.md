@@ -51,6 +51,7 @@ to permissions is defined once in `UserRole::permissions()`. Policies call
 | `payments.view` | ✔ | own | |
 | `payments.record_offline` — record cash/bank transfer/VietQR transfer received | ✔ | own | |
 | `pos.operate` — ring up counter sales at the POS, take cash for them, print, advance/cancel unpaid POS orders | ✔ | own | own |
+| `payments.collect_desk` — collect a stay's payment at the desk: cash (tendered/change) or a transfer **with a screenshot**; never above the balance; a pending VietQR of the same amount is confirmed instead of adding a second payment; audited with the proof's SHA-256 | ✔ | own | own |
 | `pos.discount` — discount a POS sale (reason required, audited) | ✔ | own | |
 | `inventory.manage` — room inventory templates and their approved terms | ✔ | own | |
 | `handover.resolve` — approve incident charges, close without charge, record a guest as absent | ✔ | own | |

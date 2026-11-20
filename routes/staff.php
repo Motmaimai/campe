@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Pos\PosPrintController;
 use App\Http\Controllers\Staff\HandoverFileController;
+use App\Http\Controllers\Staff\PaymentProofController;
 use App\Http\Controllers\Staff\StaffDashboardController;
 use App\Livewire\Handover\SignHandover;
 use App\Livewire\Pos\CustomerDisplay;
@@ -41,6 +42,8 @@ Route::middleware(['auth', 'staff', 'throttle:240,1'])->prefix('staff')->name('s
     Route::get('/handovers/{handover}/pdf', [HandoverFileController::class, 'pdf'])->name('handovers.pdf');
     Route::get('/handovers/{handover}/items/{item}/photos/{index}', [HandoverFileController::class, 'photo'])
         ->whereNumber(['item', 'index'])->name('handovers.photo');
+
+    Route::get('/payments/{reference}/proof', PaymentProofController::class)->where('reference', '[A-Z0-9]+')->name('payments.proof');
 
     Route::get('/receipts', StaffReceipts::class)->name('receipts');
     Route::get('/reports', StaffReports::class)->name('reports');

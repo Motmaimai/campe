@@ -29,11 +29,15 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 /** One reservation at the desk: stay facts, folio, handovers, incidents and the actions allowed. */
 #[Layout('components.layouts.staff', ['title' => 'Chi tiết đặt chỗ'])]
 final class ReservationDetail extends Component
 {
+    use WithFileUploads;
+
     #[Locked]
     public int $reservationId;
 
@@ -55,6 +59,14 @@ final class ReservationDetail extends Component
     public string $deskAmount = '';
 
     public string $deskMethod = 'cash';
+
+    /** Cash handed over by the guest (optional) — shows the change. */
+    public string $deskTendered = '';
+
+    public string $deskNote = '';
+
+    /** Screenshot / photo of the transfer (required for transfers). */
+    public ?TemporaryUploadedFile $deskProof = null;
 
     public string $reportNote = '';
 
@@ -84,16 +96,37 @@ final class ReservationDetail extends Component
         $this->qrPaymentId = null;
     }
 
-    /** Money received at the desk — payments.record_offline only (Branch Admin), audited by PaymentService. */
-    public function recordDeskPayment(PaymentService $payments): void
+    /**
+     * Money received at the desk (payments.collect_desk): cash, or a transfer
+     * confirmed with a screenshot. PaymentService enforces the amount and audits.
+     */
+    public function collectPayment(PaymentService $payments): void
     {
+        $this->validate([
+            'deskProof' => [$this->deskMethod === 'transfer' ? 'required' : 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+        ], ['deskProof.required' => 'Vui lòng tải lên ảnh chụp giao dịch chuyển khoản.'], ['deskProof' => 'ảnh giao dịch']);
+
         $this->run(function () use ($payments): void {
-            $amount = (int) preg_replace('/\D/', '', $this->deskAmount);
-            $method = PaymentMethod::tryFrom($this->deskMethod) ?? PaymentMethod::Cash;
-            $payments->recordDeskPayment($this->user(), $this->reservation(), Money::of($amount), $method, 'Thu tại quầy (Cổng vận hành)');
-            $this->deskAmount = '';
-            $this->flash = 'Đã ghi nhận '.Money::of($amount)->format().'.';
+            $amount = Money::of((int) preg_replace('/\D/', '', $this->deskAmount) ?: 0);
+            $tendered = ($t = (int) preg_replace('/\D/', '', $this->deskTendered)) > 0 ? Money::of($t) : null;
+            $method = $this->deskMethod === 'transfer' ? PaymentMethod::BankTransfer : PaymentMethod::Cash;
+
+            $payment = $payments->collectAtDesk($this->user(), $this->reservation(), $amount, $method, $this->deskProof, $method === PaymentMethod::Cash ? $tendered : null, $this->deskNote ?: null);
+
+            $change = $tendered && $method === PaymentMethod::Cash ? ' · tiền thối '.$tendered->minus($amount)->format() : '';
+            $this->flash = 'Đã thu '.$payment->amountMoney()->format().' ('.$payment->method->getLabel().')'.$change.'.';
+            $this->reset('deskAmount', 'deskTendered', 'deskNote', 'deskProof');
+            $this->qrPaymentId = null;
         });
+    }
+
+    /** The guest paid the VietQR shown on screen: confirm it with the screenshot. */
+    public function confirmQrTransfer(PaymentService $payments): void
+    {
+        $payment = $this->qrPaymentId ? Payment::query()->find($this->qrPaymentId) : null;
+        $this->deskMethod = 'transfer';
+        $this->deskAmount = $payment ? (string) intdiv($payment->amountMoney()->minor, 100) : $this->deskAmount;
+        $this->collectPayment($payments);
     }
 
     public function startCheckIn(HandoverService $handovers): void
@@ -200,7 +233,7 @@ final class ReservationDetail extends Component
         return view('livewire.staff.reservation-detail', [
             'workflow' => $workflow->for($reservation),
             'qr' => $qr,
-            'canRecordPayment' => $user->hasPermission(Permission::PaymentsRecordOffline),
+            'canCollect' => $user->hasPermission(Permission::PaymentsCollectDesk),
             'r' => $reservation,
             'folio' => in_array($reservation->status, [ReservationStatus::Confirmed, ReservationStatus::CheckedIn, ReservationStatus::CheckedOut], true) ? $folios->for($reservation) : null,
             'checkInHandover' => $checkIn,

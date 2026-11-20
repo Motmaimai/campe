@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace Tests\Feature\Staff;
 
 use App\Enums\Handover\ItemCondition;
+use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
 use App\Enums\Reservation\ReservationStatus;
 use App\Enums\User\Permission;
 use App\Enums\User\UserRole;
+use App\Exceptions\Domain\PaymentException;
 use App\Filament\Resources\InventoryTemplates\Pages\CreateInventoryTemplate;
 use App\Filament\Resources\InventoryTemplates\Pages\EditInventoryTemplate;
 use App\Livewire\Handover\SignHandover;
 use App\Livewire\Staff\HandoverChecklist;
 use App\Livewire\Staff\ReservationDetail;
+use App\Models\AuditLog;
 use App\Models\InventoryTemplate;
 use App\Models\User;
 use App\Services\Handover\HandoverService;
@@ -21,10 +24,12 @@ use App\Services\Handover\InventoryTemplateService;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\PaymentSettingsService;
 use App\Services\Staff\StayWorkflowService;
+use App\Services\Stay\FolioService;
 use App\Support\Money;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\Concerns\BuildsCampeFixtures;
@@ -193,17 +198,19 @@ final class StaffPortalTest extends TestCase
         $this->actingAs($staff);
         Livewire::test(ReservationDetail::class, ['reservation' => $reservation])
             ->assertSee('Việc cần làm')->assertSee('Còn phải thu')->assertSee('Gán chỗ tự động')
-            ->assertSee('báo Quản lý chi nhánh ghi nhận') // staff cannot record cash
-            ->call('assignUnits')->assertSee('Đã gán chỗ')
-            ->call('recordDeskPayment')->assertSee('You may not record payments');
+            ->assertSee('Xác nhận đã nhận tiền mặt')
+            ->call('assignUnits')->assertSee('Đã gán chỗ');
 
         $this->assertSame('current', collect(app(StayWorkflowService::class)->for($reservation->fresh())['steps'])->pluck('state', 'key')['inventory_in']);
 
-        // Branch Admin records cash at the desk through the same screen (PaymentService, audited).
-        $this->actingAs(User::factory()->branchAdmin($branch)->create());
+        // Desk staff collect cash through the same screen (PaymentService, audited): change is shown.
         Livewire::test(ReservationDetail::class, ['reservation' => $reservation])
-            ->set('deskAmount', '2.000.000')->set('deskMethod', 'cash')
-            ->call('recordDeskPayment')->assertSee('Đã ghi nhận 2.000.000');
+            ->set('deskAmount', '2.000.000')->set('deskTendered', '2.500.000')->set('deskMethod', 'cash')
+            ->call('collectPayment')->assertSee('Đã thu 2.000.000')->assertSee('tiền thối 500.000');
+        $cash = $reservation->payments()->where('method', PaymentMethod::Cash)->sole();
+        $this->assertSame($staff->id, $cash->recorded_by);
+        $this->assertSame('2500000.00', $cash->tendered_amount);
+        $this->assertTrue(AuditLog::query()->where('action', 'payment.collected_at_desk')->exists());
         $flow = app(StayWorkflowService::class)->for($reservation->fresh());
         $this->assertTrue($flow['money']['balance']->isZero());
         $this->assertSame('done', collect($flow['steps'])->pluck('state', 'key')['payment_in']);
@@ -228,6 +235,44 @@ final class StaffPortalTest extends TestCase
 
         $this->expectException(AuthorizationException::class);
         app(PaymentService::class)->openDeskBalanceQr(User::factory()->staff($this->branch())->create(), $reservation);
+    }
+
+    public function test_desk_collection_rules(): void
+    {
+        Storage::fake('local');
+        $branch = $this->branch();
+        $reservation = $this->book($this->accommodationType($branch, price: '500000.00'), $this->stay(0, 1));
+        $svc = app(PaymentService::class);
+        $staff = User::factory()->staff($branch)->create();
+        $m = fn (int $v) => Money::of($v);
+
+        foreach ([
+            fn () => $svc->collectAtDesk($staff, $reservation, $m(600000), PaymentMethod::Cash),                // above balance
+            fn () => $svc->collectAtDesk($staff, $reservation, $m(100000), PaymentMethod::BankTransfer),        // transfer without proof
+            fn () => $svc->collectAtDesk($staff, $reservation, $m(300000), PaymentMethod::Cash, null, $m(200000)), // tendered < amount
+        ] as $attempt) {
+            try {
+                $attempt();
+                $this->fail('Should be refused');
+            } catch (PaymentException) {
+            }
+        }
+
+        try {
+            $svc->collectAtDesk(User::factory()->staff($this->branch())->create(), $reservation, $m(100000), PaymentMethod::Cash);
+            $this->fail('Cross-branch');
+        } catch (AuthorizationException) {
+        }
+
+        // Partial cash, then the rest by transfer with a screenshot.
+        $svc->collectAtDesk($staff, $reservation, $m(200000), PaymentMethod::Cash);
+        $svc->collectAtDesk($staff, $reservation, $m(300000), PaymentMethod::BankTransfer, UploadedFile::fake()->image('ck.jpg'));
+        $this->assertTrue(app(FolioService::class)->for($reservation->fresh())->isSettled());
+        $transfer = $reservation->payments()->where('method', PaymentMethod::BankTransfer)->sole();
+        $this->actingAs(User::factory()->branchAdmin($branch)->create())->get("/admin/reservations/{$reservation->code}")
+            ->assertOk()->assertSee('Xem ảnh giao dịch')->assertSee(route('staff.payments.proof', $transfer->reference), false);
+        $this->assertFalse(UserRole::Customer->hasPermission(Permission::PaymentsCollectDesk));
+        $this->assertTrue(UserRole::BranchStaff->hasPermission(Permission::PaymentsCollectDesk));
     }
 
     public function test_sidebar_groups_stays_and_drinks(): void

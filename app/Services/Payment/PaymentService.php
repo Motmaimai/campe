@@ -29,6 +29,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -162,6 +163,87 @@ final class PaymentService
             }
 
             return $this->openBalancePayment($reservation, PaymentMethod::VietQr, $balance);
+        });
+    }
+
+    /**
+     * Desk staff collect what a stay owes (payments.collect_desk):
+     * - cash: optional amount tendered (change = tendered − amount);
+     * - transfer: a screenshot of the transaction is required. If a VietQR
+     *   code for the same amount is pending, that exact payment is confirmed
+     *   (so a later SePay webhook finds it already paid — no double revenue).
+     * Never more than the folio balance; audited with the proof's SHA-256.
+     */
+    public function collectAtDesk(
+        User $staff,
+        Reservation $reservation,
+        Money $amount,
+        PaymentMethod $method,
+        ?UploadedFile $proof = null,
+        ?Money $tendered = null,
+        ?string $note = null,
+    ): Payment {
+        if (! $staff->hasPermission(Permission::PaymentsCollectDesk) || ! $staff->canAccessBranch($reservation->branch_id)) {
+            throw new AuthorizationException('Bạn không có quyền thu tiền cho đặt chỗ này.');
+        }
+
+        if (! in_array($method, [PaymentMethod::Cash, PaymentMethod::BankTransfer], true)) {
+            throw new PaymentException('Chỉ thu tiền mặt hoặc xác nhận chuyển khoản tại quầy.');
+        }
+
+        if ($method === PaymentMethod::BankTransfer && $proof === null) {
+            throw new PaymentException('Vui lòng tải lên ảnh chụp giao dịch chuyển khoản.');
+        }
+
+        if ($proof !== null && (! in_array($proof->getMimeType(), ['image/jpeg', 'image/png', 'image/webp'], true) || $proof->getSize() > 8 * 1024 * 1024)) {
+            throw new PaymentException('Ảnh giao dịch phải là JPG/PNG/WebP, tối đa 8 MB.');
+        }
+
+        if ($tendered !== null && $tendered->minor < $amount->minor) {
+            throw new PaymentException('Số tiền khách đưa chưa đủ.');
+        }
+
+        return DB::transaction(function () use ($staff, $reservation, $amount, $method, $proof, $tendered, $note): Payment {
+            $reservation = Reservation::query()->lockForUpdate()->findOrFail($reservation->id);
+
+            if (! in_array($reservation->status, [ReservationStatus::Confirmed, ReservationStatus::CheckedIn, ReservationStatus::CheckedOut], true)) {
+                throw new PaymentException('Đặt chỗ này hiện không cần thu thêm.');
+            }
+
+            $balance = $this->folios->for($reservation)->balance;
+            if ($amount->minor <= 0 || $amount->greaterThan($balance)) {
+                throw new PaymentException('Số tiền thu phải lớn hơn 0 và không vượt quá số còn phải thu ('.$balance->format().').');
+            }
+
+            $pendingQr = $method === PaymentMethod::BankTransfer
+                ? $reservation->payments()->where('method', PaymentMethod::VietQr)->where('status', PaymentStatus::Pending)->lockForUpdate()->get()
+                    ->first(fn (Payment $p) => $p->amountMoney()->equals($amount))
+                : null;
+
+            $payment = $pendingQr ?? $this->createFor($reservation, $method, null, $amount, PaymentPurpose::Desk);
+
+            $proofHash = null;
+            if ($proof !== null) {
+                $proofHash = hash_file('sha256', $proof->getRealPath());
+                $payment->forceFill(['proof_path' => $proof->store("payments/{$payment->reference}", 'local')])->save();
+            }
+
+            if ($tendered !== null && $method === PaymentMethod::Cash) {
+                $payment->forceFill(['tendered_amount' => $tendered->toDecimal()])->save();
+            }
+
+            $payment = $this->markSucceeded($payment, null, $staff);
+
+            $this->audit->log('payment.collected_at_desk', $payment, [
+                'amount' => $payment->amount,
+                'method' => $payment->method->value,
+                'confirmed_pending_qr' => $pendingQr !== null,
+                'tendered' => $tendered?->toDecimal(),
+                'proof_sha256' => $proofHash,
+                'note' => $note ? mb_substr($note, 0, 255) : null,
+            ], $staff);
+
+            return $payment;
         });
     }
 

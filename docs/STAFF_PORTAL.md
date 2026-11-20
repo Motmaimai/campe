@@ -48,9 +48,13 @@ Middleware `staff` (`EnsureStaffPortalAccess`) + quyền riêng của từng mà
 7. Kiểm tra trả phòng (so với biên bản đã ký; bất thường chờ quản lý) · 8. Thu tiền còn lại (bắt buộc trước khi trả phòng) · 9. Trả phòng.
 
 Khối **Thanh toán**: tiền phòng, phụ phí, giảm giá, đồ uống ghi lưu trú, **tổng phải thu**, **đã thu**, **còn phải thu**, các khoản đã nhận và chuyển khoản đang chờ.
-Nhân viên bấm **Hiện mã VietQR** cho khách quét số còn lại (`PaymentService::openDeskBalanceQr`; không tự đánh dấu đã thu — SePay hoặc quản lý xác nhận).
-**Ghi nhận đã thu tại quầy** (tiền mặt/chuyển khoản) chỉ hiện với quyền `payments.record_offline` (Quản lý), qua `recordDeskPayment` có audit.
-Quy trình không đổi nghiệp vụ: thu đủ chỉ bắt buộc khi trả phòng (quy tắc folio hiện có).
+**Thu tiền** (quyền `payments.collect_desk` — nhân viên, quản lý), ba lựa chọn:
+- **Tiền mặt**: số tiền thu (nút *Thu đủ*), *khách đưa* → tự tính **tiền thối**, ghi chú → *Xác nhận đã nhận tiền mặt*.
+- **VietQR**: hiện mã số còn lại cho khách quét (tự xác nhận nếu có SePay); khi khách đã chuyển: **chụp/tải ảnh giao dịch** → *Xác nhận đã nhận chuyển khoản* — xác nhận đúng giao dịch QR đang chờ (không tạo giao dịch thứ hai).
+- **Chuyển khoản** (khách tự chuyển vào tài khoản): số tiền + ảnh giao dịch bắt buộc + ghi chú.
+
+Không thu vượt số còn phải thu. Mỗi khoản lưu người thu, thời gian, tiền khách đưa, ảnh (đĩa riêng tư, `/staff/payments/{mã}/proof`) và audit `payment.collected_at_desk` (SHA-256 của ảnh).
+Quản lý xem ảnh trong Admin → Đặt chỗ → Giao dịch (*Xem ảnh giao dịch*). Thu đủ vẫn chỉ bắt buộc khi trả phòng.
 
 ## Biên bản bàn giao
 

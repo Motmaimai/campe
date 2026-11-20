@@ -180,7 +180,7 @@ final class StayWorkflowService
     /** @return array<string, mixed> */
     private function money(Reservation $r, Folio $folio): array
     {
-        $r->loadMissing(['payments' => fn ($q) => $q->latest('id')]);
+        $r->load(['payments' => fn ($q) => $q->with('recordedBy:id,name')->latest('id')]);
 
         return [
             'room' => $folio->roomTotal,

@@ -219,6 +219,10 @@ class ReservationResource extends Resource
                     TextEntry::make('reference')->hiddenLabel()->weight('medium')->fontFamily('mono'),
                     TextEntry::make('status')->hiddenLabel()->badge(),
                     TextEntry::make('amount')->hiddenLabel()->formatStateUsing(fn ($state, $record) => format_money($state).' · '.$record->method->getLabel().' · '.$record->purpose->getLabel()),
+                    TextEntry::make('desk_evidence')->hiddenLabel()
+                        ->state(fn (Payment $record) => $record->proof_path ? 'Xem ảnh giao dịch'.($record->recordedBy ? ' · thu bởi '.$record->recordedBy->name : '') : ($record->recordedBy ? 'Thu bởi '.$record->recordedBy->name : null))
+                        ->url(fn (Payment $record) => $record->proof_path ? route('staff.payments.proof', $record->reference) : null, shouldOpenInNewTab: true)
+                        ->color('primary')->size('sm'),
                 ])->placeholder('Chưa có giao dịch'),
             ]),
         ]);
