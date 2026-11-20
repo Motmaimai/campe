@@ -21,6 +21,16 @@ final readonly class PricedCart
         public Money $total,
     ) {}
 
+    /** The same cart with a (validated) discount off the subtotal; included tax follows the new total. */
+    public function withDiscount(Money $discount): self
+    {
+        $total = $this->subtotal->minus($discount);
+        $pct = (int) config('campe.orders.included_tax_percent');
+        $tax = Money::ofMinor($pct > 0 ? intdiv($total->minor * $pct, 100 + $pct) : 0, $total->currency);
+
+        return new self($this->lines, $this->problems, $this->subtotal, $discount, $tax, $total);
+    }
+
     public function isEmpty(): bool
     {
         return $this->lines === [] && $this->problems === [];

@@ -80,7 +80,7 @@ final class OrderCheckout extends Component
     /** @return list<OrderType> */
     private function types(Branch $branch): array
     {
-        return array_values(array_filter(OrderType::cases(), fn (OrderType $t) => $t !== OrderType::SiteDelivery || $branch->offers_site_delivery));
+        return array_values(array_filter(OrderType::onlineCases(), fn (OrderType $t) => $t !== OrderType::SiteDelivery || $branch->offers_site_delivery));
     }
 
     public function placeOrder(OrderService $orders, CartService $cart): void

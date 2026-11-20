@@ -40,6 +40,8 @@ to permissions is defined once in `UserRole::permissions()`. Policies call
 | `orders.process` — confirm/reject/advance status | ✔ | own | own |
 | `payments.view` | ✔ | own | |
 | `payments.record_offline` — record cash/bank transfer/VietQR transfer received | ✔ | own | |
+| `pos.operate` — ring up counter sales at the POS, take cash for them, print, advance/cancel unpaid POS orders | ✔ | own | own |
+| `pos.discount` — discount a POS sale (reason required, audited) | ✔ | own | |
 | `refunds.create` | ✔ | own | |
 | `reviews.moderate` | ✔ | own | |
 | `reports.branch` | ✔ | own | |
@@ -98,6 +100,8 @@ from staff in the admin UI.
 | Payment settings | VietQR account and SePay API key are stored encrypted (`encrypted:array`, APP_KEY) in `payment_settings`; only `settings.manage` (Super Admin) can view/change them; the key is never echoed back to the form or written to the audit log. |
 | Secrets | `.env` only; `.env.example` contains no real values. Sandbox gateway refuses to run when `APP_ENV=production`. |
 | Audit | Branch create/update/status, user role/branch changes, offline payments, refunds, reservation/order cancellations by staff. |
+
+| POS (counter sales) | Branch from `BranchScope::resolve` (locked on the component, re-checked each request); submitted `branch_id` is ignored. Server reprices every line and refuses a total that changed since display. Cash below the total is refused (no debt mechanism). Opening a VietQR code never marks it paid; manual confirmation needs `payments.record_offline` and is audited. Cancelling a paid POS order needs `refunds.create` and records the refund first. See `docs/POS.md`. |
 
 ## Testing obligations
 Every new resource, policy or Service method that touches branch-scoped data

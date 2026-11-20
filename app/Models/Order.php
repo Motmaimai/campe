@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Order\OrderChannel;
 use App\Enums\Order\OrderStatus;
 use App\Enums\Order\OrderType;
 use App\Enums\Payment\PaymentMethod;
@@ -26,11 +27,15 @@ class Order extends Model
 
     protected $guarded = ['*'];
 
+    /** @var array<string, mixed> */
+    protected $attributes = ['channel' => 'online'];
+
     protected function casts(): array
     {
         return [
             'status' => OrderStatus::class,
             'type' => OrderType::class,
+            'channel' => OrderChannel::class,
             'payment_method' => PaymentMethod::class,
             'subtotal' => 'decimal:2',
             'discount_total' => 'decimal:2',
@@ -82,6 +87,17 @@ class Order extends Model
     public function invoices(): MorphMany
     {
         return $this->morphMany(Invoice::class, 'invoiceable');
+    }
+
+    /** Staff member who rang up a POS sale. */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function isPos(): bool
+    {
+        return $this->channel === OrderChannel::Pos;
     }
 
     public function isChargedToStay(): bool

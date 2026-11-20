@@ -6,8 +6,11 @@ namespace App\Services\Order;
 
 use App\Data\CartLine;
 use App\Data\CheckoutDetails;
+use App\Data\PosSale;
+use App\Data\PricedCart;
 use App\Data\PricedLine;
 use App\Enums\Notification\ActivityEvent;
+use App\Enums\Order\OrderChannel;
 use App\Enums\Order\OrderStatus;
 use App\Enums\Order\OrderType;
 use App\Enums\Payment\PaymentMethod;
@@ -32,6 +35,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Payment\PaymentService;
 use App\Support\CodeGenerator;
+use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -232,6 +236,60 @@ final class OrderService
         });
     }
 
+    /**
+     * Persist a counter (POS) sale already priced and validated by
+     * PosOrderService. Runs inside the caller's transaction.
+     */
+    public function createCounterOrder(
+        User $staff,
+        Branch $branch,
+        PricedCart $priced,
+        PosSale $sale,
+        ?Reservation $stay,
+        OrderStatus $status,
+        ?CarbonInterface $dueBy,
+    ): Order {
+        $order = new Order;
+        $order->forceFill([
+            'code' => CodeGenerator::unique(Order::class, 'D'),
+            'branch_id' => $branch->id,
+            'user_id' => $stay?->user_id,
+            'created_by' => $staff->id,
+            'channel' => OrderChannel::Pos,
+            'reservation_id' => $stay?->id,
+            'type' => $sale->type,
+            'status' => $status,
+            'payment_method' => $sale->method,
+            'customer_name' => $sale->customerName ?: ($stay?->guest_name ?? 'Khách lẻ'),
+            'customer_phone' => $sale->customerPhone ?? '',
+            'customer_email' => null,
+            'delivery_location' => $sale->type->requiresLocation() ? $sale->location : null,
+            'notes' => $sale->notes,
+            'currency' => $priced->total->currency,
+            'subtotal' => $priced->subtotal->toDecimal(),
+            'discount_total' => $priced->discount->toDecimal(),
+            'tax_total' => $priced->includedTax->toDecimal(),
+            'total' => $priced->total->toDecimal(),
+            'payment_due_by' => $dueBy,
+            'idempotency_key' => $sale->idempotencyKey,
+        ])->save();
+
+        foreach ($priced->lines as $line) {
+            $this->snapshotLine($order, $line);
+        }
+
+        return $order;
+    }
+
+    /** A counter sale with nothing left to collect (charged to a stay) goes straight to the bar. */
+    public function releaseCounterOrder(User $staff, Order $order): void
+    {
+        if ($order->status === OrderStatus::Pending) {
+            ActivityOccurred::dispatch(ActivityEvent::OrderCreated, $order);
+            $this->apply($order, OrderStatus::Confirmed, $staff);
+        }
+    }
+
     /** Online payment captured: release the order to the branch queue. */
     public function handlePaymentSucceeded(Order $order): void
     {
@@ -239,6 +297,11 @@ final class OrderService
 
         if ($order->status === OrderStatus::AwaitingPayment) {
             $this->apply($order, OrderStatus::Pending);
+
+            // Staff rang it up themselves: a paid counter sale is already accepted.
+            if ($order->channel === OrderChannel::Pos) {
+                $this->apply($order, OrderStatus::Confirmed);
+            }
 
             return;
         }

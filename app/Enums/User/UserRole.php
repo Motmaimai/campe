@@ -36,6 +36,8 @@ enum UserRole: string implements HasColor, HasLabel
                 Permission::OrdersProcess,
                 Permission::PaymentsView,
                 Permission::PaymentsRecordOffline,
+                Permission::PosOperate,
+                Permission::PosDiscount,
                 Permission::RefundsCreate,
                 Permission::ReviewsModerate,
                 Permission::ReportsBranch,
@@ -45,6 +47,7 @@ enum UserRole: string implements HasColor, HasLabel
                 Permission::ReservationsCheckIn,
                 Permission::OrdersView,
                 Permission::OrdersProcess,
+                Permission::PosOperate,
             ],
             self::Customer => [],
         };

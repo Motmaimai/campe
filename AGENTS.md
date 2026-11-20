@@ -118,6 +118,10 @@ rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
   it from the Service (it fires after commit); email (`EmailService`) and
   Telegram (`TelegramService`) listeners queue deliveries with a unique dedupe
   key. Never call `Mail::` / Telegram directly from Services or Livewire.
+- **Counter (POS) sales go through `PosOrderService`**, which reuses `OrderPricingService`,
+  `OrderService::createCounterOrder` and `PaymentService`; never write POS orders or payments
+  directly. Screen amounts are whole đồng; `Money` keeps 2 decimals (`Money::of(45000)`), so
+  never compare a screen amount with `->minor`.
 - **Money owed on a stay comes from `FolioService`** (room + orders charged to
   the stay + surcharges − discounts − captured payments). Never sum payments
   ad hoc in views.

@@ -16,6 +16,9 @@ enum PaymentMethod: string implements HasLabel
     /** Drink orders of an in-house guest, settled with the stay at check-out. */
     case ChargeToStay = 'charge_to_stay';
 
+    /** Cash taken at the POS counter (never offered online). */
+    case Cash = 'cash';
+
     public function getLabel(): string
     {
         return match ($this) {
@@ -24,6 +27,7 @@ enum PaymentMethod: string implements HasLabel
             self::VietQr => 'Quét mã VietQR',
             self::Online => 'Thanh toán trực tuyến',
             self::ChargeToStay => 'Ghi vào hóa đơn lưu trú',
+            self::Cash => 'Tiền mặt',
         };
     }
 
@@ -42,6 +46,6 @@ enum PaymentMethod: string implements HasLabel
     /** Methods that require payment before a booking/order is confirmed. */
     public function requiresPrepayment(): bool
     {
-        return ! in_array($this, [self::PayAtBranch, self::ChargeToStay], true);
+        return ! in_array($this, [self::PayAtBranch, self::ChargeToStay, self::Cash], true);
     }
 }

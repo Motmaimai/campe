@@ -29,6 +29,7 @@ class Payment extends Model
             'purpose' => PaymentPurpose::class,
             'status' => PaymentStatus::class,
             'amount' => 'decimal:2',
+            'tendered_amount' => 'decimal:2',
             'expires_at' => 'immutable_datetime',
             'succeeded_at' => 'immutable_datetime',
             'failed_at' => 'immutable_datetime',
@@ -53,6 +54,12 @@ class Payment extends Model
     }
 
     /** @return HasMany<Refund, $this> */
+    /** Staff member who recorded/confirmed the payment by hand. */
+    public function recordedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
+
     public function refunds(): HasMany
     {
         return $this->hasMany(Refund::class);

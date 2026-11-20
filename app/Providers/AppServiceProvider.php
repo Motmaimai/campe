@@ -10,16 +10,21 @@ use App\Models\BranchMenuItem;
 use App\Models\BranchScene;
 use App\Models\HeroBanner;
 use App\Models\Invoice;
+use App\Models\MenuCategory;
+use App\Models\ModifierGroup;
+use App\Models\ModifierOption;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentSetting;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\Reservation;
 use App\Models\Review;
 use App\Models\StayCharge;
 use App\Models\TelegramChannel;
 use App\Models\User;
 use App\Services\Payment\PaymentSettingsService;
+use App\Services\Pos\PosMenuService;
 use App\View\Composers\FooterComposer;
 use Filament\Forms\Components\Field;
 use Filament\Infolists\Components\Entry;
@@ -49,6 +54,12 @@ class AppServiceProvider extends ServiceProvider
         Field::configureUsing(fn ($field) => $field->translateLabel());
         BaseFilter::configureUsing(fn ($filter) => $filter->translateLabel());
         Entry::configureUsing(fn ($entry) => $entry->translateLabel());
+
+        // The POS menu is cached per branch; any menu, price or availability change invalidates it.
+        foreach ([Product::class, ProductVariant::class, ModifierGroup::class, ModifierOption::class, MenuCategory::class, BranchMenuItem::class] as $model) {
+            $model::saved(fn () => PosMenuService::flush());
+            $model::deleted(fn () => PosMenuService::flush());
+        }
 
         // Stable morph aliases so class renames never corrupt payments.payable_type.
         Relation::enforceMorphMap([

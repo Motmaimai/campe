@@ -28,6 +28,10 @@ enum Permission: string
     case OrdersProcess = 'orders.process';
     case PaymentsView = 'payments.view';
     case PaymentsRecordOffline = 'payments.record_offline';
+    /** Ring up counter sales at the branch POS and take cash for them. */
+    case PosOperate = 'pos.operate';
+    /** Give a discount on a POS sale (reason required, audited). */
+    case PosDiscount = 'pos.discount';
     case RefundsCreate = 'refunds.create';
     case ReviewsModerate = 'reviews.moderate';
     case ReportsBranch = 'reports.branch';
