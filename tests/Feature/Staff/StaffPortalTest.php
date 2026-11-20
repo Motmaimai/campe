@@ -135,6 +135,39 @@ final class StaffPortalTest extends TestCase
         $this->actingAs($this->customer())->get(route('handover.pdf', $handover))->assertNotFound();
     }
 
+    public function test_admin_reservation_page_shows_the_handover(): void
+    {
+        Storage::fake('local');
+        $branch = $this->branch();
+        $type = $this->accommodationType($branch);
+        $template = InventoryTemplate::query()->create(['branch_id' => $branch->id, 'accommodation_type_id' => $type->id, 'name' => 'Mẫu']);
+        $template->items()->createMany([['name' => 'Đèn bàn'], ['name' => 'Khăn tắm', 'standard_quantity' => 2]]);
+        $reservation = $this->book($type, $this->stay(0, 2));
+        $staff = User::factory()->staff($branch)->create();
+        $admin = User::factory()->branchAdmin($branch)->create();
+
+        $this->actingAs($admin)->get("/admin/reservations/{$reservation->code}")->assertOk()
+            ->assertSee('Biên bản bàn giao &amp; kiểm kê', false)->assertSee('Chưa có biên bản');
+
+        $svc = app(HandoverService::class);
+        $handover = $svc->startCheckIn($staff, $reservation);
+        foreach ($handover->items()->get() as $item) {
+            $svc->recordItem($staff, $item, $item->expected_quantity, ItemCondition::Good, $item->name === 'Đèn bàn' ? 'Trầy nhẹ chân đèn' : null);
+        }
+        $svc->lock($staff, $handover);
+        $svc->signAsCustomer($handover, HandoverTest::signature(), 'Nguyễn Khách', $staff, identityChecked: true);
+        $svc->signAsStaff($staff, $handover, HandoverTest::signature());
+
+        $this->actingAs($admin)->get("/admin/reservations/{$reservation->code}")->assertOk()
+            ->assertSee('Bàn giao nhận phòng')->assertSee('Đã ký hoàn tất')
+            ->assertSee('Đèn bàn')->assertSee('Khăn tắm')->assertSee('Trầy nhẹ chân đèn')
+            ->assertSee('Nguyễn Khách')->assertSee('Nội dung khớp mã băm')
+            ->assertSee(route('staff.handovers.pdf', $handover), false);
+
+        // Another branch's admin still cannot open the reservation.
+        $this->actingAs(User::factory()->branchAdmin($this->branch())->create())->get("/admin/reservations/{$reservation->code}")->assertNotFound();
+    }
+
     public function test_reports_hide_sales_without_branch_report_permission(): void
     {
         $branch = $this->branch();

@@ -12,6 +12,9 @@ use App\Filament\Support\ScopedToUserBranches;
 use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Payment;
 use App\Models\Reservation;
+use App\Models\RoomHandover;
+use App\Models\RoomInspectionIncident;
+use App\Services\Handover\HandoverService;
 use App\Services\Stay\FolioService;
 use App\Support\BranchScope;
 use BackedEnum;
@@ -20,6 +23,7 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -29,6 +33,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use UnitEnum;
 
 /** Front-desk reservations: one screen per booking with folio, orders, payments and every action. */
@@ -202,6 +207,13 @@ class ReservationResource extends Resource
                     TextEntry::make('total')->hiddenLabel()->formatStateUsing(fn ($state) => format_money($state)),
                 ])->placeholder('Chưa có đơn'),
             ]),
+            Section::make('Biên bản bàn giao & kiểm kê')->columnSpanFull()
+                ->description('Biên bản nhận/trả phòng đã lập tại Cổng vận hành: danh sách tài sản, chữ ký và bất thường.')
+                ->schema([
+                    ViewEntry::make('handover_summary')->hiddenLabel()
+                        ->view('filament.reservations.handovers')
+                        ->state(fn (Reservation $r): array => self::handoverSummary($r)),
+                ]),
             Section::make('Giao dịch')->columnSpan(['default' => 3, 'lg' => 1])->visible(fn () => auth()->user()->can('viewAny', Payment::class))->schema([
                 RepeatableEntry::make('payments')->label('Giao dịch')->hiddenLabel()->schema([
                     TextEntry::make('reference')->hiddenLabel()->weight('medium')->fontFamily('mono'),
@@ -210,6 +222,26 @@ class ReservationResource extends Resource
                 ])->placeholder('Chưa có giao dịch'),
             ]),
         ]);
+    }
+
+    /**
+     * Handovers and incidents of a stay, loaded once for the admin view (no queries in Blade).
+     *
+     * @return array{handovers: Collection<int, RoomHandover>, incidents: Collection<int, RoomInspectionIncident>, verified: array<int, bool>, tz: string, canOpen: bool}
+     */
+    public static function handoverSummary(Reservation $reservation): array
+    {
+        $handovers = $reservation->handovers()->with(['items', 'signatures', 'createdBy:id,name'])->orderBy('id')->get();
+        $service = app(HandoverService::class);
+
+        return [
+            'handovers' => $handovers,
+            'incidents' => $reservation->incidents()->with('reportedBy:id,name')->get(),
+            'verified' => $handovers->filter(fn (RoomHandover $h) => $h->document_hash !== null)
+                ->mapWithKeys(fn (RoomHandover $h) => [$h->id => $service->verify($h)])->all(),
+            'tz' => $reservation->branch->timezone,
+            'canOpen' => (bool) auth()->user()?->role->canAccessStaff(),
+        ];
     }
 
     public static function getPages(): array

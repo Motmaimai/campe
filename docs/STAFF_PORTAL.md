@@ -51,6 +51,13 @@ Middleware `staff` (`EnsureStaffPortalAccess`) + quyền riêng của từng mà
 
 Không có điều khoản bồi thường mặc định; chỉ dùng điều khoản được quản lý phê duyệt trong mẫu.
 
+## Xem trong trang quản trị
+
+Admin → Đặt chỗ → mở một đặt chỗ → khối **Biên bản bàn giao & kiểm kê**: từng biên bản (nhận/trả phòng), trạng thái, phiên bản,
+danh sách tài sản (khi trả phòng: so với lúc nhận, dòng khác biệt tô đỏ), chữ ký khách/nhân viên và phương thức xác minh,
+ý kiến của khách, kết quả kiểm tra mã băm, **Tải PDF** và **Mở ở Cổng vận hành**; bên dưới là các bất thường và cách đã xử lý.
+Ghi phí/đóng bất thường thực hiện ở Cổng vận hành (quyền `handover.resolve`).
+
 ## Chữ ký & bằng chứng
 
 Mỗi chữ ký lưu: ảnh PNG (đĩa riêng tư) + SHA-256, người ký, vai trò, phương thức (*tại quầy, đã đối chiếu giấy tờ* / *liên kết có thời hạn* / *tài khoản nhân viên*),
