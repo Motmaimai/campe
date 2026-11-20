@@ -3,6 +3,66 @@
 These conventions apply to every change in this repository. Architecture
 rules are summarized in `CLAUDE.md`; rationale is in `docs/`.
 
+## Context Mode & token-efficient agent workflow (permanent)
+
+These rules apply to **every coding task**, not just tasks that mention Context
+Mode. They supplement, and never override, the architecture, security, and test
+requirements in this file and `CLAUDE.md`.
+
+### Tool availability and fallback
+- At task start, check whether the Context Mode MCP tools are actually exposed
+  in the current Claude Code session. Use them for targeted search, extraction,
+  and output reduction when available; do not invent tool names or claim the MCP
+  is active without verification.
+- If Context Mode is unavailable, continue with targeted local tools (`rg`,
+  scoped file reads, Git diffs). Do not block the task or repeatedly attempt
+  installation. Ask before installing or changing global tooling.
+
+### Discover narrowly, then expand only when justified
+- Read `CLAUDE.md` and the relevant sections of `AGENTS.md` first. Consult
+  `docs/ARCHITECTURE.md`, `docs/SECURITY_AND_PERMISSIONS.md`, and other docs
+  when the change touches their subject; use headings/search to locate the
+  relevant sections rather than dumping long documents repeatedly.
+- Start with filenames and symbols (`rg --files`, `rg -n` with directory and
+  glob filters); inspect only the matching classes, functions, tests and
+  immediate dependencies. Widen scope only when evidence requires it.
+- Search existing Services, Enums, Models, components and tests before adding
+  parallel implementations. Prefer diffs and focused line ranges over full
+  file dumps; avoid broad recursive scans of vendor, node_modules, build
+  output, caches, generated assets and unrelated modules.
+- Keep a short working summary of discovered paths, decisions, assumptions,
+  and open questions. Reuse it instead of rereading unchanged files. Recheck
+  files when they may have changed or when exact source details matter.
+
+### Keep tool output compact and useful
+- For search, logs, database queries and tests, request bounded output and
+  filter by relevant filenames, error patterns or test names. Preserve enough
+  surrounding context to diagnose failures; never truncate away the actual
+  error or hide failing test results.
+- Run targeted tests during implementation; run the broader required checks
+  before completion when feasible. Report commands executed, actual results,
+  and anything not run. Never claim tests passed without running them.
+- Avoid pasting huge generated files, lockfiles, stack traces or repeated
+  command output into the conversation. Summarize findings and include exact
+  paths and line numbers for actionable evidence.
+
+### Task execution and reporting
+1. **Discover:** Identify the task boundary, affected files, relevant docs,
+   and existing implementation with minimal reads.
+2. **Analyze:** Trace dependencies and assess security, branch isolation,
+   state transitions, database impact and regression risks.
+3. **Implement:** Make focused changes consistent with the project's Service
+   architecture; avoid unrelated refactors and unnecessary rewrites.
+4. **Verify:** Run appropriate tests, formatting and builds; inspect the final
+   diff for unintended changes.
+5. **Report:** Briefly state what changed, which files changed, test outcomes,
+   and remaining risks or follow-ups.
+
+**Priority:** Correctness, security, maintainability, and explicit project
+requirements take precedence over token savings. Do not skip necessary
+investigation, authorization, concurrency checks, migrations review or tests
+solely to reduce context usage.
+
 ## Before editing
 - Inspect existing code first: search `app/Services`, `app/Enums`, and
   `app/Models` for an existing concept before creating a new one.
