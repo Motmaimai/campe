@@ -1,0 +1,97 @@
+@props(['title' => 'Vận hành'])
+{{-- Staff Operations Portal shell: sidebar (collapsible on tablet, drawer on phone), header, main. --}}
+<!DOCTYPE html>
+<html lang="vi" class="h-full">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#16291f">
+    <title>{{ $title }} · Campe Vận hành</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @livewireStyles
+</head>
+<body class="h-full bg-ivory-50 text-forest-950 antialiased">
+<div x-data="{ drawer: false, mini: (() => { try { return localStorage.getItem('campe-staff-mini') === '1' } catch { return false } })() }"
+     x-init="$watch('mini', v => { try { localStorage.setItem('campe-staff-mini', v ? '1' : '0') } catch {} })"
+     class="flex h-full">
+    {{-- Sidebar --}}
+    <div x-show="drawer" x-cloak @click="drawer = false" class="fixed inset-0 z-40 bg-forest-950/40 lg:hidden" x-transition.opacity></div>
+    <aside :class="[drawer ? 'translate-x-0' : '-translate-x-full lg:translate-x-0', mini ? 'lg:w-16' : 'lg:w-60']"
+           class="fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-forest-950 text-ivory-100 transition-[transform,width] duration-200 lg:static lg:z-auto"
+           aria-label="Điều hướng vận hành">
+        <div class="flex h-14 shrink-0 items-center gap-2.5 px-4">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-ember-500 text-white"><x-heroicon-s-fire class="h-4.5 w-4.5" /></span>
+            <span x-show="!mini" class="font-bold tracking-tight whitespace-nowrap">Campe <span class="font-medium text-ivory-100/50">Vận hành</span></span>
+        </div>
+        <nav class="flex-1 space-y-0.5 overflow-y-auto px-2 py-2">
+            @foreach ($staffNav as $item)
+                @php $on = request()->routeIs($item['active']); @endphp
+                <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}" @if ($on) aria-current="page" @endif
+                   @class(['flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition',
+                           'bg-ivory-50/10 text-white' => $on, 'text-ivory-100/70 hover:bg-ivory-50/5 hover:text-white' => ! $on])>
+                    <x-dynamic-component :component="$item['icon']" class="h-5 w-5 shrink-0" />
+                    <span x-show="!mini" class="truncate">{{ $item['label'] }}</span>
+                </a>
+            @endforeach
+        </nav>
+        <div class="border-t border-ivory-50/10 p-2">
+            @if ($staffUser->role->canAccessAdmin())
+                <a href="{{ url('/admin') }}" class="flex h-10 items-center gap-3 rounded-md px-3 text-sm text-ivory-100/60 hover:bg-ivory-50/5 hover:text-white" title="Trang quản trị">
+                    <x-heroicon-o-cog-6-tooth class="h-5 w-5 shrink-0" /><span x-show="!mini">Trang quản trị</span>
+                </a>
+            @endif
+            <button type="button" @click="mini = !mini" class="hidden h-10 w-full items-center gap-3 rounded-md px-3 text-sm text-ivory-100/60 hover:bg-ivory-50/5 lg:flex" :aria-label="mini ? 'Mở rộng menu' : 'Thu gọn menu'">
+                <x-heroicon-o-chevron-double-left class="h-5 w-5 shrink-0 transition" ::class="mini && 'rotate-180'" /><span x-show="!mini">Thu gọn</span>
+            </button>
+        </div>
+    </aside>
+
+    <div class="flex min-w-0 flex-1 flex-col">
+        {{-- Header --}}
+        <header class="flex h-14 shrink-0 items-center gap-3 border-b border-forest-900/8 bg-white px-4 lg:px-6">
+            <button type="button" @click="drawer = true" class="-ml-1 rounded-md p-2 hover:bg-ivory-100 lg:hidden" aria-label="Mở menu"><x-heroicon-o-bars-3 class="h-5 w-5" /></button>
+            @if ($staffBranches)
+                <label class="min-w-0">
+                    <span class="sr-only">Chi nhánh</span>
+                    <select onchange="const u = new URL(window.location); u.searchParams.set('branch', this.value); window.location = u"
+                            class="h-9 max-w-[15rem] truncate rounded-md border-0 bg-ivory-100 py-0 pr-8 pl-3 text-sm font-medium focus:ring-2 focus:ring-forest-700/30">
+                        @foreach ($staffBranches as $id => $name)
+                            <option value="{{ $id }}" @selected((int) $id === $staffBranch->id)>{{ $name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @else
+                <p class="truncate text-sm font-semibold">{{ $staffBranch->name }}</p>
+            @endif
+            <div class="ml-auto flex items-center gap-1">
+                <a href="{{ route('staff.check-in') }}" class="relative rounded-md p-2 text-forest-900/70 hover:bg-ivory-100" title="Yêu cầu nhận phòng trực tuyến">
+                    <x-heroicon-o-bell class="h-5 w-5" />
+                    @if ($staffAlerts > 0)
+                        <span class="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-ember-500 px-1 text-[10px] font-bold text-white">{{ $staffAlerts }}</span>
+                    @endif
+                    <span class="sr-only">{{ $staffAlerts }} yêu cầu nhận phòng</span>
+                </a>
+                <span class="hidden items-center gap-2 px-2 text-sm md:flex">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-forest-50 font-semibold text-forest-800">{{ mb_substr($staffUser->name, 0, 1) }}</span>
+                    <span class="leading-tight"><span class="block font-medium">{{ $staffUser->name }}</span><span class="block text-xs text-forest-900/55">{{ $staffUser->role->getLabel() }}</span></span>
+                </span>
+                <form method="POST" action="{{ route('logout') }}">@csrf
+                    <button class="rounded-md p-2 text-forest-900/60 hover:bg-ivory-100" title="Đăng xuất"><x-heroicon-o-arrow-right-on-rectangle class="h-5 w-5" /><span class="sr-only">Đăng xuất</span></button>
+                </form>
+            </div>
+        </header>
+
+        <main class="min-h-0 flex-1 overflow-y-auto">
+            @if (session('status'))
+                <div class="mx-4 mt-4 rounded-md bg-forest-50 px-4 py-2.5 text-sm text-forest-800 lg:mx-6" role="status">{{ session('status') }}</div>
+            @endif
+            {{ $slot }}
+        </main>
+    </div>
+</div>
+@livewireScriptConfig
+</body>
+</html>

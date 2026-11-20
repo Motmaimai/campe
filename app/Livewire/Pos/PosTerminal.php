@@ -22,6 +22,7 @@ use App\Services\Pos\PosMenuService;
 use App\Services\Pos\PosOrderService;
 use App\Support\BranchScope;
 use App\Support\Money;
+use App\Support\StaffBranch;
 use App\Support\VietQr;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -36,7 +37,7 @@ use Livewire\Component;
  * item or changing a quantity never round-trips; every server call here is
  * renderless and the server reprices everything at checkout.
  */
-#[Layout('components.layouts.pos', ['title' => 'Bán hàng'])]
+#[Layout('components.layouts.staff-pos', ['title' => 'Bán hàng'])]
 final class PosTerminal extends Component
 {
     private const DETAIL_LABELS = [
@@ -49,7 +50,7 @@ final class PosTerminal extends Component
 
     public function mount(PosOrderService $pos): void
     {
-        $branch = BranchScope::resolve($this->staff(), request()->query('branch'));
+        $branch = StaffBranch::current($this->staff());
         $pos->authorize($this->staff(), $branch);
         $this->branchId = $branch->id;
     }

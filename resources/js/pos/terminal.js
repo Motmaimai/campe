@@ -15,12 +15,18 @@ export function printOrder(code, kind = 'receipt') {
     const paper = store.get('campe-pos-paper', '80');
     const frame = document.createElement('iframe');
     frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-    frame.src = `/pos/orders/${encodeURIComponent(code)}/print?kind=${kind}&paper=${paper}`;
+    frame.src = `/staff/orders/${encodeURIComponent(code)}/print?kind=${kind}&paper=${paper}`;
     frame.onload = () => {
         try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch { window.open(frame.src, '_blank'); }
         setTimeout(() => frame.remove(), 60000);
     };
     document.body.appendChild(frame);
+}
+
+/* Customer-facing receipt: opens (or reuses) a separate window that can sit on a second screen. */
+export function showToCustomer(code) {
+    const w = window.open(`/staff/orders/${encodeURIComponent(code)}/display`, 'campe-customer-display', 'popup,width=1024,height=768');
+    if (!w) window.location.href = `/staff/orders/${encodeURIComponent(code)}/display`;
 }
 
 export function registerPos(Alpine) {
@@ -239,7 +245,8 @@ export function registerPos(Alpine) {
             this.stopPoll(); this.result = null; this.key = newKey();
         },
         print(kind) { if (this.result) printOrder(this.result.code, kind); },
+        display() { if (this.result) showToCustomer(this.result.code); },
     }));
 
-    Alpine.data('posPrint', () => ({ print: printOrder }));
+    Alpine.data('posPrint', () => ({ print: printOrder, display: showToCustomer }));
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Account;
 
+use App\Enums\Handover\HandoverStatus;
 use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentPurpose;
 use App\Enums\Payment\PaymentStatus;
@@ -27,6 +28,7 @@ final class ReservationController extends Controller
         $reservation = $this->owned($request, $reservation)->load([
             'branch.province', 'accommodationType', 'nightsBreakdown', 'units', 'payments.refunds', 'review',
             'orders' => fn ($q) => $q->with('items')->latest(), 'invoices' => fn ($q) => $q->latest('id'),
+            'handovers' => fn ($q) => $q->whereIn('status', [HandoverStatus::Completed, HandoverStatus::Disputed])->whereNotNull('pdf_path'),
         ]);
         $pending = $reservation->status === ReservationStatus::PendingPayment
             ? $reservation->payments->where('purpose', PaymentPurpose::Initial)->firstWhere('status', PaymentStatus::Pending)

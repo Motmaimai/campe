@@ -94,6 +94,11 @@ type are serialized; different types proceed in parallel.
 
 | Table / column | Purpose |
 |---|---|
+| `inventory_templates`, `inventory_template_items` | Checklist per accommodation type (`accommodation_unit_id` = unit-specific override). `terms` = approved wording shown in the document. |
+| `room_handovers` | One per reservation and `type` (`check_in`/`check_out`, `UNIQUE`). `status` (`HandoverStatus`), `version`, `document_hash` (SHA-256 of the frozen content), `check_in_handover_id` (check-out compares with the signed check-in snapshot), signing token hash/version/expiry, private `pdf_path` + `pdf_hash`. |
+| `room_handover_items` | Snapshot rows (name, unit, expected/actual quantity, `ItemCondition`, notes, private photo paths, `source_item_id` for check-out). Immutable once the handover leaves Draft. |
+| `room_handover_signatures` | `UNIQUE(room_handover_id, signer_role)`; signer, `SignatureMethod`, accepted `document_hash`/`version`, PNG sha256, IP, user agent, `signed_at` (UTC). Never updated. |
+| `room_inspection_incidents` | Missing/damaged/quantity findings or post-check-out reports; `IncidentStatus`; optional `stay_charge_id` once a manager approves a charge. |
 | `homepage_settings` | One row, written only by `HomepageSettingsService`: `mode` (`HomepageMode` auto/single/multi), `featured_branch_id → branches` **nullOnDelete**, hero texts/image, CTA, `featured_amenity_ids` / `featured_accommodation_type_ids` / `sections` (json), SEO title/description/image, `updated_by`. |
 | `orders.channel`, `orders.created_by` | `channel` = `online` (website) or `pos` (counter, `OrderChannel`). `created_by` = staff member who rang a POS sale; POS idempotency is `UNIQUE(created_by, idempotency_key)`. `user_id` is **nullable** (since 2026-11-19): a walk-in counter customer has no account; online orders always set it. Index `(branch_id, channel, created_at)`. |
 | `payments.tendered_amount` | Cash handed over at the POS; change = `tendered_amount − amount`. Null for every other payment. |

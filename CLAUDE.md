@@ -35,7 +35,9 @@ Three.js · MapLibre · PHPUnit 12 · MySQL (SQLite in tests).
 8. **Audit** sensitive actions through `AuditLogger`. Customer emails and
    staff Telegram messages are triggered only by `App\Events\ActivityOccurred`
    (queued, deduplicated); what a stay owes comes only from `FolioService`;
-   counter sales go only through `PosOrderService` (see `docs/POS.md`).
+   counter sales go only through `PosOrderService` (see `docs/POS.md`);
+   room handovers only through `HandoverService`. Branch Staff use `/staff`,
+   never `/admin` (see `docs/STAFF_PORTAL.md`).
 9. **No fake data presented as real:** demo seeders are guarded from
    production; the 3D demo scene is labeled as a demonstration; dashboards
    only show database-derived metrics; the sandbox payment gateway refuses

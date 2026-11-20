@@ -178,6 +178,10 @@ solely to reduce context usage.
   it from the Service (it fires after commit); email (`EmailService`) and
   Telegram (`TelegramService`) listeners queue deliveries with a unique dedupe
   key. Never call `Mail::` / Telegram directly from Services or Livewire.
+- **Branch staff never use Filament.** Operational screens go in the Staff Portal (`/staff`,
+  `routes/staff.php`, layouts `staff` / `staff-pos` / `display`) and resolve the branch with
+  `StaffBranch::current()`. Handovers change only through `HandoverService` (frozen, hashed,
+  immutable once sent for signature); never write handover rows directly.
 - **The homepage layout is decided only by `HomepageService::resolve()`** (Auto/Single/Multi over
   public branches). Never hardcode a branch id; the single-branch homepage reuses `StaySearch`
   for booking — do not add a second availability/pricing path.

@@ -56,6 +56,9 @@
         <p x-show="error" x-text="error" class="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800" role="alert"></p>
 
         <div class="mt-auto grid gap-2 pt-6">
+            <button type="button" @click="display()" class="flex h-11 items-center justify-center gap-1.5 rounded-md text-sm font-medium ring-1 ring-forest-900/15 hover:bg-ivory-100">
+                <x-heroicon-o-tv class="h-4.5 w-4.5" /> Hiển thị cho khách
+            </button>
             <div x-show="result.paid" class="grid grid-cols-2 gap-2">
                 <button type="button" @click="print('receipt')" class="flex h-11 items-center justify-center gap-1.5 rounded-md bg-ivory-100 text-sm font-medium hover:bg-ivory-200"><x-heroicon-o-printer class="h-4.5 w-4.5" /> In hóa đơn</button>
                 <button type="button" @click="print('kitchen')" class="flex h-11 items-center justify-center gap-1.5 rounded-md bg-ivory-100 text-sm font-medium hover:bg-ivory-200"><x-heroicon-o-clipboard-document-list class="h-4.5 w-4.5" /> Phiếu pha chế</button>

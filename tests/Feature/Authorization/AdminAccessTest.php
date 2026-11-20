@@ -55,7 +55,8 @@ final class AdminAccessTest extends TestCase
     {
         $this->actingAs(User::factory()->superAdmin()->create())->get('/admin')->assertOk()->assertSee('Tổng quan hệ thống Campe');
         $this->actingAs(User::factory()->branchAdmin($this->branchA)->create())->get('/admin')->assertOk()->assertSee('Campe Alpha');
-        $this->actingAs(User::factory()->staff($this->branchA)->create())->get('/admin')->assertOk()->assertSee('Campe Alpha');
+        // Branch staff work in the Staff Operations Portal, never in Filament.
+        $this->actingAs(User::factory()->staff($this->branchA)->create())->get('/admin')->assertForbidden();
     }
 
     /** @return array<string, array{string, int}> */
@@ -78,12 +79,12 @@ final class AdminAccessTest extends TestCase
         $this->actingAs(User::factory()->staff($this->branchA)->create())->get($url)->assertStatus($status);
     }
 
-    public function test_staff_can_open_operational_pages(): void
+    public function test_staff_cannot_open_even_operational_admin_pages(): void
     {
         $staff = User::factory()->staff($this->branchA)->create();
 
-        $this->actingAs($staff)->get('/admin/orders')->assertOk();
-        $this->actingAs($staff)->get('/admin/reservations')->assertOk();
+        $this->actingAs($staff)->get('/admin/orders')->assertForbidden();
+        $this->actingAs($staff)->get('/admin/reservations')->assertForbidden();
     }
 
     public function test_branch_admin_cannot_open_global_pages(): void
@@ -112,7 +113,7 @@ final class AdminAccessTest extends TestCase
 
     public function test_url_tampering_on_operational_records_returns_404(): void
     {
-        $staffA = User::factory()->staff($this->branchA)->create();
+        $staffA = User::factory()->branchAdmin($this->branchA)->create();
         $orderB = Order::factory()->create(['branch_id' => $this->branchB->id]);
         $reservationB = $this->book($this->accommodationType($this->branchB), $this->stay(5, 1));
 
@@ -123,7 +124,7 @@ final class AdminAccessTest extends TestCase
 
     public function test_forged_livewire_action_on_another_branch_order_is_rejected(): void
     {
-        $staffA = User::factory()->staff($this->branchA)->create();
+        $staffA = User::factory()->branchAdmin($this->branchA)->create();
         $orderA = Order::factory()->create(['branch_id' => $this->branchA->id]);
         $orderB = Order::factory()->create(['branch_id' => $this->branchB->id]);
         $this->actingAs($staffA);

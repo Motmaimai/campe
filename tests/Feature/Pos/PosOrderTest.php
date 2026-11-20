@@ -277,9 +277,14 @@ final class PosOrderTest extends TestCase
         $other = $this->branch();
         $staff = User::factory()->staff($this->shop)->create();
 
-        $this->actingAs($staff)->get(route('pos.terminal', ['branch' => $other->id]))->assertForbidden();
-        $this->actingAs($staff)->get(route('pos.terminal'))->assertOk()->assertSee('Campe');
-        $this->actingAs($this->customer())->get(route('pos.terminal'))->assertForbidden();
+        $this->actingAs($staff)->get(route('staff.pos', ['branch' => $other->id]))->assertForbidden();
+        $this->actingAs($staff)->get(route('staff.pos'))->assertOk()->assertSee('Campe')->assertSeeLivewire(PosTerminal::class);
+        $this->actingAs($this->customer())->get(route('staff.pos'))->assertForbidden();
+
+        // Legacy URLs: GET-only permanent redirects that keep the query; the target still enforces access.
+        $this->actingAs($staff)->get('/pos?branch='.$other->id)->assertStatus(301)->assertRedirect(route('staff.pos', ['branch' => $other->id]));
+        $this->actingAs($staff)->get('/pos/orders')->assertRedirect(route('staff.orders'));
+        $this->actingAs($staff)->post('/pos')->assertStatus(405);
     }
 
     public function test_print_and_order_detail_are_branch_scoped(): void
@@ -287,12 +292,12 @@ final class PosOrderTest extends TestCase
         $order = $this->checkout();
         $otherStaff = User::factory()->staff($this->branch())->create();
 
-        $this->actingAs($otherStaff)->get(route('pos.print', $order))->assertForbidden();
+        $this->actingAs($otherStaff)->get(route('staff.orders.print', $order))->assertForbidden();
         $this->actingAs(User::factory()->staff($this->shop)->create())
-            ->get(route('pos.print', [$order, 'kind' => 'receipt', 'paper' => '58']))
+            ->get(route('staff.orders.print', [$order, 'kind' => 'receipt', 'paper' => '58']))
             ->assertOk()->assertSee($order->code)->assertSee('ĐÃ THANH TOÁN')->assertSee('Tiền thối');
         $this->actingAs(User::factory()->staff($this->shop)->create())
-            ->get(route('pos.print', [$order, 'kind' => 'kitchen']))
+            ->get(route('staff.orders.print', [$order, 'kind' => 'kitchen']))
             ->assertOk()->assertSee('PHIẾU PHA CHẾ')->assertSee('ít đá');
     }
 
@@ -390,6 +395,11 @@ final class PosOrderTest extends TestCase
             ->call('select', $mine->code)
             ->assertSee('Phiếu pha chế');
 
-        $this->actingAs($staff)->get(route('pos.orders', ['branch' => $otherBranch->id]))->assertForbidden();
+        $this->actingAs($staff)->get(route('staff.orders', ['branch' => $otherBranch->id]))->assertForbidden();
+
+        // Customer-facing receipt: only this order's lines, no admin chrome, branch-checked.
+        $this->actingAs($staff)->get(route('staff.orders.display', $mine))->assertOk()
+            ->assertSee($mine->code)->assertSee('Tổng thanh toán')->assertSee('Đã thanh toán')->assertDontSee('Đăng xuất');
+        $this->actingAs(User::factory()->staff($otherBranch)->create())->get(route('staff.orders.display', $mine))->assertForbidden();
     }
 }

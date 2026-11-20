@@ -25,9 +25,11 @@ final class SessionController extends Controller
 
         $user = $request->user();
 
-        return $user->role->canAccessAdmin()
-            ? redirect()->intended('/admin')
-            : redirect()->intended(route('account'));
+        return match (true) {
+            $user->role->canAccessAdmin() => redirect()->intended('/admin'),
+            $user->role->canAccessStaff() => redirect()->intended(route('staff.dashboard')),
+            default => redirect()->intended(route('account')),
+        };
     }
 
     public function destroy(Request $request): RedirectResponse

@@ -129,6 +129,10 @@ Telegram), `docs/PAYMENT_VIETQR.md` (VietQR, partial payments, invoices),
 `docs/EMAIL_SYSTEM.md`, `docs/TELEGRAM_INTEGRATION.md`,
 `docs/MOBILE_FIRST_UX.md`, `docs/VIETNAMESE_LOCALIZATION.md`, `docs/POS.md` (counter POS).
 
+**Staff Operations Portal** (`/staff`, see `docs/STAFF_PORTAL.md`): branch staff work here — dashboard, the
+existing POS (`/staff/pos`), orders, reservations, digital check-in/check-out handover with online signatures,
+receipts and operational reports. `/admin` is for Branch Admins and Super Admins only.
+
 **Homepage mode** (Admin → Hệ thống → *Cấu hình trang chủ*): *Tự động* (1 public branch → one-branch
 homepage with booking, ≥2 → multi-branch listing, 0 → empty state), *Một cơ sở* (featured branch),
 *Nhiều cơ sở*. Hero, CTA, featured stays/amenities, section visibility and SEO are set there.

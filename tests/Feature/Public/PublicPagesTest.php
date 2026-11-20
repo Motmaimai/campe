@@ -236,7 +236,7 @@ final class PublicPagesTest extends TestCase
         $this->assertSame(UserRole::Customer, User::query()->where('email', 'x@example.com')->sole()->role);
     }
 
-    public function test_login_is_rate_limited_and_staff_land_in_admin(): void
+    public function test_login_is_rate_limited_and_each_role_lands_in_its_area(): void
     {
         for ($i = 0; $i < 5; $i++) {
             $this->post('/login', ['email' => 'super@campe.test', 'password' => 'wrong']);
@@ -244,6 +244,8 @@ final class PublicPagesTest extends TestCase
         $this->post('/login', ['email' => 'super@campe.test', 'password' => 'password'])->assertStatus(429);
 
         $this->app['cache']->store()->clear();
-        $this->post('/login', ['email' => 'staff.dalat@campe.test', 'password' => 'password'])->assertRedirect('/admin');
+        $this->post('/login', ['email' => 'staff.dalat@campe.test', 'password' => 'password'])->assertRedirect(route('staff.dashboard'));
+        $this->post('/logout');
+        $this->post('/login', ['email' => 'admin.dalat@campe.test', 'password' => 'password'])->assertRedirect('/admin');
     }
 }

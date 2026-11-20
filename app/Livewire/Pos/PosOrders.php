@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\Pos\PosOrderService;
 use App\Support\BranchScope;
+use App\Support\StaffBranch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -24,7 +25,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /** POS order history: recent / in progress / completed / cancelled, detail, reprint, cancel. */
-#[Layout('components.layouts.pos', ['title' => 'Lịch sử đơn'])]
+#[Layout('components.layouts.staff', ['title' => 'Đơn hàng'])]
 final class PosOrders extends Component
 {
     use WithPagination;
@@ -58,7 +59,7 @@ final class PosOrders extends Component
 
     public function mount(PosOrderService $pos): void
     {
-        $branch = BranchScope::resolve($this->user(), request()->query('branch'));
+        $branch = StaffBranch::current($this->user());
         $pos->authorize($this->user(), $branch);
         $this->branchId = $branch->id;
 
@@ -116,7 +117,6 @@ final class PosOrders extends Component
 
         return view('livewire.pos.pos-orders', [
             'branch' => $branch,
-            'branches' => BranchScope::isSingleBranch($user) ? [] : BranchScope::options($user),
             'orders' => $orders,
             'detail' => $detail,
             'staffOptions' => User::query()->whereHas('branches', fn ($q) => $q->whereKey($branch->id))->orderBy('name')->pluck('name', 'id'),

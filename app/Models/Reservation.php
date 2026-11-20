@@ -89,6 +89,18 @@ class Reservation extends Model
     }
 
     /** @return MorphMany<Payment, $this> */
+    /** @return HasMany<RoomHandover, $this> */
+    public function handovers(): HasMany
+    {
+        return $this->hasMany(RoomHandover::class);
+    }
+
+    /** @return HasMany<RoomInspectionIncident, $this> */
+    public function incidents(): HasMany
+    {
+        return $this->hasMany(RoomInspectionIncident::class)->latest('id');
+    }
+
     public function payments(): MorphMany
     {
         return $this->morphMany(Payment::class, 'payable')->latest('id');

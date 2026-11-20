@@ -226,6 +226,13 @@
                             </ul>
                         </details>
                     @endif
+                    @if ($reservation->handovers->isNotEmpty())
+                        <ul class="mt-3 grid gap-1.5 text-sm">
+                            @foreach ($reservation->handovers as $handover)
+                                <li><a href="{{ route('handover.pdf', $handover) }}" class="inline-flex items-center gap-1.5 font-medium text-forest-700 hover:underline"><x-heroicon-m-arrow-down-tray class="h-4 w-4" /> {{ __('Biên bản') }}: {{ $handover->type->getLabel() }}</a></li>
+                            @endforeach
+                        </ul>
+                    @endif
                 </section>
             @endif
 

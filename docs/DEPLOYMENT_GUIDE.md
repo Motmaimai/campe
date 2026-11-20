@@ -18,6 +18,7 @@ php artisan optimize
 - Migration của đợt này **chỉ thêm** bảng/cột: `payment_settings` (+ `branch_id`), `orders.reservation_id`, cột nhận/trả phòng trên `reservations`, `payments.purpose`, `stay_charges`, `invoices`, `email_templates`, `email_logs`, `telegram_channels`, `telegram_messages`.
 - Đợt POS (2026-11-19): thêm `orders.channel`, `orders.created_by`, `payments.tendered_amount`; nới `orders.user_id` thành NULL được (không xóa dữ liệu). Máy quầy cần máy in nhiệt cài làm máy in của trình duyệt (khổ 58/80 mm, lề 0).
 - Đợt trang chủ động (2026-11-20): thêm bảng `homepage_settings` (không sửa bảng cũ). Mặc định *Tự động* → site đang có ≥2 cơ sở công khai giữ nguyên trang chủ hiện tại.
+- Đợt Staff Portal (2026-11-21): thêm bảng `inventory_templates(_items)`, `room_handovers`, `room_handover_items`, `room_handover_signatures`, `room_inspection_incidents` (chỉ thêm). Nhân viên chi nhánh đăng nhập ở `/login` và vào `/staff`; `/admin` chỉ dành cho quản lý. Ảnh/chữ ký/PDF biên bản lưu ở `storage/app/private` — cần sao lưu thư mục này.
 - Giữ nguyên `APP_KEY`: cấu hình thanh toán và Bot Token được mã hóa bằng khóa này.
 
 ## Biến môi trường chính

@@ -11,6 +11,7 @@ import { registerCarousel, registerGuestPicker, registerSelect } from './ui/sele
 import { registerDateRange } from './ui/date-range.js';
 import { registerPaymentHelpers } from './ui/payment.js';
 import { registerPos } from './pos/terminal.js';
+import { registerSignaturePad } from './ui/signature.js';
 
 registerMapComponent(Alpine);
 registerExperienceComponent(Alpine);
@@ -20,6 +21,7 @@ registerCarousel(Alpine);
 registerDateRange(Alpine);
 registerPaymentHelpers(Alpine);
 registerPos(Alpine);
+registerSignaturePad(Alpine);
 
 /* Header that becomes solid after scrolling past the hero. */
 Alpine.data('siteHeader', () => ({

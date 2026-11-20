@@ -52,6 +52,11 @@ với Backend + Database thật. Trạng thái: ✅ xong · 🟡 đang làm · �
 - Bảng mới `homepage_settings`; `HomepageSettingsService`, `HomepageService` (resolver); Filament *Cấu hình trang chủ*.
 - Trang chủ một cơ sở dùng chung booking engine (`StaySearch`). Chi tiết `docs/HOMEPAGE.md`, kế hoạch `docs/plans/dynamic-homepage.md`.
 
+## GĐ10 – Staff Portal & biên bản bàn giao điện tử ✅
+- Branch Staff bị chặn khỏi `/admin`; Cổng vận hành `/staff` (tổng quan, POS, đơn, đặt chỗ, nhận/trả phòng, hóa đơn, báo cáo).
+- POS hiện có chuyển sang `/staff/pos` (không viết lại); hóa đơn cho khách xem.
+- Mẫu kiểm kê (Filament), biên bản nhận/trả phòng có ký điện tử, PDF, so sánh, bất thường/tranh chấp. Chi tiết `docs/STAFF_PORTAL.md`.
+
 ## GĐ6–7 – Kiểm thử & bàn giao ✅
 - Feature/Unit test cho từng nghiệp vụ; chạy SQLite + MariaDB.
 - Playwright 7 viewport; tài liệu `VIETNAMESE_LOCALIZATION`, `MOBILE_FIRST_UX`, `PAYMENT_VIETQR`,

@@ -55,6 +55,14 @@ return [
         ],
     ],
 
+    'handover' => [
+        // Shown on every handover when the template has no approved terms of its own.
+        // Neutral statement of fact only: no damage or compensation clauses.
+        'default_terms' => 'Hai bên đã cùng kiểm tra số lượng và tình trạng các tài sản liệt kê trong biên bản này tại thời điểm bàn giao. Biên bản ghi nhận hiện trạng; mọi chi phí phát sinh (nếu có) chỉ được áp dụng theo nội quy đã công bố của điểm đến và phải được quản lý phê duyệt.',
+        'signing_link_minutes' => (int) env('CAMPE_HANDOVER_LINK_MINUTES', 30),
+        'max_photos_per_item' => 4,
+    ],
+
     'orders' => [
         'max_lines' => 30,
         'max_line_quantity' => 20,

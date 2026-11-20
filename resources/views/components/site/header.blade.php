@@ -34,6 +34,8 @@
             @auth
                 @if (auth()->user()->role->canAccessAdmin())
                     <a href="{{ url('/admin') }}" class="rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">{{ __('Quản trị') }}</a>
+                @elseif (auth()->user()->role->canAccessStaff())
+                    <a href="{{ route('staff.dashboard') }}" class="rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">{{ __('Vận hành') }}</a>
                 @endif
                 <a href="{{ route('account') }}" class="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">
                     <x-heroicon-o-user-circle class="h-5 w-5" /> {{ __('Chuyến đi của tôi') }}

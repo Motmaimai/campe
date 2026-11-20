@@ -305,6 +305,29 @@ final class ReservationService
     }
 
     /**
+     * Before a check-in handover: make sure units are assigned (same automatic
+     * assignment checkIn() does) so the inventory can be listed per unit.
+     */
+    public function prepareForCheckIn(User $actor, Reservation $reservation): Reservation
+    {
+        $this->authorizeOperation($actor, $reservation, Permission::ReservationsCheckIn);
+
+        return DB::transaction(function () use ($reservation): Reservation {
+            $reservation = Reservation::query()->with(['accommodationType', 'units'])->lockForUpdate()->findOrFail($reservation->id);
+
+            if ($reservation->status !== ReservationStatus::Confirmed) {
+                throw new InvalidStateTransition('Chỉ lập biên bản nhận phòng cho đặt chỗ đã xác nhận.');
+            }
+
+            if ($reservation->units->isEmpty()) {
+                $this->autoAssignUnits($reservation);
+            }
+
+            return $reservation->load('units');
+        });
+    }
+
+    /**
      * Staff complete check-out. The folio (room + orders charged to the stay)
      * must be settled first; only someone allowed to record payments may
      * check a guest out with money still owed (e.g. a company that pays later),

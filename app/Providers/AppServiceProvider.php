@@ -10,6 +10,7 @@ use App\Models\BranchMenuItem;
 use App\Models\BranchScene;
 use App\Models\HeroBanner;
 use App\Models\HomepageSetting;
+use App\Models\InventoryTemplate;
 use App\Models\Invoice;
 use App\Models\MenuCategory;
 use App\Models\ModifierGroup;
@@ -21,6 +22,8 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Reservation;
 use App\Models\Review;
+use App\Models\RoomHandover;
+use App\Models\RoomInspectionIncident;
 use App\Models\StayCharge;
 use App\Models\TelegramChannel;
 use App\Models\User;
@@ -29,6 +32,7 @@ use App\Services\Content\HomepageSettingsService;
 use App\Services\Payment\PaymentSettingsService;
 use App\Services\Pos\PosMenuService;
 use App\View\Composers\FooterComposer;
+use App\View\Composers\StaffLayoutComposer;
 use Filament\Forms\Components\Field;
 use Filament\Infolists\Components\Entry;
 use Filament\Tables\Columns\Column;
@@ -83,6 +87,9 @@ class AppServiceProvider extends ServiceProvider
             'branch_scene' => BranchScene::class,
             'hero_banner' => HeroBanner::class,
             'homepage_setting' => HomepageSetting::class,
+            'inventory_template' => InventoryTemplate::class,
+            'room_handover' => RoomHandover::class,
+            'room_inspection_incident' => RoomInspectionIncident::class,
             'payment_setting' => PaymentSetting::class,
             'invoice' => Invoice::class,
             'stay_charge' => StayCharge::class,
@@ -94,6 +101,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureRateLimiting();
 
         View::composer('components.site.footer', FooterComposer::class);
+        View::composer(['components.layouts.staff', 'components.layouts.staff-pos'], StaffLayoutComposer::class);
     }
 
     private function configureRateLimiting(): void

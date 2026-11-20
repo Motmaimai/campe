@@ -6,7 +6,7 @@
         'canConfirm' => $canConfirmTransfer,
     ]))" class="flex h-dvh flex-col">
 
-    @include('livewire.pos.partials.header', ['branch' => $branch, 'branches' => $branches, 'active' => 'sell'])
+    @include('livewire.pos.partials.header', ['branch' => $branch, 'branches' => $branches])
 
     <div class="flex min-h-0 flex-1">
         {{-- ============ MENU ============ --}}

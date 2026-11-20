@@ -32,6 +32,10 @@ enum Permission: string
     case PosOperate = 'pos.operate';
     /** Give a discount on a POS sale (reason required, audited). */
     case PosDiscount = 'pos.discount';
+    /** Manage room inventory templates (what is checked at handover) and their approved terms. */
+    case InventoryManage = 'inventory.manage';
+    /** Resolve handover incidents and disputes: approve a charge, close without charge, complete without the guest. */
+    case HandoverResolve = 'handover.resolve';
     case RefundsCreate = 'refunds.create';
     case ReviewsModerate = 'reviews.moderate';
     case ReportsBranch = 'reports.branch';

@@ -16,6 +16,16 @@ enforces the *single-branch* rule (config `campe.staff.single_branch`,
 default `true`): assigning a branch admin/staff to a branch replaces any
 previous membership, inside a transaction, and is audited.
 
+## Admin vs Staff portal (2026-11-21)
+
+| Area | Super Admin | Branch Admin | Branch Staff | Customer |
+|---|:-:|:-:|:-:|:-:|
+| `/admin` (Filament) — `UserRole::canAccessAdmin()` | ✔ | ✔ | **403** | 403 |
+| `/staff` (Staff Operations Portal) — middleware `staff` (`canAccessStaff()`, active, has a branch) | ✔ | ✔ | ✔ | 403 |
+
+Each `/staff` screen still checks its own permission and the branch (`StaffBranch` → `BranchScope::resolve`);
+another branch's reservation/handover/order is a 404 (no IDOR). Login sends each role to its area.
+
 ## Permission matrix
 
 Permissions are an enum (`App\Enums\User\Permission`). The mapping from role
@@ -42,6 +52,8 @@ to permissions is defined once in `UserRole::permissions()`. Policies call
 | `payments.record_offline` — record cash/bank transfer/VietQR transfer received | ✔ | own | |
 | `pos.operate` — ring up counter sales at the POS, take cash for them, print, advance/cancel unpaid POS orders | ✔ | own | own |
 | `pos.discount` — discount a POS sale (reason required, audited) | ✔ | own | |
+| `inventory.manage` — room inventory templates and their approved terms | ✔ | own | |
+| `handover.resolve` — approve incident charges, close without charge, record a guest as absent | ✔ | own | |
 | `refunds.create` | ✔ | own | |
 | `reviews.moderate` | ✔ | own | |
 | `reports.branch` | ✔ | own | |
@@ -102,6 +114,8 @@ from staff in the admin UI.
 | Audit | Branch create/update/status, user role/branch changes, offline payments, refunds, reservation/order cancellations by staff. |
 
 | POS (counter sales) | Branch from `BranchScope::resolve` (locked on the component, re-checked each request); submitted `branch_id` is ignored. Server reprices every line and refuses a total that changed since display. Cash below the total is refused (no debt mechanism). Opening a VietQR code never marks it paid; manual confirmation needs `payments.record_offline` and is audited. Cancelling a paid POS order needs `refunds.create` and records the refund first. See `docs/POS.md`. |
+
+| Digital handover | Content frozen when sent for signature (SHA-256 `document_hash`, version); items/signatures immutable at model level. Guest signs either on the staff device (staff confirm ID document) or via an expiring (30 min), single-use, version-bound token in a signed URL; replays and old versions are refused. Staff sign last. No signature is ever recorded for a guest who refused or was absent (`handover.resolve`). Files (signatures, photos, PDF) on the private `local` disk, served only after branch/owner checks. Incidents are never charged automatically; charges go through `StayChargeService` with `handover.resolve`. |
 
 ## Testing obligations
 Every new resource, policy or Service method that touches branch-scoped data

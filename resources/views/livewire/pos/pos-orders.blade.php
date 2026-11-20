@@ -9,8 +9,7 @@
         default => 'bg-red-50 text-red-700',
     };
 @endphp
-<div x-data="posPrint" class="flex h-dvh flex-col">
-    @include('livewire.pos.partials.header', ['branch' => $branch, 'branches' => $branches, 'active' => 'orders'])
+<div x-data="posPrint" class="flex h-[calc(100dvh-3.5rem)] flex-col">
 
     <div class="flex min-h-0 flex-1">
         {{-- ============ LIST ============ --}}
@@ -154,6 +153,9 @@
                             Chuyển sang: {{ $next->getLabel() }}
                         </button>
                     @endif
+                    <button type="button" @click="display('{{ $detail->code }}')" class="flex h-10 w-full items-center justify-center gap-1.5 rounded-md text-sm font-medium ring-1 ring-forest-900/15 hover:bg-ivory-100">
+                        <x-heroicon-o-tv class="h-4.5 w-4.5" /> Hiển thị cho khách
+                    </button>
                     <div class="grid grid-cols-2 gap-2">
                         <button type="button" @click="print('{{ $detail->code }}', 'receipt')" class="flex h-10 items-center justify-center gap-1.5 rounded-md bg-ivory-100 text-sm font-medium hover:bg-ivory-200"><x-heroicon-o-printer class="h-4.5 w-4.5" /> In lại hóa đơn</button>
                         <button type="button" @click="print('{{ $detail->code }}', 'kitchen')" class="flex h-10 items-center justify-center gap-1.5 rounded-md bg-ivory-100 text-sm font-medium hover:bg-ivory-200"><x-heroicon-o-clipboard-document-list class="h-4.5 w-4.5" /> Phiếu pha chế</button>

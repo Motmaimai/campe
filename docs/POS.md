@@ -1,7 +1,9 @@
 # POS bán hàng tại quầy
 
-Màn hình bán hàng cho nhân viên quầy cà phê của từng chi nhánh: `/pos` (bán hàng), `/pos/orders` (lịch sử đơn),
-`/pos/orders/{mã}/print` (in nhiệt 58/80 mm). Vào từ Admin → **Bán hàng (POS)**.
+Màn hình bán hàng cho nhân viên quầy cà phê của từng chi nhánh, nằm trong **Staff Portal**:
+`/staff/pos` (bán hàng), `/staff/orders` (lịch sử/xử lý đơn), `/staff/orders/{mã}/print` (in nhiệt 58/80 mm),
+`/staff/orders/{mã}/display` (hóa đơn cho khách xem, toàn màn hình / màn hình thứ hai).
+URL cũ `/pos`, `/pos/orders`, `/pos/orders/{mã}/print` chuyển hướng 301 (chỉ GET, giữ query) — xem `docs/STAFF_PORTAL.md`.
 
 ## Kiến trúc (tái sử dụng, không bảng/model trùng)
 
@@ -53,7 +55,7 @@ Super Admin chọn chi nhánh trên thanh đầu.
 
 ## In
 
-`/pos/orders/{mã}/print?kind=receipt|kitchen&paper=58|80` — `@page size: 58mm/80mm`, in bằng hộp thoại của trình duyệt
+`/staff/orders/{mã}/print?kind=receipt|kitchen&paper=58|80` — `@page size: 58mm/80mm`, in bằng hộp thoại của trình duyệt
 qua iframe ẩn. Hóa đơn tự in sau khi thanh toán xong; phiếu pha chế in bằng nút. Khổ giấy lưu theo máy (localStorage).
 Phiếu là **phiếu thu nội bộ**, không phải hóa đơn GTGT.
 
@@ -64,7 +66,7 @@ Quản lý ca/két tiền, tồn kho nguyên liệu, máy in ESC/POS trực ti�
 
 ## Hướng dẫn nhanh cho nhân viên
 
-1. Admin → **Bán hàng (POS)** (hoặc mở `/pos`).
+1. Đăng nhập → **Cổng vận hành** → **Bán hàng (POS)** (`/staff/pos`).
 2. Chạm món: món không có tùy chọn bắt buộc được thêm ngay; món có size/topping mở bảng chọn. Nút **Tùy chỉnh** ở góc thẻ để thêm ghi chú/topping cho món thêm nhanh. Phím `/` để tìm.
 3. Trong giỏ: +/− số lượng, bút chì để ghi chú, thùng rác để xóa.
 4. Chọn **Mang đi / Dùng tại quầy / Dùng tại chỗ** (nhập số bàn/khu vực).

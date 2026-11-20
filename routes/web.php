@@ -3,14 +3,11 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\PaymentWebhookController;
-use App\Http\Controllers\Pos\PosPrintController;
 use App\Http\Controllers\Public\BranchController;
 use App\Http\Controllers\Public\DestinationController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\SearchController;
 use App\Http\Controllers\Public\SitemapController;
-use App\Livewire\Pos\PosOrders;
-use App\Livewire\Pos\PosTerminal;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -37,11 +34,4 @@ Route::post('/payments/webhooks/{gateway}', PaymentWebhookController::class)
 require __DIR__.'/booking.php';
 require __DIR__.'/auth.php';
 
-/*
-| Branch POS (counter sales) — staff only; every action re-checks pos.operate + branch.
-*/
-Route::middleware(['auth', 'throttle:120,1'])->prefix('pos')->name('pos.')->group(function (): void {
-    Route::get('/', PosTerminal::class)->name('terminal');
-    Route::get('/orders', PosOrders::class)->name('orders');
-    Route::get('/orders/{order:code}/print', PosPrintController::class)->name('print');
-});
+require __DIR__.'/staff.php';

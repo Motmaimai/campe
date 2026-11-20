@@ -1,0 +1,181 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Livewire\Staff;
+
+use App\Enums\Handover\HandoverStatus;
+use App\Enums\Handover\HandoverType;
+use App\Enums\Reservation\ReservationStatus;
+use App\Enums\User\Permission;
+use App\Exceptions\Domain\DomainException;
+use App\Models\Reservation;
+use App\Models\RoomHandover;
+use App\Models\RoomInspectionIncident;
+use App\Models\User;
+use App\Services\Handover\HandoverService;
+use App\Services\Handover\IncidentService;
+use App\Services\Reservation\ReservationService;
+use App\Services\Stay\FolioService;
+use App\Support\Money;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+/** One reservation at the desk: stay facts, folio, handovers, incidents and the actions allowed. */
+#[Layout('components.layouts.staff', ['title' => 'Chi tiết đặt chỗ'])]
+final class ReservationDetail extends Component
+{
+    #[Locked]
+    public int $reservationId;
+
+    public ?string $flash = null;
+
+    public ?string $failure = null;
+
+    /** @var array<int, string> incident id => note */
+    public array $notes = [];
+
+    /** @var array<int, string> incident id => amount (whole đồng) */
+    public array $amounts = [];
+
+    public string $reportItem = '';
+
+    public string $reportNote = '';
+
+    public function mount(Reservation $reservation): void
+    {
+        // IDOR: another branch's reservation is simply not found.
+        abort_unless($this->user()->hasPermission(Permission::ReservationsView) && $this->user()->canAccessBranch($reservation->branch_id), 404);
+        $this->reservationId = $reservation->id;
+    }
+
+    public function startCheckIn(HandoverService $handovers): void
+    {
+        $this->run(fn () => $this->redirectRoute('staff.handovers.show', $handovers->startCheckIn($this->user(), $this->reservation())));
+    }
+
+    public function startCheckOut(HandoverService $handovers): void
+    {
+        $this->run(fn () => $this->redirectRoute('staff.handovers.show', $handovers->startCheckOut($this->user(), $this->reservation())));
+    }
+
+    /** Only when no inventory template covers the stay (nothing to hand over). */
+    public function checkInWithoutHandover(ReservationService $reservations, HandoverService $handovers): void
+    {
+        $this->run(function () use ($reservations, $handovers): void {
+            $reservation = $this->reservation();
+            if ($handovers->hasTemplateFor($reservation)) {
+                throw new AuthorizationException('Chỗ ở này có mẫu kiểm kê: hãy lập biên bản nhận phòng.');
+            }
+            $reservations->checkIn($this->user(), $reservation);
+            $this->flash = 'Đã nhận phòng.';
+        });
+    }
+
+    public function checkOut(ReservationService $reservations): void
+    {
+        $this->run(function () use ($reservations): void {
+            $reservation = $this->reservation();
+            $signedIn = $reservation->handovers()->where('type', HandoverType::CheckIn)->where('status', HandoverStatus::Completed)->exists();
+            $outDone = $reservation->handovers()->where('type', HandoverType::CheckOut)->whereIn('status', [HandoverStatus::Completed, HandoverStatus::Disputed])->exists();
+
+            if ($signedIn && ! $outDone) {
+                throw new AuthorizationException('Cần hoàn tất biên bản kiểm tra trả phòng trước.');
+            }
+
+            $reservations->checkOut($this->user(), $reservation);
+            $this->flash = 'Đã trả phòng.';
+        });
+    }
+
+    public function retryHandover(int $handoverId, HandoverService $handovers): void
+    {
+        $this->run(function () use ($handoverId, $handovers): void {
+            $handover = RoomHandover::query()->where('reservation_id', $this->reservationId)->findOrFail($handoverId);
+            $notice = $handovers->applyToReservation($this->user(), $handover);
+            $notice ? $this->failure = $notice : $this->flash = 'Đã cập nhật trạng thái đặt chỗ.';
+        });
+    }
+
+    public function resolveNoCharge(int $incidentId, IncidentService $incidents): void
+    {
+        $this->run(function () use ($incidentId, $incidents): void {
+            $incidents->resolveWithoutCharge($this->user(), $this->incident($incidentId), (string) ($this->notes[$incidentId] ?? ''));
+            $this->flash = 'Đã đóng bất thường, không tính phí.';
+        });
+    }
+
+    public function charge(int $incidentId, IncidentService $incidents): void
+    {
+        $this->run(function () use ($incidentId, $incidents): void {
+            $amount = (int) preg_replace('/\D/', '', (string) ($this->amounts[$incidentId] ?? ''));
+            $incidents->charge($this->user(), $this->incident($incidentId), Money::of($amount), (string) ($this->notes[$incidentId] ?? ''));
+            $this->flash = 'Đã ghi phí bồi thường vào folio.';
+        });
+    }
+
+    public function reportAfterCheckout(IncidentService $incidents): void
+    {
+        $this->run(function () use ($incidents): void {
+            $incidents->reportAfterCheckout($this->user(), $this->reservation(), $this->reportItem, $this->reportNote);
+            $this->reset('reportItem', 'reportNote');
+            $this->flash = 'Đã ghi nhận sự cố để quản lý xem xét.';
+        });
+    }
+
+    public function render(FolioService $folios, HandoverService $handovers): View
+    {
+        $reservation = $this->reservation()->load([
+            'units:accommodation_units.id,name', 'accommodationType:id,name', 'branch:id,name,timezone',
+            'payments' => fn ($q) => $q->latest('id'),
+            'handovers.signatures', 'incidents.reportedBy:id,name',
+        ]);
+        $user = $this->user();
+        $checkIn = $reservation->handovers->firstWhere('type', HandoverType::CheckIn);
+        $checkOut = $reservation->handovers->firstWhere('type', HandoverType::CheckOut);
+
+        return view('livewire.staff.reservation-detail', [
+            'r' => $reservation,
+            'folio' => in_array($reservation->status, [ReservationStatus::Confirmed, ReservationStatus::CheckedIn, ReservationStatus::CheckedOut], true) ? $folios->for($reservation) : null,
+            'checkInHandover' => $checkIn,
+            'checkOutHandover' => $checkOut,
+            'needsHandover' => $reservation->status === ReservationStatus::Confirmed && $handovers->hasTemplateFor($reservation),
+            'canOperate' => $user->hasPermission(Permission::ReservationsCheckIn),
+            'canResolve' => $user->hasPermission(Permission::HandoverResolve),
+            'isToday' => $reservation->check_in->lte($reservation->branch->today()),
+        ])->title($reservation->code.' · '.$reservation->guest_name);
+    }
+
+    private function run(\Closure $action): void
+    {
+        $this->flash = $this->failure = null;
+
+        try {
+            $action();
+        } catch (DomainException|AuthorizationException $e) {
+            $this->failure = __($e->getMessage());
+        }
+    }
+
+    private function incident(int $id): RoomInspectionIncident
+    {
+        return RoomInspectionIncident::query()->where('reservation_id', $this->reservationId)->findOrFail($id);
+    }
+
+    private function reservation(): Reservation
+    {
+        $reservation = Reservation::query()->findOrFail($this->reservationId);
+        abort_unless($this->user()->canAccessBranch($reservation->branch_id), 404);
+
+        return $reservation;
+    }
+
+    private function user(): User
+    {
+        /** @var User */
+        return auth()->user();
+    }
+}

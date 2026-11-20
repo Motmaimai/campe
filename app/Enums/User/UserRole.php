@@ -38,6 +38,8 @@ enum UserRole: string implements HasColor, HasLabel
                 Permission::PaymentsRecordOffline,
                 Permission::PosOperate,
                 Permission::PosDiscount,
+                Permission::InventoryManage,
+                Permission::HandoverResolve,
                 Permission::RefundsCreate,
                 Permission::ReviewsModerate,
                 Permission::ReportsBranch,
@@ -64,9 +66,16 @@ enum UserRole: string implements HasColor, HasLabel
         return in_array($this, [self::BranchAdmin, self::BranchStaff], true);
     }
 
+    /** Filament /admin: management roles only. Branch staff work in /staff. */
     public function canAccessAdmin(): bool
     {
-        return $this !== self::Customer;
+        return in_array($this, [self::SuperAdmin, self::BranchAdmin], true);
+    }
+
+    /** Staff Operations Portal (/staff): everyone who works at a branch. */
+    public function canAccessStaff(): bool
+    {
+        return in_array($this, [self::SuperAdmin, self::BranchAdmin, self::BranchStaff], true);
     }
 
     /**
