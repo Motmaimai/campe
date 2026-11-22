@@ -9,11 +9,12 @@ use App\Models\Branch;
 use App\Services\Branch\BranchService;
 use App\Services\Experience\BranchSceneService;
 use App\Services\Menu\MenuService;
+use App\Services\Reservation\BookingPolicyService;
 use Illuminate\View\View;
 
 final class BranchController extends Controller
 {
-    public function show(Branch $branch, BranchService $branches, MenuService $menu, BranchSceneService $scenes): View
+    public function show(Branch $branch, BranchService $branches, MenuService $menu, BranchSceneService $scenes, BookingPolicyService $policies): View
     {
         abort_unless($branch->status->isPubliclyVisible(), 404);
 
@@ -22,6 +23,7 @@ final class BranchController extends Controller
             'menu' => $menu->menuFor($branch),
             'hasScene' => $scenes->publishedFor($branch) !== null,
             'nearby' => $branches->nearbyInProvince($branch),
+            'bookingRules' => $policies->effective($branch)['rules'],
         ]);
     }
 
@@ -38,6 +40,16 @@ final class BranchController extends Controller
             'branch' => $branch,
             'scene' => $scene,
             'sceneConfig' => $scenes->toClientConfig($branch, $scene),
+        ]);
+    }
+
+    public function accommodation(Branch $branch, string $stay): View
+    {
+        abort_unless($branch->status->isPubliclyVisible(), 404);
+
+        return view('public.branches.accommodation', [
+            'branch' => $branch->load('province'),
+            'stay' => $branch->accommodationTypes()->active()->where('slug', $stay)->with('amenities')->firstOrFail(),
         ]);
     }
 }

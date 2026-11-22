@@ -130,6 +130,24 @@
             @endif
 
             {{-- Status footer --}}
+            @if ($payment->customer_transfer_reported_at)
+                <p class="border-t border-forest-900/10 bg-forest-50 px-5 py-4 text-sm text-forest-800" role="status">
+                    <strong>{{ __('Đã gửi biên lai') }}</strong> · {{ __('Giao dịch đang chờ đối soát.') }}
+                </p>
+            @elseif ($payment->acceptsCustomerTransferProof())
+                <form wire:submit="reportTransfer" class="space-y-3 border-t border-forest-900/10 px-5 py-4">
+                    <div>
+                        <label for="customer-transfer-proof-{{ $payment->reference }}" class="field-label">{{ __('Ảnh biên lai chuyển khoản') }}</label>
+                        <input id="customer-transfer-proof-{{ $payment->reference }}" type="file" wire:model="customerProof" accept="image/jpeg,image/png,image/webp" class="field-input">
+                        <p class="mt-1 text-xs text-forest-900/65">{{ __('JPG, PNG hoặc WebP, tối đa 8 MB.') }}</p>
+                        @error('customerProof')<p class="field-error" role="alert">{{ $message }}</p>@enderror
+                    </div>
+                    <span wire:loading wire:target="customerProof" class="text-sm">{{ __('Đang tải ảnh…') }}</span>
+                    <button type="submit" wire:loading.attr="disabled" wire:target="customerProof,reportTransfer" class="btn btn-primary btn-sm">
+                        {{ __('Tôi đã chuyển khoản · Gửi biên lai') }}
+                    </button>
+                </form>
+            @endif
             <div class="flex items-center gap-2.5 border-t border-forest-900/10 bg-ivory-50 px-5 py-3 text-sm">
                 @if ($instruction->confirmsAutomatically)
                     <span class="relative flex h-2.5 w-2.5 shrink-0"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-ember-400 opacity-75"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-ember-500"></span></span>

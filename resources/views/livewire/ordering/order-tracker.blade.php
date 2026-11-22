@@ -101,7 +101,7 @@
             <dl class="grid grid-cols-2 gap-3 border-b border-forest-900/8 px-5 py-4 text-sm sm:px-6">
                 <div><dt class="text-xs text-forest-900/55">{{ __('Hình thức') }}</dt><dd class="font-semibold">{{ __($order->type->getLabel()) }}</dd></div>
                 <div><dt class="text-xs text-forest-900/55">{{ $order->delivery_location ? __('Vị trí') : __('Điểm đến') }}</dt><dd class="font-semibold">{{ $order->delivery_location ?: $order->branch->name }}</dd></div>
-                <div class="col-span-2"><dt class="text-xs text-forest-900/55">{{ __('Người đặt') }}</dt><dd class="font-semibold">{{ $order->customer_name }} <span class="font-normal text-forest-900/60">· {{ $order->customer_phone }}</span></dd></div>
+                <div class="col-span-2"><dt class="text-xs text-forest-900/55">{{ __('Người đặt') }}</dt><dd class="font-semibold">{{ $order->customer_name }} @if ($order->customer_phone)<span class="font-normal text-forest-900/60">· {{ $order->customer_phone }}</span>@endif</dd></div>
                 @if ($order->notes)
                     <div class="col-span-2"><dt class="text-xs text-forest-900/55">{{ __('Ghi chú') }}</dt><dd class="text-forest-900/80">{{ $order->notes }}</dd></div>
                 @endif

@@ -20,11 +20,7 @@ final class EnsureStaffPortalAccess
         /** @var User|null $user */
         $user = $request->user();
 
-        abort_unless(
-            $user !== null && $user->is_active && $user->role->canAccessStaff()
-                && ($user->isSuperAdmin() || $user->accessibleBranchIds() !== []),
-            403,
-        );
+        abort_unless($user?->canAccessStaffPortal(), 403);
 
         return $next($request);
     }

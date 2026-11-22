@@ -23,7 +23,7 @@ class Payment extends Model
     protected $guarded = ['*'];
 
     /** @var list<string> */
-    protected $hidden = ['proof_path'];
+    protected $hidden = ['proof_path', 'customer_proof_path'];
 
     protected function casts(): array
     {
@@ -36,7 +36,16 @@ class Payment extends Model
             'expires_at' => 'immutable_datetime',
             'succeeded_at' => 'immutable_datetime',
             'failed_at' => 'immutable_datetime',
+            'customer_transfer_reported_at' => 'immutable_datetime',
         ];
+    }
+
+    public function acceptsCustomerTransferProof(): bool
+    {
+        return $this->payable_type === (new Order)->getMorphClass()
+            && $this->method === PaymentMethod::VietQr
+            && $this->status === PaymentStatus::Pending
+            && ($this->expires_at === null || $this->expires_at->isFuture());
     }
 
     public function payable(): MorphTo

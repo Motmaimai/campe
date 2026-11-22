@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
  */
 final class AccommodationPricingService
 {
-    public function quote(AccommodationType $type, StayPeriod $period, int $quantity = 1): PriceQuote
+    public function quote(AccommodationType $type, StayPeriod $period, int $quantity = 1, array $weekendDays = []): PriceQuote
     {
         $currency = (string) config('campe.currency');
         $rates = $this->ratesFor($type, $period);
@@ -28,7 +28,11 @@ final class AccommodationPricingService
         $subtotal = Money::zero($currency);
 
         foreach ($period->eachNight() as $night) {
-            $rate = $rates->first(fn (AccommodationRate $r): bool => $r->appliesTo($night));
+            $rate = $rates->first(fn (AccommodationRate $r): bool => ! $r->uses_policy_weekend && $r->appliesTo($night));
+            if ($rate === null && in_array($night->dayOfWeek, $weekendDays, true)) {
+                $rate = $rates->first(fn (AccommodationRate $r): bool => $r->uses_policy_weekend
+                    && $night->betweenIncluded($r->starts_on, $r->ends_on));
+            }
             $unitPrice = $rate ? Money::of($rate->nightly_price, $currency) : $base;
 
             $nights[] = ['date' => $night, 'unit_price' => $unitPrice, 'rate' => $rate?->name];

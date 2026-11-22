@@ -6,7 +6,6 @@ namespace App\Livewire\Booking;
 
 use App\Data\StayPeriod;
 use App\Enums\Accommodation\AccommodationKind;
-use App\Enums\Accommodation\AccommodationStatus;
 use App\Exceptions\Domain\InvalidStayDates;
 use App\Models\Branch;
 use App\Services\Reservation\BranchAvailabilityService;
@@ -24,6 +23,9 @@ final class StaySearch extends Component
     #[Locked]
     public int $branchId;
 
+    #[Locked]
+    public bool $showCatalog = false;
+
     #[Url(as: 'check_in', except: '')]
     public string $checkIn = '';
 
@@ -36,25 +38,29 @@ final class StaySearch extends Component
     #[Url(as: 'stay', except: '')]
     public string $kind = '';
 
-    public function mount(Branch $branch): void
+    public function mount(Branch $branch, bool $showCatalog = false): void
     {
         $this->branchId = $branch->id;
+        $this->showCatalog = $showCatalog;
         $this->guests = max(1, min($this->guests, 20));
     }
 
     public function render(BranchAvailabilityService $availability): View
     {
-        $branch = Branch::query()->with('accommodationTypes.amenities')->findOrFail($this->branchId);
+        $branch = Branch::query()->with([
+            'accommodationTypes' => fn ($query) => $query->active()->with('amenities'),
+        ])->findOrFail($this->branchId);
         $this->guests = max(1, min((int) $this->guests, 20));
 
         $period = null;
         $error = null;
         $results = collect();
+        $kind = AccommodationKind::tryFrom($this->kind);
 
         if ($this->checkIn !== '' && $this->checkOut !== '') {
             try {
                 $period = StayPeriod::fromDates($this->checkIn, $this->checkOut, $branch->today());
-                $results = $availability->search($branch, $period, $this->guests, AccommodationKind::tryFrom($this->kind));
+                $results = $availability->search($branch, $period, $this->guests, $kind);
             } catch (InvalidStayDates $e) {
                 $error = $e->getMessage();
             }
@@ -65,10 +71,11 @@ final class StaySearch extends Component
             'period' => $period,
             'error' => $error,
             'results' => $results,
+            'catalog' => $kind === null ? $branch->accommodationTypes : $branch->accommodationTypes->where('kind', $kind),
             'today' => $branch->today()->toDateString(),
             'kindOptions' => [
                 ['value' => '', 'label' => __('Tất cả loại chỗ ở')],
-                ...$branch->accommodationTypes->where('status', AccommodationStatus::Active)->pluck('kind')->unique()
+                ...$branch->accommodationTypes->pluck('kind')->unique()
                     ->map(fn (AccommodationKind $k) => ['value' => $k->value, 'label' => __($k->getLabel())])->values()->all(),
             ],
         ]);

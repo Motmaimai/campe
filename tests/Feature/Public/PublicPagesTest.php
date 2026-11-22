@@ -47,10 +47,10 @@ final class PublicPagesTest extends TestCase
 
     public function test_destinations_pages_and_province_filter(): void
     {
-        $this->get('/destinations')->assertOk()->assertSee('Tìm điểm cắm trại của bạn');
+        $this->get('/diem-den')->assertOk()->assertSee('Tìm điểm cắm trại của bạn');
 
         $lamDong = Province::query()->where('code', '68')->firstOrFail();
-        $this->get("/destinations/{$lamDong->slug}")
+        $this->get("/diem-den/{$lamDong->slug}")
             ->assertOk()
             ->assertSee('Campe Đà Lạt Pine Hill')
             ->assertDontSee('Campe Sa Pa Cloud Valley')
@@ -61,7 +61,7 @@ final class PublicPagesTest extends TestCase
     {
         $empty = Province::query()->where('code', '04')->firstOrFail(); // Cao Bằng has no demo branch
 
-        $this->get("/destinations/{$empty->slug}")->assertOk()->assertSee('Chưa có Campe tại Cao Bằng');
+        $this->get("/diem-den/{$empty->slug}")->assertOk()->assertSee('Chưa có Campe tại Cao Bằng');
     }
 
     public function test_explorer_search_and_filters(): void
@@ -84,7 +84,7 @@ final class PublicPagesTest extends TestCase
 
     public function test_homepage_stay_links_with_a_single_value_still_work(): void
     {
-        $this->get('/destinations?stay=dome')
+        $this->get('/diem-den?stay=dome')
             ->assertOk()
             ->assertSee('Campe Đà Lạt Pine Hill')
             ->assertDontSee('Campe Mộc Châu Tea Meadow');
@@ -151,7 +151,7 @@ final class PublicPagesTest extends TestCase
     {
         $branch = $this->branch();
 
-        $this->get("/branches/{$branch->slug}")
+        $this->get("/co-so/{$branch->slug}")
             ->assertOk()
             ->assertSee($branch->name)
             ->assertSee('"@type":"Campground"', false)
@@ -166,7 +166,7 @@ final class PublicPagesTest extends TestCase
         $branch = $this->branch();
         $from = $branch->accommodationTypes()->min('base_price');
 
-        $html = $this->get("/branches/{$branch->slug}")->assertOk()
+        $html = $this->get("/co-so/{$branch->slug}")->assertOk()
             ->assertSee('id="dat-cho"', false)
             ->assertSee('action="'.route('branches.rooms', $branch).'"', false) // dates + guests go straight to availability
             ->assertSee('Xem chỗ trống &amp; giá', false)
@@ -183,19 +183,19 @@ final class PublicPagesTest extends TestCase
     {
         $branch = $this->branch();
         $branch->forceFill(['status' => BranchStatus::Draft])->save();
-        $this->get("/branches/{$branch->slug}")->assertNotFound();
-        $this->get("/branches/{$branch->slug}/experience")->assertNotFound();
-        $this->get("/branches/{$branch->slug}/menu")->assertNotFound();
+        $this->get("/co-so/{$branch->slug}")->assertNotFound();
+        $this->get("/co-so/{$branch->slug}/trai-nghiem")->assertNotFound();
+        $this->get("/co-so/{$branch->slug}/thuc-don")->assertNotFound();
 
         $branch->forceFill(['status' => BranchStatus::Inactive])->save();
-        $this->get("/branches/{$branch->slug}")->assertNotFound();
+        $this->get("/co-so/{$branch->slug}")->assertNotFound();
     }
 
     public function test_experience_page_exposes_only_public_scene_config_and_demo_label(): void
     {
         $branch = $this->branch();
 
-        $response = $this->get("/branches/{$branch->slug}/experience")
+        $response = $this->get("/co-so/{$branch->slug}/trai-nghiem")
             ->assertOk()
             ->assertSee('Demonstration scene')
             ->assertSee('campeExperience', false)
@@ -208,11 +208,51 @@ final class PublicPagesTest extends TestCase
     {
         $branch = $this->branch();
 
-        $this->get("/branches/{$branch->slug}/rooms")->assertOk()->assertSee('Chọn ngày ở của bạn');
-        $this->get("/branches/{$branch->slug}/menu")->assertOk()->assertSee('Cold brew cao nguyên');
-        $this->get('/policies')->assertOk();
+        $type = $branch->accommodationTypes()->active()->firstOrFail();
+        $this->get("/co-so/{$branch->slug}/luu-tru")->assertOk()
+            ->assertSee('Các hạng chỗ nghỉ')
+            ->assertSee($type->name)
+            ->assertSee('Giá tham khảo / đêm')
+            ->assertDontSee(route('checkout.stay', $branch));
+        $this->get("/co-so/{$branch->slug}/thuc-don")->assertOk()->assertSee('Cold brew cao nguyên');
+        $this->get('/chinh-sach')->assertOk();
         $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml')->assertSee(route('branches.show', $branch));
         $this->get('/robots.txt')->assertOk()->assertSee('Disallow: /');
+    }
+
+    public function test_legacy_public_urls_redirect_to_canonicals_in_one_step(): void
+    {
+        $branch = $this->branch();
+        $this->get("/branches/{$branch->slug}/rooms?guests=3")
+            ->assertStatus(301)->assertRedirect(route('branches.rooms', ['branch' => $branch, 'guests' => 3]));
+        $this->get("/branches/{$branch->slug}")
+            ->assertStatus(301)->assertRedirect(route('branches.show', $branch));
+        $this->get('/destinations/lam-dong')->assertStatus(301)->assertRedirect(route('destinations.province', 'lam-dong'));
+        $this->get('/policies')->assertStatus(301)->assertRedirect(route('policies'));
+    }
+
+    public function test_accommodation_metadata_is_scoped_and_noindex_branch_is_excluded_from_sitemap(): void
+    {
+        app()->detectEnvironment(fn () => 'production');
+        $branch = $this->branch();
+        $type = $branch->accommodationTypes()->active()->firstOrFail();
+        $url = route('branches.accommodation', ['branch' => $branch, 'stay' => $type->slug]);
+        $this->get($url)->assertOk()
+            ->assertSee('<link rel="canonical" href="'.$url.'">', false)
+            ->assertSee('name="robots" content="index, follow"', false)
+            ->assertSee('"@type":"Accommodation"', false)
+            ->assertSee('"@type":"BreadcrumbList"', false);
+        $this->get(route('branches.accommodation', ['branch' => 'campe-sa-pa-cloud-valley', 'stay' => $type->slug]))
+            ->assertNotFound();
+        $this->get('/sitemap.xml')->assertOk()->assertSee($url)->assertDontSee('/branches/');
+        $this->get('/robots.txt')->assertOk()->assertSee('Sitemap: '.route('sitemap'))->assertSee('Disallow: /staff');
+        $this->get(route('branches.rooms', ['branch' => $branch, 'guests' => 2]))->assertOk()
+            ->assertSee('name="robots" content="noindex, follow"', false);
+
+        $branch->forceFill(['seo_noindex' => true, 'seo_title' => 'Campe Pine Hill · Tiêu đề tùy chỉnh'])->save();
+        $this->get(route('branches.show', $branch))->assertOk()
+            ->assertSee('Campe Pine Hill · Tiêu đề tùy chỉnh')->assertSee('name="robots" content="noindex, nofollow"', false);
+        $this->get('/sitemap.xml')->assertOk()->assertDontSee($url)->assertDontSee(route('branches.show', $branch));
     }
 
     public function test_customer_area_requires_login_and_auth_pages_work(): void

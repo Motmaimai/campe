@@ -1,4 +1,4 @@
-<x-layouts.app title="Booking, cancellation & privacy" description="How bookings, payments, cancellations and personal data work at Campe.">
+<x-layouts.app title="Chính sách đặt chỗ, hủy và quyền riêng tư" description="Tìm hiểu điều kiện đặt chỗ, thanh toán, hủy đặt chỗ và cách Campe xử lý dữ liệu cá nhân.">
     <article class="container-campe max-w-3xl pt-32">
         <p class="eyebrow">Policies</p>
         <h1 class="mt-3 text-display-lg">Booking, cancellation &amp; privacy</h1>

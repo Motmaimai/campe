@@ -7,7 +7,8 @@
         '@type' => 'Campground',
         'name' => $branch->name,
         'description' => $branch->tagline,
-        'url' => route('branches.show', $branch),
+        '@id' => \App\Support\PublicSeo::canonical(route('branches.show', $branch)),
+        'url' => \App\Support\PublicSeo::canonical(route('branches.show', $branch)),
         'telephone' => $branch->phone,
         'email' => $branch->email,
         'image' => $branch->coverUrl(),
@@ -26,8 +27,8 @@
     $reviewCount = (int) ($branch->published_reviews_count ?? 0);
     $avgRating = $reviewCount > 0 ? round((float) $branch->published_reviews_avg_rating, 1) : null;
     $minDate = $branch->today()->toDateString();
-    $checkInTime = substr((string) $branch->check_in_time, 0, 5);
-    $checkOutTime = substr((string) $branch->check_out_time, 0, 5);
+    $checkInTime = $bookingRules['check_in_time'];
+    $checkOutTime = $bookingRules['check_out_time'];
     $sections = array_filter([
         'overview' => __('Tổng quan'),
         'stays' => $stays->isNotEmpty() ? __('Chỗ nghỉ & giá') : null,
@@ -38,10 +39,15 @@
         'reviews' => $branch->publishedReviews->isNotEmpty() ? __('Đánh giá') : null,
     ]);
 @endphp
-<x-layouts.app :title="$branch->name.' · '.$branch->province->name" :description="$branch->tagline ?? 'Điểm đến cắm trại và cà phê Campe tại '.$branch->province->name.'.'" :overlay-header="true" :og-image="$branch->coverUrl()">
+<x-layouts.app :title="$branch->seo_title ?: $branch->name.' · '.$branch->province->name"
+    :description="\App\Support\PublicSeo::description($branch->seo_description ?: ($branch->tagline ?: $branch->description), 'Điểm đến cắm trại và cà phê tại '.$branch->province->name.'.')"
+    :overlay-header="true" :og-image="$branch->seoImageUrl()" :noindex="(bool) $branch->seo_noindex">
     <x-slot:head>
         @if ($bookable)<style>@media (max-width: 1023.98px) { body { padding-bottom: calc(var(--bottom-nav-h) + 5.5rem) !important; } }</style>@endif
-        <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+        <x-seo.schema :data="$schema" />
+        <x-seo.schema :data="\App\Support\PublicSeo::breadcrumbs([
+            __('Trang chủ') => route('home'), __('Điểm đến') => route('destinations.index'), $branch->name => route('branches.show', $branch),
+        ])" />
     </x-slot:head>
 
     {{-- ================= Hero + booking panel ================= --}}
@@ -194,87 +200,8 @@
         <x-branch.gallery :images="$branch->images" class="mt-14" />
     </section>
 
-    {{-- ================= Stays ================= --}}
-    @if ($stays->isNotEmpty())
-        <section id="stays" class="scroll-mt-32 bg-ivory-100 py-16">
-            <div class="container-campe">
-                <div class="flex flex-wrap items-end justify-between gap-4">
-                    <x-section-heading :eyebrow="__('Nơi bạn nghỉ đêm')" :title="__('Chỗ nghỉ & giá')" :lead="__('Chọn ngày để xem chính xác chỗ còn trống và tổng giá cho kỳ nghỉ của bạn.')" />
-                    @if ($bookable)
-                        <a href="{{ route('branches.rooms', $branch) }}" class="btn btn-primary"><x-heroicon-m-calendar-days class="h-5 w-5" /> {{ __('Kiểm tra chỗ trống') }}</a>
-                    @endif
-                </div>
-                <ul class="mt-10 grid gap-5">
-                    @foreach ($stays as $stay)
-                        <li id="stay-{{ $stay->slug }}" class="card grid scroll-mt-32 overflow-hidden md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_minmax(0,15rem)]">
-                            <div class="relative aspect-[16/10] overflow-hidden bg-forest-100 md:aspect-auto md:min-h-56">
-                                @if ($stay->cover_image_path)
-                                    <img src="{{ Storage::disk('public')->url($stay->cover_image_path) }}" alt="{{ $stay->name }}" loading="lazy" class="absolute inset-0 h-full w-full object-cover">
-                                @else
-                                    <x-art.landscape :seed="$stay->id + 40" :mood="$mood" class="absolute inset-0" />
-                                @endif
-                                <span class="absolute top-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-forest-900 backdrop-blur">{{ __($stay->kind->getLabel()) }}</span>
-                            </div>
-                            <div class="min-w-0 p-5 sm:p-6">
-                                <h3 class="text-xl font-bold">{{ $stay->name }}</h3>
-                                <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-forest-900/70">
-                                    <li class="flex items-center gap-1.5"><x-heroicon-o-user-group class="h-4 w-4" /> {{ __('Tối đa :n khách', ['n' => $stay->max_guests]) }}</li>
-                                    @if ($stay->bed_configuration)<li class="flex items-center gap-1.5"><x-heroicon-o-moon class="h-4 w-4" /> {{ $stay->bed_configuration }}</li>@endif
-                                    @if ($stay->size_sqm)<li class="flex items-center gap-1.5"><x-heroicon-o-arrows-pointing-out class="h-4 w-4" /> {{ $stay->size_sqm }} m²</li>@endif
-                                </ul>
-                                @if ($stay->description)<p class="mt-3 line-clamp-3 text-sm text-forest-900/75">{{ $stay->description }}</p>@endif
-                                @if ($stay->amenities->isNotEmpty())
-                                    <ul class="mt-4 flex flex-wrap gap-1.5">
-                                        @foreach ($stay->amenities->take(6) as $amenity)<li class="flex items-center gap-1 rounded-full bg-forest-50 px-2.5 py-1 text-xs text-forest-800"><x-heroicon-m-check class="h-3.5 w-3.5" /> {{ $amenity->name }}</li>@endforeach
-                                        @if ($stay->amenities->count() > 6)<li class="rounded-full px-2 py-1 text-xs text-forest-900/55">+{{ $stay->amenities->count() - 6 }}</li>@endif
-                                    </ul>
-                                @endif
-                            </div>
-                            <div class="flex flex-col justify-between gap-4 border-t border-forest-900/8 bg-forest-50/40 p-5 sm:p-6 md:col-span-2 md:flex-row md:items-center lg:col-span-1 lg:flex-col lg:items-stretch lg:border-t-0 lg:border-l">
-                                <div class="lg:text-right">
-                                    <p class="text-xs text-forest-900/55">{{ __('Giá từ') }}</p>
-                                    <p class="text-2xl font-bold tabular-nums">{{ format_money($stay->base_price) }}</p>
-                                    <p class="text-xs text-forest-900/55">{{ __('mỗi đêm · giá theo ngày có thể thay đổi') }}</p>
-                                </div>
-                                @if ($bookable)
-                                    <a href="{{ route('branches.rooms', ['branch' => $branch, 'stay' => $stay->kind->value]) }}" class="btn btn-accent w-full md:w-auto lg:w-full">{{ __('Chọn ngày & đặt') }} <x-heroicon-m-arrow-right class="h-4 w-4" /></a>
-                                @endif
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
-            </div>
-        </section>
-    @endif
-
-    {{-- ================= Menu (printed-menu style) ================= --}}
-    <section id="menu" class="container-campe scroll-mt-32 py-16">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-            <x-section-heading :eyebrow="__('Quầy cà phê')" :title="__('Thực đơn')" :lead="__('Gọi món trên điện thoại, nhận tại quầy:delivery.', ['delivery' => $branch->offers_site_delivery ? __(' hoặc được mang tới tận lều') : ''])" />
-            @if ($branch->isOrderable() && $menu->isNotEmpty())
-                <a href="{{ route('branches.menu', $branch) }}" class="btn btn-accent"><x-icon.camp name="coffee" class="h-5 w-5" /> {{ __('Gọi món ngay') }}</a>
-            @endif
-        </div>
-        @if ($menu->isEmpty())
-            <x-empty-state class="mt-10" :title="__('Thực đơn sắp ra mắt')" icon="heroicon-o-beaker">{{ __('Thực đơn trực tuyến của điểm đến này chưa được công bố.') }}</x-empty-state>
-        @else
-            <div class="relative mt-10 rounded-(--radius-card) border border-forest-900/10 bg-ivory-100 p-2 shadow-(--shadow-soft)">
-                <div class="rounded-[calc(var(--radius-card)-0.4rem)] border border-dashed border-forest-900/20 bg-ivory-50 px-5 py-8 sm:px-10 sm:py-10">
-                    <div class="text-center">
-                        <p class="text-xs font-semibold tracking-[0.06em] text-ember-600 uppercase">{{ $branch->name }}</p>
-                        <p class="mt-1 text-3xl font-bold text-forest-950">{{ __('Thực đơn') }}</p>
-                        <p class="mx-auto mt-2 flex max-w-xs items-center gap-3 text-forest-900/30" aria-hidden="true"><span class="h-px flex-1 bg-current"></span><x-icon.camp name="coffee" class="h-5 w-5 text-ember-500" /><span class="h-px flex-1 bg-current"></span></p>
-                    </div>
-                    <div class="mt-8 gap-x-12 md:columns-2">
-                        @foreach ($menu as $group)
-                            <x-menu.category :group="$group" :limit="6" :more-url="route('branches.menu', $branch)" class="mb-9" />
-                        @endforeach
-                    </div>
-                    <p class="mt-2 border-t border-forest-900/10 pt-4 text-center text-xs text-forest-900/55">{{ __('Giá tính theo nghìn đồng (k = 1.000 ₫). Món “Đặc biệt” chỉ có tại điểm đến này.') }}</p>
-                </div>
-            </div>
-        @endif
-    </section>
+    <x-branch.stays :branch="$branch" :stays="$stays" :bookable="$bookable" :mood="$mood" />
+    <x-branch.menu :branch="$branch" :menu="$menu" />
 
     {{-- Facilities --}}
     <section id="facilities" class="scroll-mt-32 border-y border-forest-900/10 bg-white py-16">

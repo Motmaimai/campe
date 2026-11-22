@@ -81,9 +81,15 @@ class AccommodationTypeResource extends Resource
             Section::make('Trình bày')
                 ->columnSpan(1)
                 ->schema([
-                    FileUpload::make('cover_image_path')->label('Ảnh')
+                    FileUpload::make('cover_image_path')->label('Ảnh đại diện')
                         ->image()->disk('public')->directory('accommodation')->visibility('public')
+                        ->preventFilePathTampering()
                         ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(5120),
+                    FileUpload::make('gallery_image_paths')->label('Thư viện ảnh')
+                        ->image()->disk('public')->directory('accommodation')->visibility('public')
+                        ->multiple()->reorderable()->maxFiles(12)->preventFilePathTampering()
+                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(5120)
+                        ->helperText('Tối đa 12 ảnh bổ sung. Kéo để sắp xếp thứ tự hiển thị.'),
                     TextInput::make('sort_order')->numeric()->integer()->default(0),
                     CheckboxList::make('amenities')
                         ->relationship('amenities', 'name', fn (Builder $query) => $query->forAccommodation())

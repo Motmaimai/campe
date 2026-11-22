@@ -48,6 +48,7 @@ class AdminPanelProvider extends PanelProvider
             ->font('Inter')
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->renderHook(PanelsRenderHook::STYLES_AFTER, fn () => view('filament.admin-styles'))
+            ->renderHook(PanelsRenderHook::SIDEBAR_NAV_END, fn () => view('filament.admin-sidebar'))
             ->maxContentWidth(Width::Full)
             ->sidebarCollapsibleOnDesktop()
             ->databaseTransactions()
@@ -79,6 +80,6 @@ class AdminPanelProvider extends PanelProvider
             ->middleware([UseAdminLocale::class], isPersistent: true)
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+            ], isPersistent: true);
     }
 }

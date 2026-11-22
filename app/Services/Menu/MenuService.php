@@ -11,6 +11,7 @@ use App\Models\BranchMenuItem;
 use App\Models\MenuCategory;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Inventory\FoodInventory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -19,12 +20,14 @@ use Illuminate\Support\Str;
 
 final class MenuService
 {
+    public function __construct(private readonly FoodInventory $inventory) {}
+
     /**
      * Branch menu for customers: active categories → available items with active variants/options.
      *
      * @return Collection<int, array{category: MenuCategory, items: Collection<int, BranchMenuItem>}>
      */
-    public function menuFor(Branch $branch): Collection
+    public function menuFor(Branch $branch, bool $inventoryAvailability = true): Collection
     {
         $items = BranchMenuItem::query()
             ->where('branch_id', $branch->id)
@@ -39,6 +42,18 @@ final class MenuService
             ])
             ->orderBy('sort_order')
             ->get();
+
+        if ($inventoryAvailability) {
+            $availability = $this->inventory->availability($branch->id, $items->flatMap(fn (BranchMenuItem $item) => $item->product->variants->modelKeys())->all());
+            foreach ($items as $item) {
+                $sellable = $item->product->variants->filter(fn ($variant) => $availability[$variant->id] ?? true)->values();
+                if ($sellable->isEmpty()) {
+                    $item->is_available = false;
+                } else {
+                    $item->product->setRelation('variants', $sellable);
+                }
+            }
+        }
 
         return $items
             ->groupBy(fn (BranchMenuItem $i): int => $i->product->menu_category_id)

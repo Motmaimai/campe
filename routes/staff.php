@@ -13,6 +13,7 @@ use App\Livewire\Pos\PosTerminal;
 use App\Livewire\Staff\HandoverChecklist;
 use App\Livewire\Staff\ReservationBoard;
 use App\Livewire\Staff\ReservationDetail;
+use App\Livewire\Staff\SepayTransactions;
 use App\Livewire\Staff\StaffReceipts;
 use App\Livewire\Staff\StaffReports;
 use Illuminate\Http\Request;
@@ -46,6 +47,7 @@ Route::middleware(['auth', 'staff', 'throttle:240,1'])->prefix('staff')->name('s
     Route::get('/payments/{reference}/proof', PaymentProofController::class)->where('reference', '[A-Z0-9]+')->name('payments.proof');
 
     Route::get('/receipts', StaffReceipts::class)->name('receipts');
+    Route::get('/sepay', SepayTransactions::class)->name('sepay');
     Route::get('/reports', StaffReports::class)->name('reports');
 });
 
@@ -60,7 +62,7 @@ Route::get('/handover/{handover}/pdf', [HandoverFileController::class, 'customer
 | applies auth + staff + pos.operate; no POST endpoint ever existed here
 | (POS actions run through Livewire), so nothing can be re-submitted.
 */
-Route::middleware('auth')->group(function (): void {
+Route::middleware(['auth', 'staff'])->group(function (): void {
     Route::get('/pos', fn (Request $r) => redirect()->to(route('staff.pos', $r->query()), 301))->name('pos.terminal');
     Route::get('/pos/orders', fn (Request $r) => redirect()->to(route('staff.orders', $r->query()), 301))->name('pos.orders');
     Route::get('/pos/orders/{code}/print', fn (Request $r, string $code) => redirect()->to(route('staff.orders.print', ['order' => $code] + $r->query()), 301))

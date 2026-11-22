@@ -79,6 +79,9 @@ class HomepageSettings extends Page
             'seo_title' => $c->seoTitle,
             'seo_description' => $c->seoDescription,
             'seo_image_path' => $c->seoImagePath,
+            'site_description' => $c->siteDescription,
+            'site_image_path' => $c->siteImagePath,
+            'google_verification' => $c->googleVerification,
         ]);
     }
 
@@ -104,12 +107,21 @@ class HomepageSettings extends Page
                     ->helperText('1200 × 630 px. Để trống: dùng ảnh hero.'),
             ]),
 
+            Section::make('SEO toàn trang')->columnSpanFull()->columns(3)->schema([
+                Textarea::make('site_description')->label('Mô tả dự phòng')->maxLength(170)->rows(3),
+                FileUpload::make('site_image_path')->label('Ảnh chia sẻ dự phòng')->image()->disk('public')
+                    ->directory('homepage/site-seo')->visibility('public')->maxSize(4096)
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->preventFilePathTampering(),
+                TextInput::make('google_verification')->label('Mã xác minh Google')->maxLength(255)->alphaDash()
+                    ->helperText('Nhập riêng giá trị content của thẻ google-site-verification.'),
+            ]),
+
             Section::make('Hero')->columnSpan(2)->columns(2)->schema([
                 TextInput::make('hero_title')->label('Tiêu đề')->maxLength(120)
                     ->helperText('Để trống: tên cơ sở (một cơ sở) hoặc tiêu đề mặc định của Campe.'),
                 TextInput::make('hero_subtitle')->label('Phụ đề')->maxLength(255),
                 TextInput::make('cta_label')->label('Chữ trên nút phụ')->maxLength(40)->placeholder('VD: Khám phá không gian'),
-                TextInput::make('cta_url')->label('Liên kết nút phụ')->maxLength(255)->placeholder('/branches/… hoặc https://…')
+                TextInput::make('cta_url')->label('Liên kết nút phụ')->maxLength(255)->placeholder('/co-so/… hoặc https://…')
                     ->regex('#^(/(?!/)|https://)#')->validationMessages(['regex' => 'Liên kết phải bắt đầu bằng "/" hoặc "https://".']),
                 FileUpload::make('hero_image_path')->label('Ảnh hero')->columnSpanFull()
                     ->image()->disk('public')->directory('homepage')->visibility('public')
@@ -182,6 +194,9 @@ class HomepageSettings extends Page
             'seo_title' => $data['seo_title'] ?? null,
             'seo_description' => $data['seo_description'] ?? null,
             'seo_image_path' => $data['seo_image_path'] ?? null,
+            'site_description' => $data['site_description'] ?? null,
+            'site_image_path' => $data['site_image_path'] ?? null,
+            'google_verification' => $data['google_verification'] ?? null,
         ]), 'Đã lưu cấu hình trang chủ');
 
         if ($saved) {

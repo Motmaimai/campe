@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Branches\Schemas;
 
 use App\Enums\Branch\BranchType;
 use App\Enums\User\Permission;
+use App\Models\Branch;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -56,6 +57,8 @@ class BranchForm
                     TextInput::make('timezone')->default('Asia/Ho_Chi_Minh')->required()->rules(['timezone'])->disabled(fn () => ! $isGlobal()),
                     TextInput::make('latitude')->numeric()->minValue(-90)->maxValue(90)->disabled(fn () => ! $isGlobal()),
                     TextInput::make('longitude')->numeric()->minValue(-180)->maxValue(180)->disabled(fn () => ! $isGlobal()),
+                    TextInput::make('google_maps_url')->label('Liên kết Google Maps')->url()->maxLength(255)
+                        ->regex(Branch::GOOGLE_MAPS_URL_PATTERN)->columnSpanFull()->disabled(fn () => ! $isGlobal()),
                 ]),
             Section::make('Liên hệ')
                 ->columnSpan(1)
@@ -82,6 +85,14 @@ class BranchForm
                     Toggle::make('is_featured')->label('Nổi bật trên trang chủ')->visible($isGlobal),
                     TextInput::make('sort_order')->numeric()->integer()->default(0)->visible($isGlobal),
                 ]),
+            Section::make('SEO chi nhánh')->columnSpanFull()->columns(2)->schema([
+                TextInput::make('seo_title')->label('Tiêu đề tìm kiếm')->maxLength(70),
+                Textarea::make('seo_description')->label('Mô tả tìm kiếm')->rows(2)->maxLength(170),
+                FileUpload::make('seo_image_path')->label('Ảnh chia sẻ')->disk('public')->directory('branches/seo')->visibility('public')
+                    ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(4096)->preventFilePathTampering(),
+                Toggle::make('seo_noindex')->label('Ẩn chi nhánh khỏi chỉ mục tìm kiếm')->visible($isGlobal)
+                    ->helperText('Áp dụng cho trang chi nhánh, chỗ nghỉ, thực đơn và trải nghiệm.'),
+            ]),
         ]);
     }
 }

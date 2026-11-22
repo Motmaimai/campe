@@ -50,12 +50,12 @@
                                    x-on:livewire-upload-start="proofUploading = true" x-on:livewire-upload-finish="proofUploading = false; proofName = $event.target.files?.[0]?.name || 'Đã chọn ảnh'" x-on:livewire-upload-error="proofUploading = false; error = 'Tải ảnh thất bại, thử lại.'">
                                 <x-heroicon-o-camera class="h-5 w-5 shrink-0 text-forest-900/50" />
                                 <span class="min-w-0 flex-1">
-                                    <span class="font-medium">Ảnh chụp giao dịch</span><span x-show="!proofOptional" class="text-ember-600"> *</span>
+                                    <span class="font-medium">Ảnh chụp giao dịch</span><span x-show="!result.qr.has_customer_proof" class="text-ember-600"> *</span>
                                     <span class="block truncate text-xs text-forest-900/55" x-text="proofUploading ? 'Đang tải ảnh…' : (proofName || 'Màn hình app ngân hàng của khách. JPG/PNG, ≤ 8 MB.')"></span>
                                 </span>
                                 <input type="file" accept="image/*" capture="environment" wire:model="proof" class="sr-only">
                             </label>
-                            <button type="button" @click="confirmTransfer()" :disabled="busy || proofUploading || (!proofOptional && !proofName)"
+                            <button type="button" @click="confirmTransfer()" :disabled="busy || proofUploading || (!result.qr.has_customer_proof && !proofName)"
                                     class="h-11 rounded-md bg-forest-800 text-sm font-semibold text-white disabled:opacity-40">Xác nhận đã nhận chuyển khoản</button>
                         </div>
                     </template>

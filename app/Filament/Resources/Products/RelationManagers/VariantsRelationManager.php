@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Products\RelationManagers;
 
 use App\Filament\Support\AuthorizesThroughOwner;
+use App\Filament\Support\GenerateSku;
 use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
@@ -33,7 +34,9 @@ class VariantsRelationManager extends RelationManager
     {
         return $schema->columns(2)->components([
             TextInput::make('name')->required()->maxLength(60)->placeholder('Vừa, Lớn…'),
-            TextInput::make('sku')->label('SKU')->required()->maxLength(64)->unique(ignoreRecord: true),
+            TextInput::make('sku')->label('SKU')->required()->maxLength(64)->unique(ignoreRecord: true)
+                ->suffixAction(GenerateSku::action('sku', 'product_variants', 'SKU', $this->getOwnerRecord()->name))
+                ->helperText('Nhập mã hoặc bấm biểu tượng để tạo tự động.'),
             TextInput::make('price')->numeric()->required()->minValue(0)->maxValue(99999999)->suffix('₫'),
             TextInput::make('sort_order')->numeric()->integer()->default(0),
             Toggle::make('is_default')->label('Chọn sẵn'),

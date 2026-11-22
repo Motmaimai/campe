@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Http\Middleware\EnsureStaffPortalAccess;
 use App\Models\AccommodationType;
 use App\Models\Branch;
 use App\Models\BranchMenuItem;
 use App\Models\BranchScene;
+use App\Models\DestinationSetting;
 use App\Models\HeroBanner;
 use App\Models\HomepageSetting;
 use App\Models\InventoryTemplate;
@@ -41,9 +43,11 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -55,6 +59,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Gate::define('access-customer-area', fn (User $user): bool => $user->canAccessCustomerArea());
+        Livewire::addPersistentMiddleware([EnsureStaffPortalAccess::class]);
+
         // Admin labels Filament derives from field names ("Check in", "Code"…) go through the
         // Vietnamese JSON translations; explicit Vietnamese labels pass through unchanged.
         Column::configureUsing(fn ($column) => $column->translateLabel());
@@ -87,6 +94,7 @@ class AppServiceProvider extends ServiceProvider
             'branch_scene' => BranchScene::class,
             'hero_banner' => HeroBanner::class,
             'homepage_setting' => HomepageSetting::class,
+            'destination_setting' => DestinationSetting::class,
             'inventory_template' => InventoryTemplate::class,
             'room_handover' => RoomHandover::class,
             'room_inspection_incident' => RoomInspectionIncident::class,

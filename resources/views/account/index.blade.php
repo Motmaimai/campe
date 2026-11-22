@@ -1,7 +1,10 @@
 @php $stay = app(\App\Services\Stay\StayLocator::class)->currentFor($user); @endphp
 <x-layouts.app :title="__('Tài khoản')" :noindex="true" header-variant="forest">
     <x-checkout.header :title="__('Xin chào, :name', ['name' => \Illuminate\Support\Str::afterLast(trim($user->name), ' ')])">
-        <x-slot:lead>{{ $user->email }}</x-slot:lead>
+        <x-slot:lead>
+            {{ $user->email }}
+            <a href="{{ route('account.profile') }}" class="ml-2 font-semibold underline underline-offset-4 lg:hidden">{{ __('Chỉnh sửa hồ sơ') }}</a>
+        </x-slot:lead>
     </x-checkout.header>
 
     <div class="container-campe mt-4 grid gap-6 lg:grid-cols-12">
@@ -78,7 +81,10 @@
                     <div><dt class="text-forest-900/55">{{ __('Email') }}</dt><dd class="font-semibold break-all">{{ $user->email }}</dd></div>
                     <div><dt class="text-forest-900/55">{{ __('Số điện thoại') }}</dt><dd class="font-semibold">{{ $user->phone ?: '—' }}</dd></div>
                 </dl>
-                <form method="POST" action="{{ route('logout') }}" class="mt-5">@csrf<button class="btn btn-secondary btn-sm w-full sm:w-auto"><x-heroicon-m-arrow-left-start-on-rectangle class="h-4 w-4" /> {{ __('Đăng xuất') }}</button></form>
+                <div class="mt-5 flex flex-wrap gap-2">
+                    <a href="{{ route('account.profile') }}" class="btn btn-primary btn-sm"><x-heroicon-m-pencil-square class="h-4 w-4" /> {{ __('Chỉnh sửa hồ sơ') }}</a>
+                    <form method="POST" action="{{ route('logout') }}">@csrf<button class="btn btn-secondary btn-sm"><x-heroicon-m-arrow-left-start-on-rectangle class="h-4 w-4" /> {{ __('Đăng xuất') }}</button></form>
+                </div>
             </div>
         </aside>
     </div>

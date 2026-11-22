@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['accommodation_type_id', 'name', 'starts_on', 'ends_on', 'nightly_price', 'weekdays', 'priority'])]
+#[Fillable(['accommodation_type_id', 'name', 'starts_on', 'ends_on', 'nightly_price', 'weekdays', 'priority', 'uses_policy_weekend'])]
 class AccommodationRate extends Model
 {
     /** @use HasFactory<AccommodationRateFactory> */
@@ -26,6 +26,7 @@ class AccommodationRate extends Model
             'nightly_price' => 'decimal:2',
             'weekdays' => 'array',
             'priority' => 'integer',
+            'uses_policy_weekend' => 'boolean',
         ];
     }
 

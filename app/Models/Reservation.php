@@ -56,6 +56,7 @@ class Reservation extends Model
             'checkin_requested_at' => 'immutable_datetime',
             'checkout_requested_at' => 'immutable_datetime',
             'checkin_details' => 'array',
+            'booking_policy_snapshot' => 'array',
         ];
     }
 

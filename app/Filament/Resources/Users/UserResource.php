@@ -53,7 +53,7 @@ class UserResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
 
-    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::People;
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Platform;
 
     protected static ?string $recordTitleAttribute = 'name';
 

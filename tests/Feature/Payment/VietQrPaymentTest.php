@@ -10,7 +10,9 @@ use App\Enums\Order\OrderStatus;
 use App\Enums\Order\OrderType;
 use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
+use App\Enums\Payment\SepayEventResult;
 use App\Enums\Reservation\ReservationStatus;
+use App\Filament\Pages\SepayTransactions;
 use App\Models\AuditLog;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
@@ -19,6 +21,7 @@ use App\Services\Order\OrderService;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\PaymentSettingsService;
 use App\Support\VietQr;
+use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -146,6 +149,32 @@ final class VietQrPaymentTest extends TestCase
         $this->assertSame(PaymentStatus::Pending, $payment->fresh()->status);
         $this->assertSame(ReservationStatus::PendingPayment, $payment->payable->fresh()->status);
         $this->assertTrue(AuditLog::query()->where('action', 'payment.amount_mismatch')->exists());
+        $this->assertSame(SepayEventResult::AmountMismatch, PaymentEvent::query()->sole()->sepay_result);
+    }
+
+    public function test_sepay_report_shows_unassigned_events_only_to_super_admin_and_scopes_staff_by_branch(): void
+    {
+        $payment = $this->vietQrReservation();
+        $other = $this->vietQrReservation();
+        $this->sepay($payment, ['referenceCode' => 'BRANCH-A-REF'])->assertOk();
+        $this->sepay($other, ['referenceCode' => 'BRANCH-B-REF'])->assertOk();
+        $this->sepay($payment, ['content' => 'CPAYZZZZZZZZZZ', 'referenceCode' => 'UNASSIGNED-REF', 'transferAmount' => 7000])->assertOk();
+        $this->assertSame(2, PaymentEvent::query()->where('sepay_result', SepayEventResult::Matched)->count());
+
+        $branch = $payment->branch;
+        $this->actingAs(User::factory()->staff($branch)->create())
+            ->get(route('staff.sepay', ['q' => $payment->reference]))->assertOk()
+            ->assertSee('BRANCH-A-REF')->assertDontSee('BRANCH-B-REF')->assertDontSee('UNASSIGNED-REF')
+            ->assertDontSee('0123456789');
+        $this->get(route('staff.sepay'))->assertOk()->assertDontSee('BRANCH-B-REF')->assertDontSee('UNASSIGNED-REF');
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs(User::factory()->branchAdmin($branch)->create())->get(SepayTransactions::getUrl())
+            ->assertOk()->assertSee('BRANCH-A-REF')->assertDontSee('BRANCH-B-REF')->assertDontSee('UNASSIGNED-REF');
+        $this->actingAs(User::factory()->superAdmin()->create())->get(SepayTransactions::getUrl())
+            ->assertOk()->assertSee('UNASSIGNED-REF')->assertSee('BRANCH-A-REF')->assertSee('BRANCH-B-REF')
+            ->assertSee('3.407.000 ₫')->assertSee('3.400.000 ₫');
+        $this->actingAs($this->customer())->get(route('staff.sepay'))->assertForbidden();
     }
 
     public function test_outgoing_and_unrelated_transfers_are_acknowledged_and_ignored(): void

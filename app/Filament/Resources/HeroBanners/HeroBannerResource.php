@@ -73,7 +73,7 @@ class HeroBannerResource extends Resource
                 TextInput::make('title')->required()->maxLength(120)->placeholder('Thức dậy giữa rừng thông')->columnSpanFull(),
                 TextInput::make('subtitle')->maxLength(255)->columnSpanFull(),
                 TextInput::make('cta_label')->label('Chữ trên nút')->maxLength(40)->placeholder('Xem chỗ ở')->requiredWith('cta_url'),
-                TextInput::make('cta_url')->label('Liên kết nút')->maxLength(255)->placeholder('/destinations/lam-dong')
+                TextInput::make('cta_url')->label('Liên kết nút')->maxLength(255)->placeholder('/diem-den/lam-dong')
                     ->requiredWith('cta_label')
                     ->rule(fn () => function (string $attribute, mixed $value, Closure $fail): void {
                         if (! HeroBannerService::isSafeLink(is_string($value) ? trim($value) : null)) {

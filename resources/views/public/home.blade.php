@@ -1,7 +1,6 @@
 <x-layouts.app header-variant="forest" :title="$config->seoTitle" :description="$config->seoDescription ?? null" :canonical="url('/')"
                :og-image="$config->seoImageUrl() ?? $config->heroImageUrl() ?? $banners->first()?->imageUrl()">
     <x-slot:head>
-        <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'Campe', 'url' => url('/'), 'logo' => asset('favicon.svg')], JSON_UNESCAPED_SLASHES) !!}</script>
         @if ($banners->isNotEmpty())
             <link rel="preload" as="image" href="{{ $banners->first()->imageUrl() }}">
         @endif
@@ -35,7 +34,7 @@
                             <p class="mt-3 max-w-xl text-base text-ivory-100/90 sm:text-lg">{{ $banner->subtitle }}</p>
                         @endif
                         @if ($banner->cta_label && $banner->cta_url)
-                            <a href="{{ $banner->cta_url }}" class="btn btn-accent mt-6 w-fit" @if (str_starts_with($banner->cta_url, 'https://')) rel="noopener" @endif>
+                            <a href="{{ \App\Support\PublicSeo::internalLink($banner->cta_url) }}" class="btn btn-accent mt-6 w-fit" @if (str_starts_with($banner->cta_url, 'https://')) rel="noopener" @endif>
                                 {{ $banner->cta_label }} <x-heroicon-m-arrow-right class="h-4 w-4" />
                             </a>
                         @endif
@@ -57,7 +56,7 @@
                         <h1 id="hero-title" class="mt-4 max-w-2xl text-display-xl text-white">{{ $config->heroTitle ?? __('Thức dậy giữa rừng thông. Pha chậm buổi sáng.') }}</h1>
                         <p class="mt-3 max-w-xl text-base text-ivory-100/90 sm:text-lg">{{ $config->heroSubtitle ?? __('Lều glamping, nhà gỗ và bãi cắm trại cùng quầy cà phê chất lượng — tại cao nguyên, thung lũng và bờ biển Việt Nam.') }}</p>
                         @if ($config->ctaLabel && $config->ctaUrl)
-                            <a href="{{ $config->ctaUrl }}" class="btn btn-light mt-6 w-fit">{{ $config->ctaLabel }} <x-heroicon-m-arrow-right class="h-4 w-4" /></a>
+                            <a href="{{ \App\Support\PublicSeo::internalLink($config->ctaUrl) }}" class="btn btn-light mt-6 w-fit">{{ $config->ctaLabel }} <x-heroicon-m-arrow-right class="h-4 w-4" /></a>
                         @endif
                     </div>
                 </div>
@@ -218,26 +217,25 @@
 
     {{-- ================= Coffee bar ================= --}}
     @if ($config->shows('coffee') && $drinks->isNotEmpty())
-        <section id="coffee" class="scroll-mt-28" aria-labelledby="coffee-title">
-            <x-site.pine-ridge class="bg-ivory-100 text-forest-900" />
-            <div class="bg-topo-dark py-14 text-ivory-50 sm:py-16">
+        <section id="coffee" class="scroll-mt-28 border-y border-ivory-200 bg-ivory-100" aria-labelledby="coffee-title">
+            <div class="py-14 sm:py-16">
                 <div class="container-campe grid items-center gap-10 lg:grid-cols-12">
-                    <div class="lg:col-span-5">
-                        <p class="inline-flex items-center gap-2 text-sm font-semibold text-ember-300"><x-icon.camp name="coffee" class="h-5 w-5" /> {{ __('Quầy cà phê') }}</p>
-                        <h2 id="coffee-title" class="mt-3 text-2xl text-white sm:text-3xl">{{ __('Đặt trước. Nhận đồ uống bên ngọn lửa.') }}</h2>
-                        <p class="mt-3 text-ivory-100/75">{{ __('Mỗi điểm đến Campe đều có quầy cà phê riêng. Đặt món qua điện thoại và nhận tại quầy — một số nơi còn mang tới tận lều.') }}</p>
-                        <a href="{{ route('destinations.index') }}" class="btn btn-accent mt-6">{{ __('Chọn điểm đến để gọi món') }}</a>
+                    <div class="min-w-0 lg:col-span-5">
+                        <p class="inline-flex items-center gap-2 text-sm font-semibold text-ember-600"><x-icon.camp name="coffee" class="h-5 w-5" /> {{ __('Quầy cà phê') }}</p>
+                        <h2 id="coffee-title" class="mt-3 text-display-md">{{ __('Đồ uống tại Campe') }}</h2>
+                        <p class="mt-3 max-w-md text-forest-900/75">{{ __('Đặt món qua điện thoại và nhận tại quầy. Một số điểm đến có phục vụ tận lều.') }}</p>
+                        <a href="{{ route('destinations.index') }}" class="btn btn-primary mt-6">{{ __('Chọn điểm đến để gọi món') }}</a>
                     </div>
-                    <ul class="grid gap-3 sm:grid-cols-2 lg:col-span-7">
+                    <ul class="min-w-0 divide-y divide-ivory-200 rounded-(--radius-card) border border-ivory-200 bg-white px-5 sm:px-7 lg:col-span-7">
                         @foreach ($drinks as $drink)
-                            <li class="flex items-start justify-between gap-4 rounded-xl border border-ivory-50/10 bg-ivory-50/5 p-4">
+                            <li class="flex items-start justify-between gap-4 py-4">
                                 <div class="min-w-0">
-                                    <p class="text-xs text-ember-300">{{ $drink->category?->name }}</p>
-                                    <h3 class="mt-0.5 text-base text-white">{{ $drink->name }}</h3>
-                                    @if ($drink->description)<p class="mt-1 line-clamp-2 text-sm text-ivory-100/65">{{ $drink->description }}</p>@endif
+                                    <p class="text-xs text-ember-600">{{ $drink->category?->name }}</p>
+                                    <h3 class="mt-0.5 text-base">{{ $drink->name }}</h3>
+                                    @if ($drink->description)<p class="mt-1 line-clamp-2 text-sm text-forest-900/70">{{ $drink->description }}</p>@endif
                                 </div>
                                 @if ($v = $drink->variants->first())
-                                    <p class="shrink-0 text-sm font-bold">{{ format_money($v->price) }}</p>
+                                    <p class="shrink-0 text-sm font-semibold tabular-nums">{{ format_money($v->price) }}</p>
                                 @endif
                             </li>
                         @endforeach

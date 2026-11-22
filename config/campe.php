@@ -26,6 +26,11 @@ return [
     // Timezone for admin reports and dashboards (timestamps are stored in UTC).
     'display_timezone' => env('CAMPE_DISPLAY_TIMEZONE', 'Asia/Ho_Chi_Minh'),
 
+    'seo' => [
+        'og_image' => env('CAMPE_SEO_OG_IMAGE'),
+        'google_verification' => env('CAMPE_GOOGLE_SITE_VERIFICATION'),
+    ],
+
     'brand' => [
         'name' => 'Campe',
         'tagline' => 'Camping & Coffee',
@@ -64,6 +69,7 @@ return [
     ],
 
     'orders' => [
+        'qr_enabled' => (bool) env('CAMPE_QR_ORDERING_ENABLED', true),
         'max_lines' => 30,
         'max_line_quantity' => 20,
         // Menu prices are VAT-inclusive; a non-zero rate only splits out the included tax for display.

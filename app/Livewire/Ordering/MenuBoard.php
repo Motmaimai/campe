@@ -9,9 +9,11 @@ use App\Enums\Menu\ModifierSelection;
 use App\Exceptions\Domain\DomainException;
 use App\Models\Branch;
 use App\Models\Product;
+use App\Services\Inventory\FoodInventory;
 use App\Services\Menu\MenuService;
 use App\Services\Order\CartService;
 use App\Services\Order\OrderPricingService;
+use App\Services\Order\QrOrderingService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -24,6 +26,12 @@ final class MenuBoard extends Component
 {
     #[Locked]
     public int $branchId;
+
+    #[Locked]
+    public ?string $qrToken = null;
+
+    #[Locked]
+    public ?int $qrLocationId = null;
 
     public ?int $configuringProductId = null;
 
@@ -38,9 +46,15 @@ final class MenuBoard extends Component
 
     public ?string $addError = null;
 
-    public function mount(Branch $branch): void
+    public function mount(Branch $branch, ?string $qrToken = null): void
     {
         $this->branchId = $branch->id;
+        if ($qrToken !== null) {
+            $location = app(QrOrderingService::class)->resolve($qrToken);
+            abort_unless($location->branch_id === $branch->id, 404);
+            $this->qrToken = $qrToken;
+            $this->qrLocationId = $location->id;
+        }
     }
 
     public function configure(int $productId): void
@@ -69,6 +83,7 @@ final class MenuBoard extends Component
 
     public function add(CartService $cart, OrderPricingService $pricing): void
     {
+        $cart = $cart->forLocation($this->qrLocationId);
         $this->validate([
             'quantity' => ['required', 'integer', 'min:1', 'max:'.config('campe.orders.max_line_quantity')],
             'note' => ['nullable', 'string', 'max:200'],
@@ -102,6 +117,7 @@ final class MenuBoard extends Component
 
     public function increment(string $lineId, CartService $cart): void
     {
+        $cart = $cart->forLocation($this->qrLocationId);
         $line = collect($cart->lines($this->branch()))->firstWhere('id', $lineId);
         if ($line) {
             $cart->updateQuantity($this->branch(), $lineId, $line->quantity + 1);
@@ -110,6 +126,7 @@ final class MenuBoard extends Component
 
     public function decrement(string $lineId, CartService $cart): void
     {
+        $cart = $cart->forLocation($this->qrLocationId);
         $line = collect($cart->lines($this->branch()))->firstWhere('id', $lineId);
         if ($line) {
             $cart->updateQuantity($this->branch(), $lineId, $line->quantity - 1);
@@ -118,14 +135,14 @@ final class MenuBoard extends Component
 
     public function remove(string $lineId, CartService $cart): void
     {
-        $cart->remove($this->branch(), $lineId);
+        $cart->forLocation($this->qrLocationId)->remove($this->branch(), $lineId);
     }
 
     public function render(MenuService $menu, CartService $cart, OrderPricingService $pricing): View
     {
         $branch = $this->branch();
         $menuGroups = $menu->menuFor($branch);
-        $priced = $pricing->price($branch, $cart->lines($branch));
+        $priced = $pricing->price($branch, $cart->forLocation($this->qrLocationId)->lines($branch));
 
         $configuring = $this->configuringProductId ? $this->menuProduct($this->configuringProductId) : null;
         $preview = null;
@@ -141,6 +158,7 @@ final class MenuBoard extends Component
             'cart' => $priced,
             'configuring' => $configuring,
             'preview' => $preview,
+            'checkoutUrl' => $this->qrToken === null ? route('checkout.order', $branch) : route('qr.checkout', $this->qrToken),
         ]);
     }
 
@@ -152,12 +170,23 @@ final class MenuBoard extends Component
     /** Only products on this branch's menu can be configured. */
     private function menuProduct(int $productId): ?Product
     {
-        return Product::query()
+        $product = Product::query()
             ->whereKey($productId)
             ->where('is_active', true)
             ->whereHas('menuItems', fn ($q) => $q->where('branch_id', $this->branchId)->where('is_available', true))
             ->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', $this->branchId))
             ->with(['variants' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order'), 'modifierGroups.options' => fn ($q) => $q->where('is_active', true)])
             ->first();
+        if ($product === null) {
+            return null;
+        }
+
+        $availability = app(FoodInventory::class)->availability($this->branchId, $product->variants->modelKeys());
+        $variants = $product->variants->filter(fn ($variant) => $availability[$variant->id] ?? true)->values();
+        if ($variants->isEmpty()) {
+            return null;
+        }
+
+        return $product->setRelation('variants', $variants);
     }
 }

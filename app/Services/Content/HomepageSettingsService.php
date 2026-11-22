@@ -27,7 +27,7 @@ use Illuminate\Validation\Rule;
  */
 final class HomepageSettingsService
 {
-    private const CACHE_KEY = 'homepage-settings:v1';
+    private const CACHE_KEY = 'homepage-settings:v2';
 
     public function __construct(private readonly AuditLogger $audit) {}
 
@@ -38,6 +38,7 @@ final class HomepageSettingsService
             return Arr::only(HomepageSetting::query()->first()?->attributesToArray() ?? [], [
                 'mode', 'featured_branch_id', 'hero_title', 'hero_subtitle', 'hero_image_path', 'cta_label', 'cta_url',
                 'featured_amenity_ids', 'featured_accommodation_type_ids', 'sections', 'seo_title', 'seo_description', 'seo_image_path',
+                'site_description', 'site_image_path', 'google_verification',
             ]);
         }));
     }
@@ -58,7 +59,7 @@ final class HomepageSettingsService
 
         DB::transaction(function () use ($actor, $clean): void {
             $setting = HomepageSetting::query()->lockForUpdate()->first() ?? new HomepageSetting;
-            $old = $setting->only(['hero_image_path', 'seo_image_path']);
+            $old = $setting->only(['hero_image_path', 'seo_image_path', 'site_image_path']);
 
             $setting->forceFill($clean + ['updated_by' => $actor->id])->save();
 
@@ -105,6 +106,9 @@ final class HomepageSettingsService
             'seo_title' => ['nullable', 'string', 'max:70'],
             'seo_description' => ['nullable', 'string', 'max:170'],
             'seo_image_path' => ['nullable', 'string', 'max:255'],
+            'site_description' => ['nullable', 'string', 'max:170'],
+            'site_image_path' => ['nullable', 'string', 'max:255'],
+            'google_verification' => ['nullable', 'string', 'alpha_dash:ascii', 'max:255'],
         ], [
             'featured_branch_id.required' => 'Chế độ "Một cơ sở" cần chọn cơ sở nổi bật.',
             'cta_label.required_with' => 'Nhập chữ trên nút khi có liên kết nút.',
@@ -151,6 +155,6 @@ final class HomepageSettingsService
             'seo_title' => $data['seo_title'] ?? null,
             'seo_description' => $data['seo_description'] ?? null,
             'seo_image_path' => $data['seo_image_path'] ?? null,
-        ];
+        ] + Arr::only($data, ['site_description', 'site_image_path', 'google_verification']);
     }
 }

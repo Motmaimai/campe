@@ -22,6 +22,9 @@ previous membership, inside a transaction, and is audited.
 |---|:-:|:-:|:-:|:-:|
 | `/admin` (Filament) — `UserRole::canAccessAdmin()` | ✔ | ✔ | **403** | 403 |
 | `/staff` (Staff Operations Portal) — middleware `staff` (`canAccessStaff()`, active, has a branch) | ✔ | ✔ | ✔ | 403 |
+| Customer area (`/account`, `/checkout/*`, `/reservations/*`, `/orders/*`, customer payment routes) — active customer with ownership checks | 403 | 403 | 403 | ✔ |
+
+Public browsing remains open to every role. Shared invoices keep their existing owner or branch-operator authorization.
 
 Each `/staff` screen still checks its own permission and the branch (`StaffBranch` → `BranchScope::resolve`);
 another branch's reservation/handover/order is a 404 (no IDOR). Login sends each role to its area.
@@ -48,6 +51,7 @@ to permissions is defined once in `UserRole::permissions()`. Policies call
 | `reservations.check_in` — check-in / check-out | ✔ | own | own |
 | `orders.view` | ✔ | own | own |
 | `orders.process` — confirm/reject/advance status | ✔ | own | own |
+| `qr_locations.manage` — configure, print and rotate location QR codes | ✔ | own | |
 | `payments.view` | ✔ | own | |
 | `payments.record_offline` — record cash/bank transfer/VietQR transfer received | ✔ | own | |
 | `pos.operate` — ring up counter sales at the POS, take cash for them, print, advance/cancel unpaid POS orders | ✔ | own | own |
@@ -58,9 +62,10 @@ to permissions is defined once in `UserRole::permissions()`. Policies call
 | `refunds.create` | ✔ | own | |
 | `reviews.moderate` | ✔ | own | |
 | `reports.branch` | ✔ | own | |
+| `booking_policies.manage` — global defaults and locks, or unlocked branch overrides and scoped history | ✔ | own | |
 | `reports.global` — cross-branch revenue/comparison | ✔ | | |
 | `audit.view` | ✔ | | |
-| `settings.manage` — payment settings, email templates, Telegram channels, platform settings, homepage banners | ✔ | | |
+| `settings.manage` — payment settings, email templates, Telegram channels, platform settings, homepage banners, destination layout | ✔ | | |
 
 "own" = only records whose `branch_id` is in `User::accessibleBranchIds()`.
 Staff see only the customer fields needed for fulfilment (name, phone,
@@ -103,6 +108,7 @@ from staff in the admin UI.
 | Output escaping | Blade `{{ }}` everywhere; no `{!! !!}` with user content. Scene config is passed through `@js()`/`Js::from`. |
 | Webhooks | Gateway-specific verification with constant-time comparison: HMAC-SHA256 + timestamp tolerance (sandbox), `Authorization: Apikey` token (SePay/VietQR). Replays de-duplicated by `(gateway, event_id)`; a payment is only confirmed when the reference belongs to that gateway and the amount matches exactly. |
 | Payment truth | Only `PaymentService::markSucceeded()` sets a payment to `succeeded`, called from a verified webhook or an authorized offline-recording action. Return URLs only display status. |
+| SePay reconciliation | `sepay_transactions.view` enables the read-only ledger. Branch users only see events linked to payments in their branch scope. Unassigned events are visible to Super Admin only. |
 | Concurrency | Transactions + `lockForUpdate()` on the accommodation type (bookings) and on the payment row (webhooks). |
 | Errors | `APP_DEBUG=false` in production; domain exceptions render user-safe messages. |
 | Stay folio & desk payments | Recording money at the desk (`PaymentService::recordDeskPayment`) needs `payments.record_offline` + branch access (Branch Admin and above; **Staff cannot**). Check-out is refused while the folio has a balance; only a user who can record payments may override, and it is audit-logged. Surcharges/discounts need `reservations.manage`. |

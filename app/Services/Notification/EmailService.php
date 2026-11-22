@@ -37,6 +37,7 @@ final class EmailService
     public function __construct(
         private readonly ActivityContext $context,
         private readonly EmailRenderer $renderer,
+        private readonly StayCloseoutEmail $stayCloseout,
     ) {}
 
     public function queueFor(ActivityOccurred $activity): ?EmailLog
@@ -126,10 +127,14 @@ final class EmailService
     {
         $template = EmailTemplate::query()->where('key', $log->template_key)->firstOrFail();
         $subject = $log->subject;
+        $blocks = $subject === null ? $this->sampleBlocks($template) : $this->context->blocks($subject);
+        if ($subject instanceof Reservation && $log->template_key === ActivityEvent::StayThankYou->value) {
+            $blocks['stay_closeout_summary'] = $this->stayCloseout->render($subject);
+        }
 
         $rendered = $subject !== null
-            ? $this->renderer->render($template, $this->context->variables($subject, (array) $log->context), $this->context->blocks($subject))
-            : $this->renderer->render($template, $this->sampleVariables(), $this->sampleBlocks());
+            ? $this->renderer->render($template, $this->context->variables($subject, (array) $log->context), $blocks)
+            : $this->renderer->render($template, $this->sampleVariables(), $blocks);
 
         $pdfs = [];
         if ($subject !== null && in_array(ActivityEvent::tryFrom($log->template_key), self::WITH_INVOICE, true)) {
@@ -191,7 +196,7 @@ final class EmailService
     /** @return array{subject: string, html: string, text: string} */
     public function preview(EmailTemplate $template): array
     {
-        return $this->renderer->render($template, $this->sampleVariables(), $this->sampleBlocks());
+        return $this->renderer->render($template, $this->sampleVariables(), $this->sampleBlocks($template));
     }
 
     /** @return array<string, string> */
@@ -212,12 +217,13 @@ final class EmailService
     }
 
     /** @return array<string, string> */
-    private function sampleBlocks(): array
+    private function sampleBlocks(EmailTemplate $template): array
     {
         $row = fn (string $l, string $v) => '<tr><td style="padding:10px 14px;color:#5b6b62;font-size:14px;border-bottom:1px solid #eef2ef">'.$l.'</td><td align="right" style="padding:10px 14px;font-weight:600;font-size:14px;border-bottom:1px solid #eef2ef">'.$v.'</td></tr>';
         $table = fn (string $rows) => '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border:1px solid #e1e8e3;border-radius:10px">'.$rows.'</table>';
 
         return [
+            'stay_closeout_summary' => $template->key === ActivityEvent::StayThankYou->value ? $this->stayCloseout->preview() : '',
             'reservation_summary' => $table($row('Mã đặt chỗ', 'R7AQU7KM').$row('Nhận phòng', '15/11/2026 từ 14:00').$row('Trả phòng', '17/11/2026 trước 12:00').$row('Tổng tiền', '2.700.000 ₫')),
             'order_summary' => $table($row('2× Cà phê sữa đá (Vừa)', '70.000 ₫').$row('Tổng cộng', '70.000 ₫')),
             'payment_summary' => $table($row('Tổng tiền', '2.700.000 ₫').$row('Đã thanh toán', '1.000.000 ₫').$row('Còn phải thanh toán', '1.700.000 ₫')),

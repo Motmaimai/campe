@@ -125,6 +125,27 @@ class User extends Authenticatable implements FilamentUser, HasName
         $this->unsetRelation('branches');
     }
 
+    public function canAccessCustomerArea(): bool
+    {
+        return $this->is_active && $this->role === UserRole::Customer;
+    }
+
+    public function canAccessStaffPortal(): bool
+    {
+        return $this->is_active && $this->role->canAccessStaff()
+            && ($this->isSuperAdmin() || $this->accessibleBranchIds() !== []);
+    }
+
+    public function areaHomeUrl(): string
+    {
+        return match (true) {
+            $this->canAccessStaffPortal() && $this->role->canAccessAdmin() => url('/admin'),
+            $this->canAccessStaffPortal() => route('staff.dashboard'),
+            $this->canAccessCustomerArea() => route('account'),
+            default => route('home'),
+        };
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         if (! $this->is_active || ! $this->role->canAccessAdmin()) {

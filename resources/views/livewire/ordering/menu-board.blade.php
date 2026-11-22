@@ -87,7 +87,7 @@
                     @if ($cart->hasProblems())
                         <p class="mt-3 text-xs text-red-700">{{ __('Vui lòng xóa các món không khả dụng để tiếp tục.') }}</p>
                     @elseif ($branch->isOrderable())
-                        <a href="{{ route('checkout.order', $branch) }}" class="btn btn-accent btn-lg mt-4 w-full">{{ __('Tiếp tục đặt món') }} <x-heroicon-m-arrow-right class="h-5 w-5" /></a>
+                        <a href="{{ $checkoutUrl }}" class="btn btn-accent btn-lg mt-4 w-full">{{ __('Tiếp tục đặt món') }} <x-heroicon-m-arrow-right class="h-5 w-5" /></a>
                     @endif
                 </div>
             @endif
@@ -102,7 +102,7 @@
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest-800 text-xs font-bold text-ivory-50">{{ $cart->itemCount() }}</span>
                     <span class="leading-tight"><span class="block text-xs text-forest-900/60">{{ __('Xem đơn') }}</span><span class="font-bold tabular-nums">{{ $cart->total->format() }}</span></span>
                 </a>
-                <a href="{{ route('checkout.order', $branch) }}" class="btn btn-accent">{{ __('Đặt món') }} <x-heroicon-m-arrow-right class="h-4 w-4" /></a>
+                <a href="{{ $checkoutUrl }}" class="btn btn-accent">{{ __('Đặt món') }} <x-heroicon-m-arrow-right class="h-4 w-4" /></a>
             </div>
         </div>
         <div class="h-16 lg:hidden" aria-hidden="true"></div>

@@ -38,7 +38,7 @@ class PaymentSettings extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedQrCode;
 
-    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Platform;
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Finance;
 
     protected static ?string $navigationLabel = 'Cấu hình thanh toán';
 

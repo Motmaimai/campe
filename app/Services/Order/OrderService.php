@@ -32,6 +32,7 @@ use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Inventory\FoodInventory;
 use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Payment\PaymentService;
 use App\Support\CodeGenerator;
@@ -54,9 +55,11 @@ final class OrderService
 
     public function __construct(
         private readonly OrderPricingService $pricing,
+        private readonly QrOrderingService $qrOrdering,
         private readonly PaymentService $payments,
         private readonly PaymentGatewayManager $gateways,
         private readonly AuditLogger $audit,
+        private readonly FoodInventory $inventory,
     ) {}
 
     /**
@@ -99,6 +102,18 @@ final class OrderService
         }
 
         $branch = Branch::query()->findOrFail($branch->id);
+        $qr = null;
+        if ($details->qrToken !== null) {
+            $qr = $this->qrOrdering->resolve($details->qrToken, locking: true);
+            if ($qr->branch_id !== $branch->id) {
+                throw new InvalidOrder('Mã QR không thuộc điểm đến này.');
+            }
+            $qrStay = $this->qrOrdering->requireStay($customer, $qr, locking: true);
+            $details = new CheckoutDetails(
+                $details->name, $details->phone, $details->email, $qr->orderType(),
+                $qr->label(), $details->notes, $qrStay?->id,
+            );
+        }
 
         if (! $branch->isOrderable()) {
             throw new BranchNotAcceptingBusiness("{$branch->name} is not taking online orders right now.");
@@ -136,7 +151,8 @@ final class OrderService
             throw new InvalidOrder('Your cart is empty.');
         }
 
-        if ($method !== PaymentMethod::ChargeToStay && ! in_array($method, $this->availableMethods(), true)) {
+        $allowedMethods = $qr === null ? $this->availableMethods() : $this->qrMethods();
+        if ($method !== PaymentMethod::ChargeToStay && ! in_array($method, $allowedMethods, true)) {
             throw new PaymentException('This payment method is not available.');
         }
 
@@ -155,6 +171,7 @@ final class OrderService
             'branch_id' => $branch->id,
             'user_id' => $customer->id,
             'reservation_id' => $stay?->id,
+            'qr_service_location_id' => $qr?->id,
             'type' => $details->type,
             'status' => $online ? OrderStatus::AwaitingPayment : OrderStatus::Pending,
             'payment_method' => $method,
@@ -176,6 +193,7 @@ final class OrderService
             $this->snapshotLine($order, $line);
         }
 
+        $this->inventory->reserve($order);
         if ($method !== PaymentMethod::ChargeToStay) {
             $this->payments->createFor($order, $method, $dueBy);
         }
@@ -278,6 +296,8 @@ final class OrderService
             $this->snapshotLine($order, $line);
         }
 
+        $this->inventory->reserve($order);
+
         return $order;
     }
 
@@ -326,6 +346,15 @@ final class OrderService
                 || $m === PaymentMethod::VietQr // without SePay, a Branch Admin confirms the transfer
                 || $this->gateways->confirmsAutomatically($m),
         ));
+    }
+
+    /** @return list<PaymentMethod> */
+    public function qrMethods(): array
+    {
+        return array_map(
+            fn (PaymentMethod $method): PaymentMethod => $method === PaymentMethod::PayAtBranch ? PaymentMethod::Cash : $method,
+            $this->availableMethods(),
+        );
     }
 
     /** Start a new online payment attempt after a failure, within the payment window. */
@@ -390,6 +419,7 @@ final class OrderService
             $attributes['cancellation_reason'] = $reason ? mb_substr($reason, 0, 255) : null;
         }
 
+        $this->inventory->transition($order, $to, $actor);
         $order->forceFill($attributes)->save();
 
         $event = match ($to) {

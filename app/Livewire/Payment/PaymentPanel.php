@@ -13,6 +13,8 @@ use App\Support\VietQr;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 /**
  * What the payer does next for one pending payment: a VietQR code with
@@ -23,6 +25,10 @@ use Livewire\Component;
  */
 final class PaymentPanel extends Component
 {
+    use WithFileUploads;
+
+    public ?TemporaryUploadedFile $customerProof = null;
+
     #[Locked]
     public string $reference;
 
@@ -38,6 +44,21 @@ final class PaymentPanel extends Component
 
         if ($payment->status !== PaymentStatus::Pending) {
             $this->redirect(PaymentController::payableUrlFor($payment));
+        }
+    }
+
+    public function reportTransfer(PaymentService $payments): void
+    {
+        $payment = $this->payment();
+        $this->validate([
+            'customerProof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+        ], [], ['customerProof' => 'ảnh biên lai']);
+
+        try {
+            $payments->reportCustomerTransfer(auth()->user(), $payment, $this->customerProof);
+            $this->reset('customerProof');
+        } catch (DomainException $e) {
+            $this->addError('customerProof', $e->getMessage());
         }
     }
 

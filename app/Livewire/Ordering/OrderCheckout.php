@@ -13,6 +13,7 @@ use App\Models\Reservation;
 use App\Services\Order\CartService;
 use App\Services\Order\OrderPricingService;
 use App\Services\Order\OrderService;
+use App\Services\Order\QrOrderingService;
 use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Stay\StayLocator;
 use Illuminate\Contracts\View\View;
@@ -26,6 +27,18 @@ final class OrderCheckout extends Component
 {
     #[Locked]
     public int $branchId;
+
+    #[Locked]
+    public ?string $qrToken = null;
+
+    #[Locked]
+    public ?int $qrLocationId = null;
+
+    #[Locked]
+    public ?string $qrLabel = null;
+
+    #[Locked]
+    public ?string $qrType = null;
 
     #[Locked]
     public string $idempotencyKey = '';
@@ -48,7 +61,7 @@ final class OrderCheckout extends Component
     #[Locked]
     public ?int $stayId = null;
 
-    public function mount(Branch $branch): void
+    public function mount(Branch $branch, ?string $qrToken = null): void
     {
         $this->branchId = $branch->id;
         $this->idempotencyKey = (string) Str::uuid();
@@ -56,6 +69,23 @@ final class OrderCheckout extends Component
         $this->name = (string) $user->name;
         $this->phone = (string) $user->phone;
         $this->email = (string) $user->email;
+
+        if ($qrToken !== null) {
+            $qr = app(QrOrderingService::class);
+            $location = $qr->resolve($qrToken);
+            abort_unless($location->branch_id === $branch->id, 404);
+            $stay = $qr->requireStay($user, $location);
+            $this->stayId = $stay?->id;
+            $this->phone = $this->phone !== '' ? $this->phone : (string) $stay?->guest_phone;
+            $this->qrToken = $qrToken;
+            $this->qrLocationId = $location->id;
+            $this->qrLabel = $location->label();
+            $this->type = $this->qrType = $location->orderType()->value;
+            $this->location = $this->qrLabel;
+            $this->paymentMethod = ($this->methods()[0] ?? null)?->value ?? '';
+
+            return;
+        }
 
         $stay = app(StayLocator::class)->inHouseAt($user, $branch->id);
         if ($stay !== null) {
@@ -72,7 +102,8 @@ final class OrderCheckout extends Component
     /** @return list<PaymentMethod> */
     private function methods(): array
     {
-        $methods = app(OrderService::class)->availableMethods();
+        $orders = app(OrderService::class);
+        $methods = $this->qrToken === null ? $orders->availableMethods() : $orders->qrMethods();
 
         return $this->stayId !== null ? [PaymentMethod::ChargeToStay, ...$methods] : $methods;
     }
@@ -80,16 +111,26 @@ final class OrderCheckout extends Component
     /** @return list<OrderType> */
     private function types(Branch $branch): array
     {
+        if ($this->qrType !== null) {
+            return [OrderType::from($this->qrType)];
+        }
+
         return array_values(array_filter(OrderType::onlineCases(), fn (OrderType $t) => $t !== OrderType::SiteDelivery || $branch->offers_site_delivery));
     }
 
     public function placeOrder(OrderService $orders, CartService $cart): void
     {
+        abort_unless(auth()->user()?->canAccessCustomerArea(), 403);
         $branch = Branch::query()->findOrFail($this->branchId);
+        $cart = $cart->forLocation($this->qrLocationId);
+        if ($this->qrType !== null) {
+            $this->type = $this->qrType;
+            $this->location = $this->qrLabel;
+        }
 
         $this->validate([
             'name' => ['required', 'string', 'max:120'],
-            'phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+\s().-]{8,20}$/'],
+            'phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\s().-]{8,20}$/'],
             'email' => ['nullable', 'email', 'max:255'],
             'type' => ['required', Rule::in(array_map(fn (OrderType $t) => $t->value, $this->types($branch)))],
             'location' => [Rule::requiredIf(fn () => OrderType::tryFrom($this->type)?->requiresLocation() ?? false), 'nullable', 'string', 'max:120'],
@@ -110,7 +151,7 @@ final class OrderCheckout extends Component
                 auth()->user(),
                 $branch,
                 $cart->lines($branch),
-                new CheckoutDetails(trim($this->name), trim($this->phone), trim($this->email) ?: null, OrderType::from($this->type), trim($this->location) ?: null, trim($this->notes) ?: null, $this->stayId),
+                new CheckoutDetails(trim($this->name), trim($this->phone), trim($this->email) ?: null, OrderType::from($this->type), trim($this->location) ?: null, trim($this->notes) ?: null, $this->stayId, $this->qrToken),
                 PaymentMethod::from($this->paymentMethod),
                 $this->idempotencyKey,
             );
@@ -134,7 +175,8 @@ final class OrderCheckout extends Component
 
         return view('livewire.ordering.order-checkout', [
             'branch' => $branch,
-            'cart' => $pricing->price($branch, $cart->lines($branch)),
+            'cart' => $pricing->price($branch, $cart->forLocation($this->qrLocationId)->lines($branch)),
+            'menuUrl' => $this->qrToken === null ? route('branches.menu', $branch) : route('qr.menu', $this->qrToken),
             'types' => $this->types($branch),
             'methods' => $methods,
             'autoConfirm' => collect($methods)->mapWithKeys(fn (PaymentMethod $m) => [$m->value => $m !== PaymentMethod::ChargeToStay && $gateways->confirmsAutomatically($m)])->all(),

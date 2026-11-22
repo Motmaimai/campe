@@ -68,6 +68,27 @@ final class CustomerFlowTest extends TestCase
             ->set('typeId', 999);
     }
 
+    public function test_stay_checkout_displays_the_selected_room_gallery(): void
+    {
+        $branch = $this->branch();
+        $type = $this->accommodationType($branch);
+        $type->update([
+            'cover_image_path' => 'accommodation/room-cover.jpg',
+            'gallery_image_paths' => ['accommodation/room-bed.jpg', 'accommodation/room-deck.jpg'],
+        ]);
+        $other = $this->accommodationType($branch);
+        $other->update(['gallery_image_paths' => ['accommodation/other-room.jpg']]);
+
+        $this->actingAs($this->customer())
+            ->get(route('checkout.stay', ['branch' => $branch] + $this->checkoutParams($type->id)))
+            ->assertOk()
+            ->assertSee('Ảnh chi tiết hạng phòng')
+            ->assertSee('accommodation/room-cover.jpg')
+            ->assertSee('accommodation/room-bed.jpg')
+            ->assertSee('accommodation/room-deck.jpg')
+            ->assertDontSee('other-room.jpg');
+    }
+
     public function test_checkout_rejects_a_type_from_another_branch(): void
     {
         $branch = $this->branch();

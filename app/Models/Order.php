@@ -84,6 +84,12 @@ class Order extends Model
         return $this->belongsTo(Reservation::class);
     }
 
+    /** @return BelongsTo<QrServiceLocation, $this> */
+    public function qrServiceLocation(): BelongsTo
+    {
+        return $this->belongsTo(QrServiceLocation::class);
+    }
+
     public function invoices(): MorphMany
     {
         return $this->morphMany(Invoice::class, 'invoiceable');

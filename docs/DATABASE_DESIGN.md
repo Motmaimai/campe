@@ -43,6 +43,10 @@ payment_events (webhook ledger)        audit_logs
 | `provinces` | The 34 provincial-level units effective 1 July 2025. `code char(2) UNIQUE` is the official stable identifier (Decision 19/2025/QĐ-TTg); `slug UNIQUE`; `type` (`ProvinceType`), `region` (`Region`). Seeded idempotently by code. Wards are stored as free text on branches because ward-level data changes frequently and is not used for logic. |
 | `branches` | `slug UNIQUE`, `province_id → provinces RESTRICT`, `status` (`BranchStatus`), `type` (`BranchType`), coordinates `decimal(10,7)`, `timezone`, check-in/out times, policies, capability flags (`accepts_reservations`, `accepts_orders`, `offers_site_delivery`). Indexes `(status, province_id)`, `(status, is_featured)` serve discovery. |
 | `branch_opening_hours` | One row per weekday, `UNIQUE(branch_id, day_of_week)`, `CASCADE`. |
+
+An optional `branches.google_maps_url` stores an official Google Maps link and
+takes precedence over coordinate-based directions. Latitude and longitude remain
+the source for the map marker.
 | `amenities` / `amenity_branch` | Master list with `scope` (`AmenityScope`); composite PK pivot, `CASCADE`. |
 | `branch_images` | Gallery, ordered by `sort_order`, `CASCADE`. Files on the `public` disk. |
 | `branch_user` | Membership of Branch Admin/Staff. `UNIQUE(branch_id, user_id)`, `assigned_by → users NULL ON DELETE`. Single-branch rule enforced by `BranchStaffService`. |
@@ -50,14 +54,22 @@ payment_events (webhook ledger)        audit_logs
 
 ## Accommodation & reservations
 
+Booking policy defaults and lock keys are stored in the singleton `booking_policies`
+row with a shared revision. `branches.booking_policy_overrides` stores only local overrides.
+New reservations snapshot the resolved rules, timezone, nightly prices and deposit
+in `reservations.booking_policy_snapshot`. Existing snapshots remain null.
+The opt-in `accommodation_rates.uses_policy_weekend` flag uses the branch's effective
+weekend calendar. Existing rates retain their original weekday filters and priority.
+
 | Table | Purpose / key constraints |
 |---|---|
-| `accommodation_types` | Sellable product per branch: `kind`, `max_guests`, `base_price` (per unit per night), `status`. `UNIQUE(branch_id, slug)`; `branch_id RESTRICT`. |
+| `accommodation_types` | Sellable product per branch: `kind`, `max_guests`, `base_price` (per unit per night), `status`, public-disk cover and ordered gallery paths (`gallery_image_paths` JSON). `UNIQUE(branch_id, slug)`; `branch_id RESTRICT`. |
 | `accommodation_units` | Physical units. `UNIQUE(accommodation_type_id, code)`. Only `status = active` units count as sellable inventory. `RESTRICT` delete (retire instead). |
 | `accommodation_rates` | Seasonal/special-date prices: `[starts_on, ends_on]` inclusive, optional `weekdays` JSON filter (pricing configuration, not financial record), `priority` (highest wins). Index `(type, starts_on, ends_on)`. |
 | `reservations` | One booking of `quantity` units of one type for `[check_in, check_out)`. Snapshot of guest details and totals. `code UNIQUE`, `UNIQUE(user_id, idempotency_key)`. Indexes `(branch_id, status, check_in)` for arrivals, `(accommodation_type_id, status)`, `(status, hold_expires_at)` for the hold expiry job. All FKs `RESTRICT`. |
 | `reservation_nights` | One row per occupied night: `quantity` and `unit_price` snapshot. Doubles as the inventory ledger: occupancy(type, date) = Σ quantity of nights whose reservation is *occupying*. `UNIQUE(reservation_id, date)`, index `(accommodation_type_id, date)`. Rows are written once with the reservation and never edited (date changes = cancel + rebook), so they cannot drift from the parent. |
 | `reservation_units` | Physical unit assignment (at check-in or by an admin). Overlap with other occupying reservations is checked by `RoomInventoryService::freeUnits()` under a type-row lock. |
+| `qr_service_locations` | Branch-scoped QR positions, either tables grouped by area name or a unique reference to an existing accommodation unit. Random token, active flag and unique branch/code. `orders.qr_service_location_id` optionally records the source; `delivery_location` snapshots the name at checkout. |
 
 **Occupying** = status `confirmed` or `checked_in`, or `pending_payment`
 with `hold_expires_at > now()`. Expired holds stop occupying immediately,
@@ -87,7 +99,7 @@ type are serialized; different types proceed in parallel.
 |---|---|
 | `payments` | One row per payment *attempt* for a morph `payable` (`reservation` / `order`, enforced morph map). `reference UNIQUE` (shown to customers for transfers), `UNIQUE(gateway, provider_reference)`, `branch_id` for scoping/reporting. Payment status lives **only** here; reservations/orders never store a copy. |
 | `payment_settings` | Admin-editable gateway settings, one row per gateway and optional branch (`UNIQUE(gateway, branch_id)`; `branch_id` null = default account, a branch row = that branch's own VietQR receiving account and transfer prefix): `enabled` and an **encrypted** `config` JSON (VietQR bank BIN, account number, holder, SePay API key). A row overrides the gateway's `.env` values; without one `.env` applies. Written only by `PaymentSettingsService` (Super Admins, audit-logged without the key). The creating migration imports existing `CAMPE_VIETQR_*` values once. |
-| `payment_events` | Webhook ledger, `UNIQUE(gateway, event_id)` → each provider event is applied at most once. Raw payload kept for reconciliation. |
+| `payment_events` | Webhook ledger, `UNIQUE(gateway, event_id)` → each provider event is applied at most once. Raw payload kept for reconciliation. SePay rows store normalized incoming VND and reconciliation result. |
 | `refunds` | Refund records against a payment (`RESTRICT`). Refunded amount is always `Σ succeeded refunds` — no denormalized counter. |
 
 ## Stay folio, invoices & notifications
@@ -100,6 +112,7 @@ type are serialized; different types proceed in parallel.
 | `room_handover_signatures` | `UNIQUE(room_handover_id, signer_role)`; signer, `SignatureMethod`, accepted `document_hash`/`version`, PNG sha256, IP, user agent, `signed_at` (UTC). Never updated. |
 | `room_inspection_incidents` | Missing/damaged/quantity findings or post-check-out reports; `IncidentStatus`; optional `stay_charge_id` once a manager approves a charge. |
 | `homepage_settings` | One row, written only by `HomepageSettingsService`: `mode` (`HomepageMode` auto/single/multi), `featured_branch_id → branches` **nullOnDelete**, hero texts/image, CTA, `featured_amenity_ids` / `featured_accommodation_type_ids` / `sections` (json), SEO title/description/image, `updated_by`. |
+| `destination_settings` | One row seeded in the migration and updated through `DestinationSettingsService`. Stores `mode` (`DestinationMode` auto/single/multi/empty), optional `featured_branch_id` and `updated_by` with **nullOnDelete** foreign keys. |
 | `orders.channel`, `orders.created_by` | `channel` = `online` (website) or `pos` (counter, `OrderChannel`). `created_by` = staff member who rang a POS sale; POS idempotency is `UNIQUE(created_by, idempotency_key)`. `user_id` is **nullable** (since 2026-11-19): a walk-in counter customer has no account; online orders always set it. Index `(branch_id, channel, created_at)`. |
 | `payments.proof_path` | Private-disk photo/screenshot of money received at the desk (transfers require it). |
 | `payments.tendered_amount` | Cash handed over at the POS; change = `tendered_amount − amount`. Null for every other payment. |

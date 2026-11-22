@@ -13,7 +13,7 @@
             <h1 id="hero-title" class="mt-3 max-w-2xl text-display-xl text-white">{{ $config->heroTitle ?? __('Những điểm đến Campe đầu tiên sắp mở cửa') }}</h1>
             <p class="mt-4 max-w-xl text-lg text-ivory-100/85">{{ $config->heroSubtitle ?? __('Chúng tôi đang hoàn thiện chỗ ở và quầy cà phê. Đặt chỗ trực tuyến sẽ mở ngay khi điểm đến sẵn sàng đón khách.') }}</p>
             @if ($config->ctaLabel && $config->ctaUrl)
-                <a href="{{ $config->ctaUrl }}" class="btn btn-light mt-8">{{ $config->ctaLabel }}</a>
+                <a href="{{ \App\Support\PublicSeo::internalLink($config->ctaUrl) }}" class="btn btn-light mt-8">{{ $config->ctaLabel }}</a>
             @endif
         </div>
     </section>

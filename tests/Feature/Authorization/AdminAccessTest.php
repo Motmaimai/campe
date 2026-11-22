@@ -59,6 +59,23 @@ final class AdminAccessTest extends TestCase
         $this->actingAs(User::factory()->staff($this->branchA)->create())->get('/admin')->assertForbidden();
     }
 
+    public function test_admin_sidebar_groups_related_modules_and_marks_the_current_group(): void
+    {
+        $this->actingAs(User::factory()->superAdmin()->create())->get('/admin/menu-categories')
+            ->assertOk()
+            ->assertSee('data-default-group="Vận hành hằng ngày"', false)
+            ->assertSeeInOrder(['Vận hành hằng ngày', 'Chi nhánh &amp; chỗ ở', 'Thực đơn &amp; kho', 'Tài chính &amp; báo cáo', 'Email &amp; thông báo', 'Website &amp; hệ thống'], false)
+            ->assertSee('fi-sidebar-group fi-active fi-collapsible', false);
+    }
+
+    public function test_branch_admin_sidebar_hides_global_resources(): void
+    {
+        $this->actingAs(User::factory()->branchAdmin($this->branchA)->create())->get('/admin/orders')
+            ->assertOk()
+            ->assertDontSee('href="'.route('filament.admin.resources.menu-categories.index').'"', false)
+            ->assertDontSee('href="'.route('filament.admin.resources.audit-logs.index').'"', false);
+    }
+
     /** @return array<string, array{string, int}> */
     public static function staffForbiddenPages(): array
     {

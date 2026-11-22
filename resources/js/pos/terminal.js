@@ -36,7 +36,6 @@ export function registerPos(Alpine) {
         types: config.types,
         canDiscount: config.canDiscount,
         canConfirm: config.canConfirm,
-        proofOptional: config.proofOptional,
         proofName: '',
         proofUploading: false,
 

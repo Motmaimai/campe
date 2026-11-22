@@ -22,8 +22,9 @@ final class PaymentProofController extends Controller
         $permission = $payment->payable instanceof Order ? Permission::OrdersView : Permission::ReservationsView;
 
         abort_unless($user->hasPermission($permission) && $user->canAccessBranch($payment->branch_id), 404);
-        abort_unless($payment->proof_path && Storage::disk('local')->exists($payment->proof_path), 404);
+        $path = $request->query('source') === 'customer' ? $payment->customer_proof_path : $payment->proof_path;
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
 
-        return Storage::disk('local')->response($payment->proof_path, null, ['Cache-Control' => 'private, max-age=600']);
+        return Storage::disk('local')->response($path, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

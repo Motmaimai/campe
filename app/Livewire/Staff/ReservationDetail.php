@@ -24,6 +24,7 @@ use App\Services\Staff\StayWorkflowService;
 use App\Services\Stay\FolioService;
 use App\Support\Money;
 use App\Support\VietQr;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -206,11 +207,16 @@ final class ReservationDetail extends Component
     public function render(FolioService $folios, HandoverService $handovers, StayWorkflowService $workflow, PaymentService $payments): View
     {
         $reservation = $this->reservation()->load([
-            'units:accommodation_units.id,name', 'accommodationType:id,name', 'branch:id,name,timezone',
+            'units:accommodation_units.id,name', 'accommodationType:id,name', 'branch:id,name,timezone,check_in_time,check_out_time',
             'payments' => fn ($q) => $q->latest('id'),
             'handovers.signatures', 'incidents.reportedBy:id,name',
         ]);
         $user = $this->user();
+        $rules = $reservation->booking_policy_snapshot['rules'] ?? [];
+        $timezone = $reservation->booking_policy_snapshot['timezone'] ?? $reservation->branch->timezone;
+        $scheduledIn = CarbonImmutable::parse($reservation->check_in->toDateString().' '.($rules['check_in_time'] ?? $reservation->branch->check_in_time), $timezone);
+        $scheduledOut = CarbonImmutable::parse($reservation->check_out->toDateString().' '.($rules['check_out_time'] ?? $reservation->branch->check_out_time), $timezone);
+        $grace = $rules['arrival_grace_minutes'] ?? 0;
         $checkIn = $reservation->handovers->firstWhere('type', HandoverType::CheckIn);
         $checkOut = $reservation->handovers->firstWhere('type', HandoverType::CheckOut);
 
@@ -235,6 +241,12 @@ final class ReservationDetail extends Component
             'qr' => $qr,
             'canCollect' => $user->hasPermission(Permission::PaymentsCollectDesk),
             'r' => $reservation,
+            'scheduledIn' => $scheduledIn,
+            'scheduledOut' => $scheduledOut,
+            'earlyArrival' => ($reservation->checked_in_at ?? ($reservation->status === ReservationStatus::Confirmed && $reservation->check_in->eq($reservation->branch->today()) ? now() : $scheduledIn))->lt($scheduledIn->subMinutes($grace)),
+            'lateDeparture' => ($reservation->checked_out_at ?? ($reservation->status === ReservationStatus::CheckedIn ? now() : $scheduledOut))->gt($scheduledOut->addMinutes($grace)),
+            'earlyArrivalFee' => $rules['early_arrival_fee'] ?? 0,
+            'lateDepartureFee' => $rules['late_departure_fee'] ?? 0,
             'folio' => in_array($reservation->status, [ReservationStatus::Confirmed, ReservationStatus::CheckedIn, ReservationStatus::CheckedOut], true) ? $folios->for($reservation) : null,
             'checkInHandover' => $checkIn,
             'checkOutHandover' => $checkOut,

@@ -34,7 +34,9 @@ class MenuCategoryResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTag;
 
-    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Platform;
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Menu;
+
+    protected static ?int $navigationSort = 3;
 
     public static function form(Schema $schema): Schema
     {

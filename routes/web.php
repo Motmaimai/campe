@@ -14,13 +14,16 @@ use Illuminate\Support\Facades\Route;
 | Public website
 */
 Route::get('/', HomeController::class)->name('home');
-Route::get('/search', SearchController::class)->name('search');
-Route::get('/destinations', [DestinationController::class, 'index'])->name('destinations.index');
-Route::get('/destinations/{province:slug}', [DestinationController::class, 'province'])->name('destinations.province');
-Route::get('/branches/{branch:slug}', [BranchController::class, 'show'])->name('branches.show');
-Route::get('/branches/{branch:slug}/experience', [BranchController::class, 'experience'])->name('branches.experience');
-Route::view('/policies', 'public.policies')->name('policies');
+Route::get('/tim-kiem', SearchController::class)->name('search');
+Route::get('/diem-den', [DestinationController::class, 'index'])->name('destinations.index');
+Route::get('/diem-den/{province:slug}', [DestinationController::class, 'province'])->name('destinations.province');
+Route::get('/co-so/{branch:slug}', [BranchController::class, 'show'])->name('branches.show');
+Route::get('/co-so/{branch:slug}/trai-nghiem', [BranchController::class, 'experience'])->name('branches.experience');
+Route::get('/co-so/{branch:slug}/luu-tru/{stay}', [BranchController::class, 'accommodation'])->name('branches.accommodation');
+Route::view('/chinh-sach', 'public.policies')->name('policies');
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+Route::get('/sitemaps/{group}/{page}.xml', [SitemapController::class, 'segment'])
+    ->whereIn('group', ['pages', 'branches', 'stays'])->whereNumber('page')->name('sitemap.segment');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 
 /*
@@ -32,6 +35,7 @@ Route::post('/payments/webhooks/{gateway}', PaymentWebhookController::class)
     ->name('payments.webhook');
 
 require __DIR__.'/booking.php';
+require __DIR__.'/public-legacy.php';
 require __DIR__.'/auth.php';
 
 require __DIR__.'/staff.php';

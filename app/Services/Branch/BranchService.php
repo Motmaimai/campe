@@ -25,6 +25,7 @@ final class BranchService
     private const BRANCH_ADMIN_EDITABLE = [
         'tagline', 'description', 'phone', 'email', 'check_in_time', 'check_out_time',
         'cover_image_path', 'reservation_policy', 'cancellation_policy', 'free_cancellation_hours',
+        'seo_title', 'seo_description', 'seo_image_path',
         'accepts_reservations', 'accepts_orders', 'offers_site_delivery',
     ];
 

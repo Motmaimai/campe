@@ -1,4 +1,4 @@
-<x-layouts.app :title="'3D tour · '.$branch->name" :description="'Explore '.$branch->name.' in 3D: tents, cabins, the coffee bar and trails.'" :canonical="route('branches.experience', $branch)">
+<x-layouts.app :title="__('Tham quan 3D').' · '.$branch->name" :description="__('Tham quan :name bằng mô hình 3D và tìm hiểu các điểm nổi bật tại cơ sở.', ['name' => $branch->name])" :canonical="route('branches.experience', $branch)" :noindex="(bool) $branch->seo_noindex" :og-image="$branch->seoImageUrl()">
     <section x-data="campeExperience(@js($sceneConfig))" class="relative flex h-[100svh] flex-col bg-forest-950 pt-(--site-header-h) text-ivory-50" aria-label="3D tour of {{ $branch->name }}">
 
         {{-- Top bar --}}

@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace Tests\Feature\Notification;
 
 use App\Enums\Email\EmailStatus;
+use App\Enums\Handover\HandoverStatus;
+use App\Enums\Handover\HandoverType;
 use App\Enums\Notification\ActivityEvent;
 use App\Enums\Payment\PaymentMethod;
+use App\Enums\Reservation\ReservationStatus;
 use App\Events\ActivityOccurred;
 use App\Exceptions\Domain\InvalidConfiguration;
 use App\Jobs\SendTemplatedEmail;
 use App\Mail\TemplatedMail;
 use App\Models\EmailLog;
 use App\Models\EmailTemplate;
+use App\Models\Reservation;
+use App\Models\RoomHandover;
 use App\Models\User;
 use App\Services\Notification\EmailRenderer;
 use App\Services\Notification\EmailService;
@@ -25,6 +30,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\Concerns\BuildsCampeFixtures;
 use Tests\TestCase;
 
@@ -32,6 +39,66 @@ final class EmailSystemTest extends TestCase
 {
     use BuildsCampeFixtures;
     use RefreshDatabase;
+
+    public function test_thank_you_email_shows_live_payment_history_and_authorized_handover_links(): void
+    {
+        Mail::fake();
+        Storage::fake('local');
+        $reservation = Reservation::factory()->create();
+        $staff = User::factory()->branchAdmin($reservation->branch)->create();
+        $payment = app(PaymentService::class)->recordDeskPayment($staff, $reservation, Money::of(1000000), PaymentMethod::Cash);
+        $reservation->forceFill(['status' => ReservationStatus::CheckedOut, 'checked_out_at' => now()])->save();
+        Storage::disk('local')->put('handovers/test.pdf', '%PDF-1.7');
+
+        $completed = RoomHandover::forceCreate([
+            'uuid' => (string) Str::uuid(), 'branch_id' => $reservation->branch_id, 'reservation_id' => $reservation->id,
+            'type' => HandoverType::CheckIn, 'status' => HandoverStatus::Completed,
+            'pdf_path' => 'handovers/test.pdf', 'completed_at' => now(),
+        ]);
+        $draft = RoomHandover::forceCreate([
+            'uuid' => (string) Str::uuid(), 'branch_id' => $reservation->branch_id, 'reservation_id' => $reservation->id,
+            'type' => HandoverType::CheckOut, 'status' => HandoverStatus::Draft, 'pdf_path' => 'handovers/test.pdf',
+        ]);
+        $url = route('handover.pdf', $completed);
+        ActivityOccurred::dispatch(ActivityEvent::StayThankYou, $reservation);
+
+        Mail::assertSent(TemplatedMail::class, function (TemplatedMail $mail) use ($payment, $url, $draft): bool {
+            return str_contains($mail->htmlBody, 'Tổng hợp thanh toán')
+                && str_contains($mail->htmlBody, '1.000.000 ₫')
+                && str_contains($mail->htmlBody, $payment->reference)
+                && str_contains($mail->htmlBody, $url)
+                && str_contains($mail->textBody, $url)
+                && ! str_contains($mail->htmlBody, $draft->uuid);
+        });
+
+        $this->actingAs($reservation->user)->get($url)->assertOk()->assertDownload();
+        $this->actingAs(Reservation::factory()->create()->user)->get($url)->assertNotFound();
+    }
+
+    public function test_thank_you_preview_renders_sample_payments_and_both_handover_types(): void
+    {
+        $template = EmailTemplate::query()->where('key', ActivityEvent::StayThankYou->value)->sole();
+        $preview = app(EmailService::class)->preview($template);
+
+        $this->assertStringContainsString('CPAYMAU01', $preview['html']);
+        $this->assertStringContainsString('Bàn giao nhận phòng', $preview['html']);
+        $this->assertStringContainsString('Bàn giao trả phòng', $preview['text']);
+    }
+
+    public function test_thank_you_upgrade_only_replaces_the_previous_default_markup(): void
+    {
+        $template = EmailTemplate::query()->where('key', ActivityEvent::StayThankYou->value)->sole();
+        $migration = require database_path('migrations/2026_11_22_001100_update_default_stay_thank_you_email.php');
+
+        $migration->down();
+        $this->assertStringNotContainsString('{{stay_closeout_summary}}', $template->fresh()->html);
+        $migration->up();
+        $this->assertStringContainsString('{{stay_closeout_summary}}', $template->fresh()->html);
+
+        $template->forceFill(['html' => '<p>Lời cảm ơn riêng của Campe</p>'])->save();
+        $migration->up();
+        $this->assertSame('<p>Lời cảm ơn riêng của Campe</p>', $template->fresh()->html);
+    }
 
     public function test_default_vietnamese_templates_exist_for_customer_events(): void
     {

@@ -13,6 +13,7 @@ use App\Exceptions\Domain\DomainException;
 use App\Models\Branch;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Inventory\OrderRecipeDetails;
 use App\Services\Pos\PosOrderService;
 use App\Support\BranchScope;
 use App\Support\StaffBranch;
@@ -56,6 +57,13 @@ final class PosOrders extends Component
 
     public string $cancelReason = '';
 
+    public bool $showRecipe = false;
+
+    public function updatedSelected(): void
+    {
+        $this->showRecipe = false;
+    }
+
     /** Transfer screenshot for confirming a pending VietQR payment. */
     public ?TemporaryUploadedFile $proof = null;
 
@@ -84,6 +92,8 @@ final class PosOrders extends Component
     public function select(string $code): void
     {
         $this->selected = $code;
+        $this->showRecipe = false;
+        $this->reset('proof');
         $this->cancelReason = '';
         $this->flash = $this->failure = null;
     }
@@ -95,10 +105,18 @@ final class PosOrders extends Component
 
     public function confirmTransfer(PosOrderService $pos): void
     {
-        $this->validate(['proof' => [$this->user()->hasPermission(Permission::PaymentsRecordOffline) ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192']],
-            ['proof.required' => 'Vui lòng tải lên ảnh chụp giao dịch chuyển khoản.'], ['proof' => 'ảnh giao dịch']);
-        $this->act(fn (Order $o) => $pos->confirmTransfer($this->user(), $o, $this->proof), 'Đã xác nhận nhận chuyển khoản.');
+        $this->act(function (Order $order) use ($pos): void {
+            $hasCustomerProof = $pos->pendingTransferHasCustomerProof($order);
+            $this->validate(['proof' => [$hasCustomerProof ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192']],
+                ['proof.required' => 'Vui lòng tải lên ảnh chụp giao dịch chuyển khoản.'], ['proof' => 'ảnh giao dịch']);
+            $pos->confirmTransfer($this->user(), $order, $hasCustomerProof ? null : $this->proof);
+        }, 'Đã xác nhận nhận chuyển khoản.');
         $this->reset('proof');
+    }
+
+    public function confirmQrCash(PosOrderService $pos): void
+    {
+        $this->act(fn (Order $order) => $pos->confirmQrCash($this->user(), $order), 'Đã ghi nhận tiền mặt.');
     }
 
     public function cancel(PosOrderService $pos): void
@@ -117,7 +135,7 @@ final class PosOrders extends Component
             $user, $branch,
             $this->tab, $this->search ?: null, $this->date ?: null, $this->staff,
             OrderChannel::tryFrom($this->channel),
-        )->paginate(20);
+        )->when($this->channel === 'qr', fn ($query) => $query->whereNotNull('qr_service_location_id'))->paginate(20);
 
         $detail = $this->selected
             ? Order::query()->where('branch_id', $branch->id)->where('code', $this->selected)
@@ -128,11 +146,15 @@ final class PosOrders extends Component
             'branch' => $branch,
             'orders' => $orders,
             'detail' => $detail,
+            'recipeDetails' => $detail && $this->showRecipe ? app(OrderRecipeDetails::class)->for($detail) : collect(),
             'staffOptions' => User::query()->whereHas('branches', fn ($q) => $q->whereKey($branch->id))->orderBy('name')->pluck('name', 'id'),
             'canCancelPaid' => $user->hasPermission(Permission::RefundsCreate),
             'canConfirmTransfer' => $user->hasPermission(Permission::PaymentsCollectDesk) || $user->hasPermission(Permission::PaymentsRecordOffline),
-            'proofOptional' => $user->hasPermission(Permission::PaymentsRecordOffline),
+            'proofOptional' => $detail !== null && $pos->pendingTransferHasCustomerProof($detail),
             'pendingTransfer' => $detail?->payments->first(fn ($p) => $p->status === PaymentStatus::Pending && $p->method === PaymentMethod::VietQr),
+            'pendingQrCash' => $detail?->qr_service_location_id !== null && $user->hasPermission(Permission::PaymentsCollectDesk)
+                ? $detail->payments->first(fn ($p) => $p->status === PaymentStatus::Pending && $p->method === PaymentMethod::Cash)
+                : null,
             'isPaid' => $detail !== null && $detail->payments->contains(fn ($p) => in_array($p->status, PaymentStatus::capturedCases(), true)),
             'canCancel' => $detail !== null && $detail->status->canTransitionTo(OrderStatus::Cancelled),
         ]);

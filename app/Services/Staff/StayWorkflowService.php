@@ -117,7 +117,7 @@ final class StayWorkflowService
             default => self::TODO,
         }, match (true) {
             $checkedIn => 'Khách nhận phòng lúc '.$r->checked_in_at?->setTimezone($r->branch->timezone)->format('H:i d/m').'.',
-            $today->lt($r->check_in) => 'Nhận phòng từ ngày '.$r->check_in->format('d/m/Y').' (sau '.substr((string) $r->branch->check_in_time, 0, 5).').',
+            $today->lt($r->check_in) => 'Nhận phòng từ ngày '.$r->check_in->format('d/m/Y').' (sau '.($r->booking_policy_snapshot['rules']['check_in_time'] ?? substr((string) $r->branch->check_in_time, 0, 5)).').',
             $needsInventory && $in?->status !== HandoverStatus::Completed => 'Hoàn tất biên bản kiểm kê trước; nhận phòng sẽ được ghi tự động khi hai bên ký.',
             default => 'Giao chìa khóa, hướng dẫn khách, bấm “Nhận phòng”.',
         });

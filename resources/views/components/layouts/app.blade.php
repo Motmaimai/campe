@@ -4,14 +4,20 @@
     'canonical' => null,
     'ogImage' => null,
     'noindex' => false,
+    'robots' => null,
     'overlayHeader' => false,
     'headerVariant' => 'light',
     'bottomNav' => true,
 ])
 @php
-    $description ??= 'Campe — điểm đến cắm trại và cà phê trên khắp Việt Nam. Tham quan 3D, đặt lều, nhà gỗ, glamping và gọi đồ uống tới tận khu cắm trại.';
+    $siteSeo = app(\App\Services\Content\HomepageSettingsService::class)->current();
+    $description = \App\Support\PublicSeo::description($description, $siteSeo->siteDescription);
     $brand = config('campe.brand.name');
-    $fullTitle = $title ? "{$title} · {$brand}" : "{$brand} — ".__('Đặt chỗ cắm trại & glamping tại Việt Nam');
+    $fullTitle = filled($title) ? trim($title).' · '.$brand : $brand.' — '.__('Đặt chỗ cắm trại & glamping tại Việt Nam');
+    $canonical = \App\Support\PublicSeo::canonical($canonical ?? url()->current());
+    $robots = $noindex || ! app()->isProduction() || config('campe.demo_mode')
+        ? 'noindex, nofollow' : ($robots ?? 'index, follow');
+    $ogImage = filled($ogImage) ? $ogImage : ($siteSeo->siteImageUrl() ?? config('campe.seo.og_image'));
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth">
@@ -21,18 +27,30 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $fullTitle }}</title>
     <meta name="description" content="{{ $description }}">
-    <link rel="canonical" href="{{ $canonical ?? url()->current() }}">
-    @if ($noindex)
-        <meta name="robots" content="noindex, nofollow">
-    @endif
+    <link rel="canonical" href="{{ $canonical }}">
+    <meta name="robots" content="{{ $robots }}">
     <meta property="og:site_name" content="{{ $brand }}">
     <meta property="og:title" content="{{ $fullTitle }}">
     <meta property="og:description" content="{{ $description }}">
-    <meta property="og:url" content="{{ $canonical ?? url()->current() }}">
+    <meta property="og:url" content="{{ $canonical }}">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="{{ str_replace('-', '_', app()->getLocale()) === 'vi' ? 'vi_VN' : app()->getLocale() }}">
     @if ($ogImage)
         <meta property="og:image" content="{{ $ogImage }}">
+        <meta name="twitter:image" content="{{ $ogImage }}">
+    @endif
+    <meta name="twitter:card" content="{{ $ogImage ? 'summary_large_image' : 'summary' }}">
+    <meta name="twitter:title" content="{{ $fullTitle }}">
+    <meta name="twitter:description" content="{{ $description }}">
+    @if (request()->routeIs('home'))
+        @if ($verification = $siteSeo->googleVerification ?? config('campe.seo.google_verification'))
+            <meta name="google-site-verification" content="{{ $verification }}">
+        @endif
+        <x-seo.schema :data="['@context' => 'https://schema.org', '@graph' => [
+            array_filter(['@type' => 'Organization', '@id' => $canonical.'#organisation', 'name' => $brand, 'url' => $canonical,
+                'sameAs' => array_values(config('campe.brand.social', []))]),
+            ['@type' => 'WebSite', 'name' => $brand, 'url' => $canonical, 'inLanguage' => 'vi', 'publisher' => ['@id' => $canonical.'#organisation']],
+        ]]" />
     @endif
     <meta name="theme-color" content="#1f3d2f">
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">

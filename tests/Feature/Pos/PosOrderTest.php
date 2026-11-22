@@ -197,6 +197,7 @@ final class PosOrderTest extends TestCase
 
     public function test_vietqr_sale_waits_for_confirmation_and_only_permitted_staff_confirm(): void
     {
+        Storage::fake('local');
         $this->enableVietQr();
         $staff = User::factory()->staff($this->shop)->create();
         $order = $this->checkout($staff, ['method' => PaymentMethod::VietQr, 'tendered' => null]);
@@ -212,12 +213,12 @@ final class PosOrderTest extends TestCase
         $this->assertSame(OrderStatus::AwaitingPayment, $order->fresh()->status);
 
         $admin = User::factory()->branchAdmin($this->shop)->create();
-        $order = app(PosOrderService::class)->confirmTransfer($admin, $order);
+        $order = app(PosOrderService::class)->confirmTransfer($admin, $order, UploadedFile::fake()->image('ck.png'));
         $order = app(PosOrderService::class)->confirmTransfer($admin, $order->fresh()); // repeat: no second capture
 
         $this->assertSame(OrderStatus::Confirmed, $order->status);
         $this->assertSame(1, $order->payments()->where('status', PaymentStatus::Succeeded)->count());
-        $this->assertTrue(AuditLog::query()->where('action', 'payment.recorded_offline')->exists());
+        $this->assertTrue(AuditLog::query()->where('action', 'payment.transfer_confirmed_with_proof')->exists());
     }
 
     public function test_staff_confirm_a_pos_transfer_with_a_screenshot_on_both_screens(): void

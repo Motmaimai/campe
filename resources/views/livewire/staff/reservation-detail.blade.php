@@ -34,6 +34,23 @@
         @if ($r->checkin_requested_at && $confirmed)
             <p class="mt-3 rounded-md bg-ember-500/10 px-3 py-2 text-sm text-ember-600">Khách đã làm thủ tục nhận phòng trực tuyến lúc {{ $r->checkin_requested_at->timezone($r->branch->timezone)->format('H:i d/m') }} — đối chiếu giấy tờ khi khách đến.</p>
         @endif
+        <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-forest-900/70">
+            <p>Nhận dự kiến <strong>{{ $scheduledIn->format('H:i d/m/Y') }}</strong>
+                @if ($r->checked_in_at) · Thực tế {{ $r->checked_in_at->timezone($scheduledIn->timezone)->format('H:i d/m/Y') }} @endif
+            </p>
+            <p>Trả dự kiến <strong>{{ $scheduledOut->format('H:i d/m/Y') }}</strong>
+                @if ($r->checked_out_at) · Thực tế {{ $r->checked_out_at->timezone($scheduledOut->timezone)->format('H:i d/m/Y') }} @endif
+            </p>
+            @if ($earlyArrival)<x-staff.badge tone="warn">Nhận phòng sớm</x-staff.badge>@endif
+            @if ($lateDeparture)<x-staff.badge tone="warn">Trả phòng muộn</x-staff.badge>@endif
+        </div>
+        @if (($earlyArrival && $earlyArrivalFee) || ($lateDeparture && $lateDepartureFee))
+            <p class="mt-2 text-sm text-forest-900/70">Phụ phí dự kiến
+                @if ($earlyArrival && $earlyArrivalFee) · Nhận sớm {{ format_money($earlyArrivalFee) }} @endif
+                @if ($lateDeparture && $lateDepartureFee) · Trả muộn {{ format_money($lateDepartureFee) }} @endif
+                · Quản lý xác nhận trước khi ghi nhận vào hóa đơn.
+            </p>
+        @endif
     </div>
 
     <div class="grid gap-6 px-4 py-6 pb-16 lg:grid-cols-[minmax(0,1fr)_23rem] lg:px-6">

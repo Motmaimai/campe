@@ -3,19 +3,28 @@
     somewhere right now, "Lưu trú" jumps straight to that stay.
 --}}
 @php
-    $stay = auth()->check() ? app(\App\Services\Stay\StayLocator::class)->currentFor(auth()->user()) : null;
+    $user = auth()->user();
     $items = [
         ['label' => __('Trang chủ'), 'icon' => 'home', 'href' => route('home'), 'active' => request()->routeIs('home')],
         ['label' => __('Đặt chỗ'), 'icon' => 'magnifying-glass', 'href' => route('destinations.index'), 'active' => request()->routeIs('destinations.*', 'branches.*', 'search', 'checkout.stay')],
-        ['label' => __('Đơn hàng'), 'icon' => 'shopping-bag', 'href' => route('orders.index'), 'active' => request()->routeIs('orders.*', 'checkout.order')],
-        ['label' => __('Lưu trú'), 'icon' => 'map', 'href' => $stay ? route('reservations.show', $stay) : route('reservations.index'), 'active' => request()->routeIs('reservations.*'), 'dot' => $stay !== null],
-        ['label' => __('Tài khoản'), 'icon' => 'user-circle', 'href' => route('account'), 'active' => request()->routeIs('account')],
     ];
+    if ($user === null || $user->canAccessCustomerArea()) {
+        $stay = $user ? app(\App\Services\Stay\StayLocator::class)->currentFor($user) : null;
+        $items[] = ['label' => __('Đơn hàng'), 'icon' => 'shopping-bag', 'href' => route('orders.index'), 'active' => request()->routeIs('orders.*', 'checkout.order')];
+        $items[] = ['label' => __('Lưu trú'), 'icon' => 'map', 'href' => $stay ? route('reservations.show', $stay) : route('reservations.index'), 'active' => request()->routeIs('reservations.*'), 'dot' => $stay !== null];
+        $items[] = ['label' => __('Tài khoản'), 'icon' => 'user-circle', 'href' => route('account'), 'active' => request()->routeIs('account')];
+    } elseif ($user->canAccessStaffPortal()) {
+        $items[1]['label'] = __('Điểm đến');
+        $items[] = ['label' => __('Vận hành'), 'icon' => 'clipboard-document-list', 'href' => route('staff.dashboard'), 'active' => false];
+        if ($user->role->canAccessAdmin()) {
+            $items[] = ['label' => __('Quản trị'), 'icon' => 'cog-6-tooth', 'href' => url('/admin'), 'active' => false];
+        }
+    }
 @endphp
 <nav aria-label="{{ __('Điều hướng nhanh') }}"
      class="fixed inset-x-0 bottom-0 z-50 border-t border-forest-900/10 bg-white/95 backdrop-blur-md lg:hidden"
      style="padding-bottom: env(safe-area-inset-bottom)">
-    <ul class="mx-auto grid h-16 max-w-xl grid-cols-5">
+    <ul @class(['mx-auto grid h-16 max-w-xl', 'grid-cols-2' => count($items) === 2, 'grid-cols-3' => count($items) === 3, 'grid-cols-4' => count($items) === 4, 'grid-cols-5' => count($items) === 5])>
         @foreach ($items as $item)
             <li>
                 <a href="{{ $item['href'] }}" @if ($item['active']) aria-current="page" @endif

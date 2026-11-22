@@ -1,7 +1,11 @@
-@props(['title', 'back' => null, 'backLabel' => null, 'steps' => [], 'current' => 1, 'crumbs' => []])
+@props(['title', 'back' => null, 'backLabel' => null, 'steps' => [], 'current' => 1, 'crumbs' => [], 'cover' => null, 'plainEdge' => false])
 {{-- Forest band at the top of checkout/confirmation pages, with breadcrumbs and a step indicator. --}}
-<section class="bg-topo-dark pt-(--site-header-h) text-ivory-50">
-    <div class="container-campe pt-7 pb-9">
+<section @class(['relative isolate bg-topo-dark pt-(--site-header-h) text-ivory-50', 'overflow-hidden' => $cover])>
+    @if ($cover)
+        <img src="{{ $cover }}" alt="" fetchpriority="high" class="absolute inset-0 -z-20 h-full w-full object-cover">
+        <div class="absolute inset-0 -z-10 bg-linear-to-r from-forest-950/95 via-forest-950/80 to-forest-950/65"></div>
+    @endif
+    <div @class(['container-campe pt-7 pb-9', 'sm:pt-12 sm:pb-14' => $cover])>
         <nav aria-label="{{ __('Đường dẫn') }}" class="text-sm text-ivory-100/65">
             <ol class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <li><a href="{{ route('home') }}" class="hover:text-ivory-50">{{ __('Trang chủ') }}</a></li>
@@ -42,4 +46,6 @@
         </div>
     </div>
 </section>
-<x-site.pine-ridge class="rotate-180 bg-ivory-50 text-forest-900" />
+@unless ($plainEdge)
+    <x-site.pine-ridge class="rotate-180 bg-ivory-50 text-forest-900" />
+@endunless

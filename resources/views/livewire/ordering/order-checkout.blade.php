@@ -7,7 +7,7 @@
 <div>
     @if ($cart->isEmpty())
         <x-empty-state :title="__('Giỏ hàng của bạn đang trống')" icon="heroicon-o-shopping-bag">
-            <a href="{{ route('branches.menu', $branch) }}" class="font-semibold text-forest-700 underline">{{ __('Quay lại thực đơn') }}</a>
+            <a href="{{ $menuUrl }}" class="font-semibold text-forest-700 underline">{{ __('Quay lại thực đơn') }}</a>
         </x-empty-state>
     @else
         <div class="grid gap-8 lg:grid-cols-12">
@@ -18,6 +18,9 @@
                         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest-800 text-sm font-bold text-ivory-50">1</span>
                         <h2 id="type-title" class="pt-0.5 text-xl font-bold">{{ __('Bạn muốn nhận món thế nào?') }}</h2>
                     </div>
+                    @if ($qrLabel)
+                        <p class="mt-4 rounded-xl bg-forest-50 px-4 py-3 font-semibold">{{ $qrLabel }}</p>
+                    @else
                     <fieldset @class(["mt-5 grid gap-3", "sm:grid-cols-3" => count($types) === 3, "sm:grid-cols-2" => count($types) === 2])>
                         <legend class="sr-only">{{ __('Hình thức nhận món') }}</legend>
                         @foreach ($types as $orderType)
@@ -51,6 +54,7 @@
                             @error('location')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                     @endif
+                    @endif
                 </section>
 
                 {{-- 2. Contact --}}
@@ -66,7 +70,7 @@
                             @error('name')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                         <div>
-                            <label for="phone" class="field-label">{{ __('Số điện thoại') }} <span class="text-red-700" aria-hidden="true">*</span></label>
+                            <label for="phone" class="field-label">{{ __('Số điện thoại') }} <span class="font-normal text-forest-900/65">({{ __('không bắt buộc') }})</span></label>
                             <input id="phone" type="tel" inputmode="tel" wire:model.blur="phone" autocomplete="tel" class="field-input" @error('phone') aria-invalid="true" @enderror>
                             @error('phone')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
@@ -92,6 +96,7 @@
                                 <x-checkout.method-option :method="$method" :selected="$paymentMethod === $method->value" :recommended="$method === PaymentMethod::VietQr && count($methods) > 1"
                                     :description="match ($method) {
                                         PaymentMethod::PayAtBranch => __('Thanh toán tiền mặt hoặc chuyển khoản tại quầy khi nhận món.'),
+                                        PaymentMethod::Cash => __('Thanh toán tiền mặt cho nhân viên khi nhận món.'),
                                         PaymentMethod::ChargeToStay => __('Ghi vào hóa đơn lưu trú :code — thanh toán một lần khi trả phòng.', ['code' => $stay?->code]),
                                         PaymentMethod::VietQr => $autoConfirm[$method->value]
                                             ? __('Quét mã bằng ứng dụng ngân hàng, xác nhận tự động. Đơn được gửi tới quầy ngay khi nhận tiền.')
@@ -107,7 +112,7 @@
                 @error('order')
                     <p class="flex gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
                         <x-heroicon-m-exclamation-circle class="h-5 w-5 shrink-0" />
-                        <span>{{ __($message) }} <a href="{{ route('branches.menu', $branch) }}" class="font-semibold underline">{{ __('Kiểm tra lại giỏ hàng') }}</a></span>
+                        <span>{{ __($message) }} <a href="{{ $menuUrl }}" class="font-semibold underline">{{ __('Kiểm tra lại giỏ hàng') }}</a></span>
                     </p>
                 @enderror
 
@@ -164,7 +169,7 @@
                         @endunless
                     </dl>
                     <div class="border-t border-forest-900/8 px-5 py-3 sm:px-6">
-                        <a href="{{ route('branches.menu', $branch) }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-forest-700 hover:underline"><x-heroicon-m-pencil-square class="h-4 w-4" /> {{ __('Sửa món trong giỏ') }}</a>
+                        <a href="{{ $menuUrl }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-forest-700 hover:underline"><x-heroicon-m-pencil-square class="h-4 w-4" /> {{ __('Sửa món trong giỏ') }}</a>
                     </div>
                 </div>
             </aside>

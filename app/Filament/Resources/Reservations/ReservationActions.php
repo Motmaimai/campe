@@ -12,6 +12,7 @@ use App\Enums\User\Permission;
 use App\Filament\Support\DomainAction;
 use App\Models\Reservation;
 use App\Services\Payment\PaymentService;
+use App\Services\Reservation\BookingPolicyService;
 use App\Services\Reservation\ReservationService;
 use App\Services\Reservation\RoomInventoryService;
 use App\Services\Stay\FolioService;
@@ -176,7 +177,14 @@ final class ReservationActions
             ->visible(fn (Reservation $record) => in_array($record->status, [ReservationStatus::PendingPayment, ReservationStatus::Confirmed], true)
                 && auth()->user()->can('manage', $record))
             ->schema([Textarea::make('reason')->label('Lý do')->required()->maxLength(255)])
-            ->modalDescription('Chỗ được nhả ngay. Hoàn tiền đã thu (nếu có) tại mục Thanh toán.')
+            ->modalDescription(function (Reservation $record): string {
+                $estimate = app(BookingPolicyService::class)->cancellationEstimate($record);
+
+                return $estimate === null
+                    ? 'Chỗ được nhả ngay. Hoàn tiền đã thu (nếu có) tại mục Thanh toán.'
+                    : 'Phí dự kiến '.format_money($estimate['fee']).'. Đã thu '.format_money($estimate['paid'])
+                        .'. Hoàn đề xuất '.format_money($estimate['suggested_refund']).'. Xác nhận khoản hoàn tại mục Thanh toán.';
+            })
             ->action(fn (Reservation $record, array $data) => DomainAction::run(
                 fn () => app(ReservationService::class)->cancel($record, auth()->user(), $data['reason']),
                 'Đã hủy đặt chỗ',

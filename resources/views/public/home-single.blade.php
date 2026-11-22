@@ -10,13 +10,13 @@
     $brand = config('campe.brand.name');
     $closed = $branch->status === BranchStatus::TemporarilyClosed;
     $bookable = $branch->isBookable() && $stays->isNotEmpty();
-    $checkIn = substr((string) $branch->check_in_time, 0, 5);
-    $checkOut = substr((string) $branch->check_out_time, 0, 5);
+    $checkIn = $bookingRules['check_in_time'];
+    $checkOut = $bookingRules['check_out_time'];
     $hoursToday = $branch->hoursToday();
     $fromPrice = $stays->min('base_price');
     $reviewCount = (int) ($branch->published_reviews_count ?? 0);
     $avgRating = $reviewCount > 0 ? round((float) $branch->published_reviews_avg_rating, 1) : null;
-    $exploreUrl = $config->ctaUrl ?? ($branch->hasPublishedScene() ? route('branches.experience', $branch) : '#gioi-thieu');
+    $exploreUrl = $config->ctaUrl ? \App\Support\PublicSeo::internalLink($config->ctaUrl) : ($branch->hasPublishedScene() ? route('branches.experience', $branch) : '#gioi-thieu');
     $exploreLabel = $config->ctaLabel ?? __('Khám phá không gian');
     $seoTitle = $config->seoTitle ?? $branch->name;
     $seoDescription = $config->seoDescription ?? \Illuminate\Support\Str::limit(trim($branch->tagline.'. '.strip_tags((string) $branch->description)), 165);
@@ -24,8 +24,8 @@
         '@context' => 'https://schema.org',
         '@type' => 'Campground',
         // Same @id as the branch page: one entity, described canonically at the branch URL.
-        '@id' => route('branches.show', $branch),
-        'url' => route('branches.show', $branch),
+        '@id' => \App\Support\PublicSeo::canonical(route('branches.show', $branch)),
+        'url' => \App\Support\PublicSeo::canonical(route('branches.show', $branch)),
         'name' => $branch->name,
         'description' => $branch->tagline,
         'telephone' => $branch->phone,
@@ -39,8 +39,7 @@
 @endphp
 <x-layouts.app header-variant="forest" :title="$seoTitle" :description="$seoDescription" :canonical="url('/')" :og-image="$config->seoImageUrl() ?? $heroImage">
     <x-slot:head>
-        <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => $brand, 'url' => url('/')], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
-        <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+        @unless ($branch->seo_noindex)<x-seo.schema :data="$schema" />@endunless
         @if ($heroImage)<link rel="preload" as="image" href="{{ $heroImage }}">@endif
     </x-slot:head>
 
@@ -189,31 +188,31 @@
 
     {{-- ================= 5. Coffee & experiences (ordering stays a separate flow) ================= --}}
     @if ($config->shows('coffee') && ($drinks->isNotEmpty() || $branch->hasPublishedScene()))
-        <section id="ca-phe" class="scroll-mt-24 bg-forest-900 py-16 text-ivory-50 sm:py-20" aria-labelledby="coffee-title">
+        <section id="ca-phe" class="scroll-mt-24 border-y border-ivory-200 bg-ivory-100 py-16 sm:py-20" aria-labelledby="coffee-title">
             <div class="container-campe grid gap-12 lg:grid-cols-12">
                 <div class="lg:col-span-5">
-                    <p class="inline-flex items-center gap-2 text-sm font-semibold text-ember-300"><x-icon.camp name="coffee" class="h-5 w-5" /> {{ __('Cắm trại & cà phê') }}</p>
-                    <h2 id="coffee-title" class="mt-3 text-display-md text-white">{{ __('Quầy cà phê bên lửa trại') }}</h2>
-                    <p class="mt-4 text-ivory-100/80">{{ __('Cà phê pha chậm buổi sáng, trà thảo mộc buổi tối. Khách lưu trú gọi món trên điện thoại và nhận tại quầy:delivery.', ['delivery' => $branch->offers_site_delivery ? __(' hoặc tại lều') : '']) }}</p>
+                    <p class="inline-flex items-center gap-2 text-sm font-semibold text-ember-600"><x-icon.camp name="coffee" class="h-5 w-5" /> {{ __('Quầy cà phê') }}</p>
+                    <h2 id="coffee-title" class="mt-3 text-display-md">{{ __('Đồ uống tại :name', ['name' => $branch->name]) }}</h2>
+                    <p class="mt-4 text-forest-900/75">{{ __('Khách lưu trú có thể đặt món qua điện thoại và nhận tại quầy:delivery.', ['delivery' => $branch->offers_site_delivery ? __(' hoặc tại lều') : '']) }}</p>
                     <div class="mt-8 flex flex-wrap gap-3">
                         @if ($branch->isOrderable() && $menu->isNotEmpty())
-                            <a href="{{ route('branches.menu', $branch) }}" class="btn btn-accent">{{ __('Xem thực đơn & gọi món') }}</a>
+                            <a href="{{ route('branches.menu', $branch) }}" class="btn btn-primary">{{ __('Xem thực đơn & gọi món') }}</a>
                         @endif
                         @if ($branch->hasPublishedScene())
-                            <a href="{{ route('branches.experience', $branch) }}" class="btn btn-light">{{ __('Tham quan 3D (mô phỏng)') }}</a>
+                            <a href="{{ route('branches.experience', $branch) }}" class="btn btn-secondary">{{ __('Tham quan 3D (mô phỏng)') }}</a>
                         @endif
                     </div>
                 </div>
                 @if ($drinks->isNotEmpty())
-                    <ul class="divide-y divide-ivory-50/10 lg:col-span-7">
+                    <ul class="min-w-0 divide-y divide-ivory-200 rounded-(--radius-card) border border-ivory-200 bg-white px-5 sm:px-7 lg:col-span-7">
                         @foreach ($drinks as $drink)
                             <li class="flex items-baseline justify-between gap-4 py-4">
                                 <div class="min-w-0">
-                                    <p class="font-semibold text-white">{{ $drink->name }}</p>
-                                    @if ($drink->description)<p class="mt-1 line-clamp-1 text-sm text-ivory-100/60">{{ $drink->description }}</p>@endif
+                                    <p class="font-semibold">{{ $drink->name }}</p>
+                                    @if ($drink->description)<p class="mt-1 line-clamp-2 text-sm text-forest-900/70">{{ $drink->description }}</p>@endif
                                 </div>
                                 @if ($price = $drink->variants->min('price'))
-                                    <p class="shrink-0 font-semibold tabular-nums text-ember-300">{{ format_menu_price($price) }}</p>
+                                    <p class="shrink-0 text-sm font-semibold tabular-nums">{{ format_menu_price($price) }}</p>
                                 @endif
                             </li>
                         @endforeach

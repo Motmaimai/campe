@@ -7,6 +7,17 @@
         [__('Đồ uống'), route('home').'#coffee', false],
     ];
     $forest = $variant === 'forest';
+    $user = auth()->user();
+    $areaLinks = [];
+    if ($user?->canAccessCustomerArea()) {
+        $areaLinks[] = [__('Chuyến đi của tôi'), route('account'), 'user-circle'];
+    }
+    if ($user?->canAccessStaffPortal()) {
+        $areaLinks[] = [__('Vận hành'), route('staff.dashboard'), 'clipboard-document-list'];
+        if ($user->role->canAccessAdmin()) {
+            $areaLinks[] = [__('Quản trị'), url('/admin'), 'cog-6-tooth'];
+        }
+    }
 @endphp
 <header x-data="siteHeader" class="fixed inset-x-0 top-0 z-50 transition-colors duration-300"
     @if ($forest)
@@ -32,14 +43,11 @@
 
         <div class="hidden items-center gap-2 md:flex">
             @auth
-                @if (auth()->user()->role->canAccessAdmin())
-                    <a href="{{ url('/admin') }}" class="rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">{{ __('Quản trị') }}</a>
-                @elseif (auth()->user()->role->canAccessStaff())
-                    <a href="{{ route('staff.dashboard') }}" class="rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">{{ __('Vận hành') }}</a>
-                @endif
-                <a href="{{ route('account') }}" class="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">
-                    <x-heroicon-o-user-circle class="h-5 w-5" /> {{ __('Chuyến đi của tôi') }}
-                </a>
+                @foreach ($areaLinks as [$label, $href, $icon])
+                    <a href="{{ $href }}" class="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium hover:bg-current/10">
+                        <x-dynamic-component :component="'heroicon-o-'.$icon" class="h-5 w-5" aria-hidden="true" /> {{ $label }}
+                    </a>
+                @endforeach
             @else
                 <a href="{{ route('login') }}" class="rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">{{ __('Đăng nhập') }}</a>
                 <a href="{{ route('register') }}" @class(['btn btn-sm', 'btn-light' => $forest, 'btn-primary' => ! $forest])>{{ __('Đăng ký') }}</a>
@@ -59,7 +67,9 @@
                 <li><a href="{{ $href }}" class="block rounded-xl px-3 py-3 font-medium hover:bg-current/10">{{ $label }}</a></li>
             @endforeach
             @auth
-                <li><a href="{{ route('account') }}" class="block rounded-xl px-3 py-3 font-medium hover:bg-current/10">{{ __('Chuyến đi của tôi') }}</a></li>
+                @foreach ($areaLinks as [$label, $href])
+                    <li><a href="{{ $href }}" class="block rounded-xl px-3 py-3 font-medium hover:bg-current/10">{{ $label }}</a></li>
+                @endforeach
             @else
                 <li><a href="{{ route('login') }}" class="block rounded-xl px-3 py-3 font-medium hover:bg-current/10">{{ __('Đăng nhập') }}</a></li>
                 <li class="pt-2"><a href="{{ route('register') }}" class="btn btn-accent w-full">{{ __('Đăng ký') }}</a></li>

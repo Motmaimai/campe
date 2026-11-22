@@ -35,7 +35,9 @@ class AmenityResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;
 
-    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Platform;
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Branch;
+
+    protected static ?int $navigationSort = 5;
 
     public static function form(Schema $schema): Schema
     {

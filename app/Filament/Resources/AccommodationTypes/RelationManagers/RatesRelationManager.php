@@ -11,6 +11,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -37,6 +38,8 @@ class RatesRelationManager extends RelationManager
             TextInput::make('priority')->numeric()->integer()->default(10)->required()
                 ->helperText('Giá có độ ưu tiên cao hơn được áp dụng khi trùng ngày (VD: lễ 20, mùa 10, cuối tuần 5).'),
             CheckboxList::make('weekdays')->label('Chỉ áp dụng các đêm (không bắt buộc)')->options(self::WEEKDAYS)->columns(7)->columnSpanFull(),
+            Toggle::make('uses_policy_weekend')->label('Dùng ngày cuối tuần theo quy tắc đặt phòng')
+                ->helperText('Khi bật, chỉ áp dụng vào ngày cuối tuần của chi nhánh. Mức giá theo ngày hoặc theo mùa được ưu tiên.'),
         ]);
     }
 

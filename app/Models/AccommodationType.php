@@ -15,10 +15,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'branch_id', 'name', 'slug', 'kind', 'status', 'description', 'max_guests',
-    'bed_configuration', 'size_sqm', 'base_price', 'cover_image_path', 'sort_order',
+    'bed_configuration', 'size_sqm', 'base_price', 'cover_image_path', 'gallery_image_paths', 'sort_order',
 ])]
 class AccommodationType extends Model
 {
@@ -34,7 +35,19 @@ class AccommodationType extends Model
             'status' => AccommodationStatus::class,
             'base_price' => 'decimal:2',
             'max_guests' => 'integer',
+            'gallery_image_paths' => 'array',
         ];
+    }
+
+    /** @return list<string> */
+    public function photoUrls(): array
+    {
+        return collect([$this->cover_image_path, ...($this->gallery_image_paths ?? [])])
+            ->filter()
+            ->unique()
+            ->map(fn (string $path): string => Storage::disk('public')->url($path))
+            ->values()
+            ->all();
     }
 
     /** @return HasMany<AccommodationUnit, $this> */

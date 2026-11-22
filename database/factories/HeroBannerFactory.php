@@ -19,7 +19,7 @@ class HeroBannerFactory extends Factory
             'image_path' => 'banners/test.jpg',
             'image_alt' => 'Lều giữa rừng thông lúc bình minh',
             'cta_label' => 'Xem chỗ ở',
-            'cta_url' => '/destinations',
+            'cta_url' => '/diem-den',
             'is_active' => true,
             'sort_order' => 0,
         ];

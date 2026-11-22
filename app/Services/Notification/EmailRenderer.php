@@ -17,7 +17,7 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
  */
 final class EmailRenderer
 {
-    public const BLOCKS = ['reservation_summary', 'order_summary', 'payment_summary'];
+    public const BLOCKS = ['reservation_summary', 'order_summary', 'payment_summary', 'stay_closeout_summary'];
 
     /** Documented variables for the admin help text. */
     public const VARIABLES = [

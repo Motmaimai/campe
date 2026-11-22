@@ -12,8 +12,8 @@
         @php
             $selected = PaymentMethod::tryFrom($paymentMethod);
             $total = $check->quote?->total;
-            $checkInTime = substr((string) $branch->check_in_time, 0, 5);
-            $checkOutTime = substr((string) $branch->check_out_time, 0, 5);
+            $checkInTime = $bookingRules['check_in_time'];
+            $checkOutTime = $bookingRules['check_out_time'];
         @endphp
         <div class="grid gap-8 lg:grid-cols-12">
             <form wire:submit="confirm" class="grid min-w-0 content-start gap-6 lg:col-span-7" novalidate>
@@ -129,14 +129,7 @@
             {{-- Summary --}}
             <aside class="min-w-0 lg:col-span-5" aria-labelledby="summary-title">
                 <div class="card overflow-hidden lg:sticky lg:top-[calc(var(--site-header-h)+1rem)]">
-                    <div class="relative aspect-[16/8] bg-forest-100">
-                        @if ($type->cover_image_path)
-                            <img src="{{ Storage::disk('public')->url($type->cover_image_path) }}" alt="" class="h-full w-full object-cover">
-                        @else
-                            <x-art.landscape :seed="$type->id + 40" :mood="\App\Support\Artwork::moodFor(null, $type->id)" />
-                        @endif
-                        <span class="absolute top-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-forest-900 backdrop-blur">{{ __($type->kind->getLabel()) }}</span>
-                    </div>
+                    <x-branch.stay-photos :stay="$type" :mood="\App\Support\Artwork::moodFor(null, $type->id)" :thumbnails="true" />
                     <div class="p-5 sm:p-6">
                         <h2 id="summary-title" class="text-xl font-bold">{{ $type->name }}</h2>
                         <p class="mt-0.5 flex items-center gap-1 text-sm text-forest-900/65"><x-heroicon-m-map-pin class="h-4 w-4 shrink-0" /> {{ $branch->name }}</p>
@@ -185,6 +178,10 @@
                                         <div class="flex justify-between text-forest-700"><dt>{{ __('Giảm giá') }}</dt><dd class="tabular-nums">−{{ $check->quote->discount->format() }}</dd></div>
                                     @endunless
                                     <div class="flex items-baseline justify-between"><dt class="font-bold">{{ __('Tổng cộng') }}</dt><dd class="text-2xl font-bold tabular-nums">{{ $check->quote->total->format() }}</dd></div>
+                                    @if ($deposit)
+                                        <div class="flex justify-between"><dt>{{ __('Cọc để xác nhận') }}</dt><dd>{{ $deposit->format() }}</dd></div>
+                                        <div class="flex justify-between"><dt>{{ __('Còn lại sau khi cọc') }}</dt><dd>{{ $check->quote->total->minus($deposit)->format() }}</dd></div>
+                                    @endif
                                 </dl>
                             </div>
                         @endif
@@ -194,7 +191,14 @@
                         @endunless
 
                         <ul class="mt-5 grid gap-2 rounded-xl bg-forest-50/70 p-4 text-sm text-forest-900/80">
-                            <li class="flex gap-2"><x-heroicon-m-check-circle class="h-5 w-5 shrink-0 text-forest-600" /> {{ __('Miễn phí hủy trước giờ nhận chỗ :hours tiếng.', ['hours' => $branch->free_cancellation_hours]) }}</li>
+                            <li class="flex gap-2"><x-heroicon-m-check-circle class="h-5 w-5 shrink-0 text-forest-600" />
+                                <span>
+                                    {{ __('Miễn phí hủy trước giờ nhận chỗ :hours tiếng.', ['hours' => $bookingRules['cancellation_free_hours'] ?? $branch->free_cancellation_hours]) }}
+                                    @if ($bookingRules['cancellation_percent'] !== null)
+                                        {{ __('Sau mốc này, phí dự kiến là :percent% giá đặt chỗ. Cơ sở xác nhận khoản hoàn nếu có.', ['percent' => $bookingRules['cancellation_percent']]) }}
+                                    @endif
+                                </span>
+                            </li>
                             <li class="flex gap-2"><x-heroicon-m-shield-check class="h-5 w-5 shrink-0 text-forest-600" /> {{ __('Chỗ được giữ riêng cho bạn ngay khi đặt — không lo trùng chỗ.') }}</li>
                             @if ($branch->phone)
                                 <li class="flex gap-2"><x-heroicon-m-phone class="h-5 w-5 shrink-0 text-forest-600" /> {{ __('Cần hỗ trợ? Gọi :phone', ['phone' => $branch->phone]) }}</li>

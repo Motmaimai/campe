@@ -52,6 +52,9 @@ final readonly class HomepageConfig
         public ?string $seoTitle = null,
         public ?string $seoDescription = null,
         public ?string $seoImagePath = null,
+        public ?string $siteDescription = null,
+        public ?string $siteImagePath = null,
+        public ?string $googleVerification = null,
     ) {}
 
     /** @param array<string, mixed> $a */
@@ -71,6 +74,9 @@ final readonly class HomepageConfig
             $a['seo_title'] ?? null,
             $a['seo_description'] ?? null,
             $a['seo_image_path'] ?? null,
+            $a['site_description'] ?? null,
+            $a['site_image_path'] ?? null,
+            $a['google_verification'] ?? null,
         );
     }
 
@@ -88,5 +94,10 @@ final readonly class HomepageConfig
     public function seoImageUrl(): ?string
     {
         return $this->seoImagePath ? Storage::disk('public')->url($this->seoImagePath) : null;
+    }
+
+    public function siteImageUrl(): ?string
+    {
+        return $this->siteImagePath ? Storage::disk('public')->url($this->siteImagePath) : null;
     }
 }

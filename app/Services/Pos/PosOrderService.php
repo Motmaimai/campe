@@ -208,16 +208,41 @@ final class PosOrderService
             throw new PaymentException('Đơn này không có giao dịch chuyển khoản đang chờ.');
         }
 
-        if ($proof !== null) {
-            $this->payments->confirmTransferWithProof($staff, $payment, $proof);
-        } elseif ($staff->hasPermission(Permission::PaymentsRecordOffline)) {
-            // Checks payments.record_offline + branch, captures once, writes the audit log.
-            $this->payments->recordOfflinePayment($staff, $payment);
-        } else {
-            throw new PaymentException('Vui lòng tải lên ảnh chụp giao dịch chuyển khoản để xác nhận.');
-        }
+        $this->payments->confirmTransferWithProof($staff, $payment, $proof);
 
         return $order->refresh();
+    }
+
+    public function pendingTransferHasCustomerProof(Order $order): bool
+    {
+        $payment = $order->payments->first(fn (Payment $payment) => $payment->method === PaymentMethod::VietQr
+            && $payment->status === PaymentStatus::Pending);
+
+        return $payment !== null && $this->payments->hasCustomerTransferProof($payment);
+    }
+
+    public function confirmQrCash(User $staff, Order $order): void
+    {
+        $this->authorize($staff, $order->branch_id);
+        if (! $staff->hasPermission(Permission::PaymentsCollectDesk)) {
+            throw new AuthorizationException('Bạn không có quyền thu tiền mặt.');
+        }
+
+        DB::transaction(function () use ($staff, $order): void {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if ($order->qr_service_location_id === null || $order->payment_method !== PaymentMethod::Cash
+                || in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Rejected], true)) {
+                throw new PaymentException('Đơn này không nhận thanh toán tiền mặt qua QR.');
+            }
+
+            $payment = $order->payments()->where('method', PaymentMethod::Cash)->lockForUpdate()->firstOrFail();
+            if ($payment->status === PaymentStatus::Succeeded) {
+                return;
+            }
+
+            $this->payments->markSucceeded($payment, recordedBy: $staff);
+            $this->audit->log('payment.qr_cash_received', $payment, ['amount' => $payment->amount], $staff);
+        });
     }
 
     /**

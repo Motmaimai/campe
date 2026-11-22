@@ -13,6 +13,8 @@ use App\Exceptions\Domain\DomainException;
 use App\Models\AccommodationType;
 use App\Models\Branch;
 use App\Services\Payment\PaymentGatewayManager;
+use App\Services\Reservation\BookingDepositService;
+use App\Services\Reservation\BookingPolicyService;
 use App\Services\Reservation\BranchAvailabilityService;
 use App\Services\Reservation\ReservationService;
 use Illuminate\Contracts\View\View;
@@ -50,6 +52,9 @@ final class StayCheckout extends Component
     /** One key per checkout render; double submits reuse it and return the same reservation. */
     #[Locked]
     public string $idempotencyKey = '';
+
+    #[Locked]
+    public ?int $policyVersion = null;
 
     public string $guestName = '';
 
@@ -103,6 +108,7 @@ final class StayCheckout extends Component
 
     public function confirm(ReservationService $reservations): void
     {
+        abort_unless(auth()->user()?->canAccessCustomerArea(), 403);
         $this->validate();
 
         $limiterKey = 'book:'.auth()->id();
@@ -131,6 +137,7 @@ final class StayCheckout extends Component
                 new GuestDetails(trim($this->guestName), trim($this->guestEmail), trim($this->guestPhone), trim($this->specialRequests) ?: null),
                 PaymentMethod::from($this->paymentMethod),
                 $this->idempotencyKey,
+                $this->policyVersion,
             );
         } catch (DomainException $e) {
             $this->addError('booking', $e->getMessage());
@@ -166,20 +173,35 @@ final class StayCheckout extends Component
         return [$branch, $type, $period];
     }
 
-    public function render(BranchAvailabilityService $availability, PaymentGatewayManager $gateways): View
+    public function render(BranchAvailabilityService $availability, PaymentGatewayManager $gateways, BookingPolicyService $policies, BookingDepositService $deposits): View
     {
         [$branch, $type, $period] = $this->resolveStay();
 
+        $policy = $policies->effective($branch);
+        $this->policyVersion = $policy['version'];
+        $rules = $policy['rules'];
         /** @var AvailabilityResult|null $check */
-        $check = ($type && $period) ? $availability->check($type, $period, $this->guests, $this->quantity) : null;
+        $check = null;
+        try {
+            if ($type && $period) {
+                $type->setRelation('branch', $branch);
+                $check = $availability->check($type, $period, $this->guests, $this->quantity, $policy);
+            }
+        } catch (DomainException $e) {
+            $this->setupError = $e->getMessage();
+            $period = null;
+        }
 
-        $methods = $gateways->availableMethods();
+        $deposit = $check?->quote ? $deposits->quote($check->quote->total, $rules) : null;
+        $methods = array_values(array_filter($gateways->availableMethods(), fn (PaymentMethod $method): bool => $method->requiresPrepayment() || ($rules['pay_at_branch'] && ($deposit === null || $deposit->isZero()))));
 
         return view('livewire.booking.stay-checkout', [
             'branch' => $branch,
             'type' => $type,
             'period' => $period,
             'check' => $check,
+            'bookingRules' => $rules,
+            'deposit' => $deposit,
             'methods' => $methods,
             'autoConfirm' => array_combine(
                 array_map(fn (PaymentMethod $m) => $m->value, $methods),
@@ -187,7 +209,7 @@ final class StayCheckout extends Component
             ),
             'holdMinutes' => array_combine(
                 array_map(fn (PaymentMethod $m) => $m->value, $methods),
-                array_map(fn (PaymentMethod $m) => $gateways->holdMinutes($m), $methods),
+                array_map(fn (PaymentMethod $m) => $rules['hold_minutes'] ?? $gateways->holdMinutes($m), $methods),
             ),
         ]);
     }

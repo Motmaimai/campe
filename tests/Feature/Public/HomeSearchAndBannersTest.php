@@ -54,7 +54,7 @@ final class HomeSearchAndBannersTest extends TestCase
     {
         return [
             'empty' => [null, true],
-            'site path' => ['/destinations/lam-dong', true],
+            'site path' => ['/diem-den/lam-dong', true],
             'https' => ['https://campe.example/uu-dai', true],
             'javascript' => ['javascript:alert(1)', false],
             'protocol-relative' => ['//evil.example', false],
@@ -119,7 +119,7 @@ final class HomeSearchAndBannersTest extends TestCase
                 'image_alt' => 'Lều trong rừng thông',
                 'title' => 'Mùa thu ở Đà Lạt',
                 'cta_label' => 'Xem ngay',
-                'cta_url' => '/destinations',
+                'cta_url' => '/diem-den',
                 'is_active' => true,
             ])
             ->call('create')
@@ -147,7 +147,7 @@ final class HomeSearchAndBannersTest extends TestCase
     {
         $branch = $this->branch();
 
-        $this->get('/search?'.http_build_query(['destination' => 'b:'.$branch->slug, 'check_in' => '2026-12-01', 'check_out' => '2026-12-03', 'guests' => 3]))
+        $this->get('/tim-kiem?'.http_build_query(['destination' => 'b:'.$branch->slug, 'check_in' => '2026-12-01', 'check_out' => '2026-12-03', 'guests' => 3]))
             ->assertRedirect(route('branches.rooms', ['branch' => $branch, 'check_in' => '2026-12-01', 'check_out' => '2026-12-03', 'guests' => 3]));
     }
 
@@ -156,7 +156,7 @@ final class HomeSearchAndBannersTest extends TestCase
         $branch = $this->branch();
         $province = $branch->province;
 
-        $this->get('/search?'.http_build_query(['destination' => 'p:'.$province->slug, 'check_in' => '2026-12-05', 'check_out' => '2026-12-01']))
+        $this->get('/tim-kiem?'.http_build_query(['destination' => 'p:'.$province->slug, 'check_in' => '2026-12-05', 'check_out' => '2026-12-01']))
             ->assertRedirect(route('destinations.province', ['province' => $province, 'check_in' => '2026-12-05', 'check_out' => '2026-12-06']));
     }
 
@@ -164,9 +164,9 @@ final class HomeSearchAndBannersTest extends TestCase
     {
         $draft = $this->branch(['status' => BranchStatus::Draft]);
 
-        $this->get('/search?destination=b:'.$draft->slug)->assertRedirect(route('destinations.index'));
-        $this->get('/search?destination='.urlencode('x:<script>'))->assertSessionHasErrors('destination');
-        $this->get('/search?guests=500')->assertSessionHasErrors('guests');
+        $this->get('/tim-kiem?destination=b:'.$draft->slug)->assertRedirect(route('destinations.index'));
+        $this->get('/tim-kiem?destination='.urlencode('x:<script>'))->assertSessionHasErrors('destination');
+        $this->get('/tim-kiem?guests=500')->assertSessionHasErrors('guests');
     }
 
     public function test_destination_dropdown_lists_provinces_and_public_branches_only(): void

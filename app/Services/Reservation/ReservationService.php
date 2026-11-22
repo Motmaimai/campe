@@ -29,6 +29,7 @@ use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Payment\PaymentService;
 use App\Services\Stay\FolioService;
 use App\Support\CodeGenerator;
+use App\Support\Money;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,8 @@ final class ReservationService
         private readonly PaymentGatewayManager $gateways,
         private readonly AuditLogger $audit,
         private readonly FolioService $folios,
+        private readonly BookingPolicyService $bookingPolicies,
+        private readonly BookingDepositService $deposits,
     ) {}
 
     public function book(
@@ -61,10 +64,11 @@ final class ReservationService
         GuestDetails $guest,
         PaymentMethod $method,
         string $idempotencyKey,
+        ?int $expectedPolicyVersion = null,
     ): Reservation {
         try {
             return DB::transaction(fn (): Reservation => $this->bookWithinTransaction(
-                $customer, $type, $period, $guests, $quantity, $guest, $method, $idempotencyKey,
+                $customer, $type, $period, $guests, $quantity, $guest, $method, $idempotencyKey, $expectedPolicyVersion,
             ));
         } catch (UniqueConstraintViolationException $e) {
             // A concurrent request with the same idempotency key won the race.
@@ -84,6 +88,7 @@ final class ReservationService
         GuestDetails $guest,
         PaymentMethod $method,
         string $idempotencyKey,
+        ?int $expectedPolicyVersion,
     ): Reservation {
         // The lock must be the first statement: it serializes bookings of this type,
         // and no snapshot read happens before it (see RoomInventoryService on isolation).
@@ -111,6 +116,11 @@ final class ReservationService
 
         // Re-validate dates against the branch's own "today" — never trust the caller's period.
         $period = StayPeriod::fromDates($period->checkIn, $period->checkOut, $branch->today());
+        $policy = $this->bookingPolicies->effective($branch);
+        if ($expectedPolicyVersion !== null && $expectedPolicyVersion !== $policy['version']) {
+            throw new PaymentException('Điều kiện đặt chỗ vừa thay đổi. Vui lòng kiểm tra lại giá và chính sách trước khi xác nhận.');
+        }
+        $this->bookingPolicies->validateStay($branch, $period, $policy);
 
         if ($guests < 1) {
             throw new AccommodationUnavailable('At least one guest is required.');
@@ -131,13 +141,18 @@ final class ReservationService
                 : "Only {$available} {$type->name} left for these dates.");
         }
 
-        if (! $this->gateways->isAvailable($method)) {
+        if (! $this->gateways->isAvailable($method) || ($method === PaymentMethod::PayAtBranch && ! $policy['rules']['pay_at_branch'])) {
             throw new PaymentException('This payment method is not available.');
         }
 
-        $quote = $this->pricing->quote($type, $period, $quantity);
+        $quote = $this->pricing->quote($type, $period, $quantity, $policy['rules']['weekend_days']);
         $prepay = $method->requiresPrepayment();
-        $holdUntil = $prepay ? now()->addMinutes($this->gateways->holdMinutes($method)) : null;
+        $deposit = $this->deposits->quote($quote->total, $policy['rules']);
+        if (! $prepay && $deposit !== null && ! $deposit->isZero()) {
+            throw new PaymentException('Lượt đặt này cần thanh toán tiền cọc để xác nhận.');
+        }
+
+        $holdUntil = $prepay ? now()->addMinutes($policy['rules']['hold_minutes'] ?? $this->gateways->holdMinutes($method)) : null;
 
         $reservation = new Reservation;
         $reservation->forceFill([
@@ -163,6 +178,22 @@ final class ReservationService
             'hold_expires_at' => $holdUntil,
             'confirmed_at' => $prepay ? null : now(),
             'idempotency_key' => $idempotencyKey,
+            'booking_policy_snapshot' => $policy + [
+                'timezone' => $branch->timezone,
+                'check_in' => $period->checkIn->toDateString(),
+                'check_out' => $period->checkOut->toDateString(),
+                'nights' => $period->nights(),
+                'quantity' => $quantity,
+                'nightly_prices' => array_map(fn (array $night): array => [
+                    'date' => $night['date']->toDateString(),
+                    'unit_price' => $night['unit_price']->toDecimal(),
+                    'rate' => $night['rate'],
+                ], $quote->nights),
+                'currency' => $quote->total->currency,
+                'total' => $quote->total->toDecimal(),
+                'deposit' => $deposit?->toDecimal(),
+                'hold_expires_at' => $holdUntil?->toISOString(),
+            ],
         ])->save();
 
         foreach ($quote->nights as $night) {
@@ -176,7 +207,7 @@ final class ReservationService
             ])->save();
         }
 
-        $this->payments->createFor($reservation, $method, $holdUntil);
+        $this->payments->createFor($reservation, $method, $holdUntil, $deposit);
 
         ActivityOccurred::dispatch(ActivityEvent::ReservationCreated, $reservation, ['status' => $reservation->status->value]);
 
@@ -248,6 +279,11 @@ final class ReservationService
             ]);
 
             $this->payments->closePendingFor($reservation);
+
+            $estimate = $this->bookingPolicies->cancellationEstimate($reservation);
+            if ($estimate !== null) {
+                $this->audit->log('reservation.cancellation_estimated', $reservation, $estimate, $actor);
+            }
 
             if ($isManager) {
                 $this->audit->log('reservation.cancelled_by_staff', $reservation, ['reason' => $reason], $actor);
@@ -438,8 +474,16 @@ final class ReservationService
         return DB::transaction(function () use ($actor, $reservation): Reservation {
             $reservation = Reservation::query()->with('branch')->lockForUpdate()->findOrFail($reservation->id);
 
-            if (! $reservation->branch->today()->gt($reservation->check_in)) {
-                throw new InvalidStateTransition('A reservation can be marked as no-show only after its check-in date.');
+            $snapshot = $reservation->booking_policy_snapshot;
+            $cutoff = $snapshot['rules']['no_show_cutoff'] ?? null;
+            $localNow = now($snapshot['timezone'] ?? $reservation->branch->timezone);
+            $localDate = $localNow->toDateString();
+            $arrivalDate = $reservation->check_in->toDateString();
+            $pastCutoff = $cutoff !== null && $localDate === $arrivalDate
+                && $localNow->format('H:i') >= max($cutoff, $snapshot['rules']['check_in_time']);
+
+            if ($localDate <= $arrivalDate && ! $pastCutoff) {
+                throw new InvalidStateTransition('Chưa tới thời điểm có thể đánh dấu khách vắng mặt.');
             }
 
             $this->transition($reservation, ReservationStatus::NoShow);
@@ -517,7 +561,10 @@ final class ReservationService
 
             $this->payments->closePendingFor($reservation);
 
-            return $this->payments->createFor($reservation, $method, $reservation->hold_expires_at);
+            $deposit = $reservation->booking_policy_snapshot['deposit'] ?? null;
+
+            return $this->payments->createFor($reservation, $method, $reservation->hold_expires_at,
+                $deposit === null ? null : Money::of($deposit, $reservation->currency));
         });
     }
 

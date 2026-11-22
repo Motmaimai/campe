@@ -15,7 +15,17 @@ use Illuminate\Contracts\Session\Session;
  */
 final class CartService
 {
+    private ?int $qrLocationId = null;
+
     public function __construct(private readonly Session $session) {}
+
+    public function forLocation(?int $id): self
+    {
+        $cart = clone $this;
+        $cart->qrLocationId = $id;
+
+        return $cart;
+    }
 
     /** @return list<CartLine> */
     public function lines(Branch $branch): array
@@ -83,6 +93,8 @@ final class CartService
 
     private function key(Branch $branch): string
     {
-        return "cart.branch_{$branch->id}";
+        return $this->qrLocationId === null
+            ? "cart.branch_{$branch->id}"
+            : "cart.qr_branch_{$branch->id}_location_{$this->qrLocationId}";
     }
 }

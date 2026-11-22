@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Exceptions\Domain\DomainException;
 use App\Http\Middleware\EnsureStaffPortalAccess;
+use App\Http\Middleware\PreventPrivateIndexing;
 use App\Http\Middleware\UsePublicLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,10 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Provider callbacks authenticate with signatures, not CSRF tokens.
         $middleware->preventRequestForgery(except: ['payments/webhooks/*']);
-        $middleware->web(append: [UsePublicLocale::class]);
+        $middleware->web(append: [UsePublicLocale::class, PreventPrivateIndexing::class]);
         $middleware->alias(['staff' => EnsureStaffPortalAccess::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
-        $middleware->redirectUsersTo(fn () => route('account'));
+        $middleware->redirectUsersTo(fn (Request $request) => $request->user()?->areaHomeUrl() ?? route('home'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

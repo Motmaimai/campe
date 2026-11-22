@@ -10,6 +10,7 @@ use App\Models\BranchMenuItem;
 use App\Models\ModifierGroup;
 use App\Models\ModifierOption;
 use App\Models\ProductVariant;
+use App\Services\Inventory\FoodInventory;
 use App\Services\Menu\MenuService;
 use App\Support\Money;
 use Illuminate\Support\Facades\Cache;
@@ -25,7 +26,7 @@ final class PosMenuService
 {
     private const VERSION_KEY = 'pos-menu-version';
 
-    public function __construct(private readonly MenuService $menus) {}
+    public function __construct(private readonly MenuService $menus, private readonly FoodInventory $inventory) {}
 
     /**
      * @return array{categories: list<array{id: int, name: string}>, products: list<array<string, mixed>>}
@@ -34,7 +35,23 @@ final class PosMenuService
     {
         $version = (int) Cache::get(self::VERSION_KEY, 1);
 
-        return Cache::remember("pos-menu:{$branch->id}:v{$version}", now()->addMinutes(30), fn (): array => $this->build($branch));
+        $catalog = Cache::remember("pos-menu:{$branch->id}:v{$version}", now()->addMinutes(30), fn (): array => $this->build($branch));
+        $variants = array_merge(...array_map(fn (array $product) => array_column($product['variants'], 'id'), $catalog['products']));
+        $available = $this->inventory->availability($branch->id, $variants);
+        foreach ($catalog['products'] as &$product) {
+            $sellable = array_values(array_filter($product['variants'], fn (array $variant) => $available[$variant['id']] ?? true));
+            if ($sellable === []) {
+                $product['available'] = false;
+
+                continue;
+            }
+            $product['variants'] = $sellable;
+            $default = collect($sellable)->firstWhere('id', $product['default_variant_id']) ?? $sellable[0];
+            $product['default_variant_id'] = $default['id'];
+            $product['price'] = $default['price'];
+        }
+
+        return $catalog;
     }
 
     public static function flush(): void
@@ -54,7 +71,7 @@ final class PosMenuService
         $categories = [];
         $products = [];
 
-        foreach ($this->menus->menuFor($branch) as $group) {
+        foreach ($this->menus->menuFor($branch, inventoryAvailability: false) as $group) {
             $categories[] = ['id' => (int) $group['category']->id, 'name' => (string) $group['category']->name];
 
             /** @var BranchMenuItem $item */

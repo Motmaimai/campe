@@ -12,6 +12,7 @@ use App\Models\Branch;
 use App\Models\Product;
 use App\Services\Branch\BranchService;
 use App\Services\Menu\MenuService;
+use App\Services\Reservation\BookingPolicyService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
@@ -29,6 +30,7 @@ final class HomepageService
         private readonly HomepageSettingsService $settings,
         private readonly BranchService $branches,
         private readonly MenuService $menus,
+        private readonly BookingPolicyService $bookingPolicies,
     ) {}
 
     public function resolve(): ResolvedHomepage
@@ -100,6 +102,7 @@ final class HomepageService
 
         return [
             'branch' => $branch,
+            'bookingRules' => $this->bookingPolicies->effective($branch)['rules'],
             'stays' => $stays,
             'amenities' => $amenities->isNotEmpty() ? $amenities : $branch->amenities,
             'menu' => $menu,

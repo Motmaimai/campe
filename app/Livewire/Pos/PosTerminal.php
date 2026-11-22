@@ -113,9 +113,11 @@ final class PosTerminal extends Component
     public function confirmTransfer(string $code, PosOrderService $pos): array
     {
         try {
-            $this->validate(['proof' => [$this->staff()->hasPermission(Permission::PaymentsRecordOffline) ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192']],
+            $order = $this->order($code);
+            $hasCustomerProof = $pos->pendingTransferHasCustomerProof($order);
+            $this->validate(['proof' => [$hasCustomerProof ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192']],
                 ['proof.required' => 'Vui lòng tải lên ảnh chụp giao dịch chuyển khoản.'], ['proof' => 'ảnh giao dịch']);
-            $order = $pos->confirmTransfer($this->staff(), $this->order($code), $this->proof);
+            $order = $pos->confirmTransfer($this->staff(), $order, $hasCustomerProof ? null : $this->proof);
             $this->reset('proof');
 
             return ['ok' => true, 'order' => $this->summary($order)];
@@ -169,7 +171,6 @@ final class PosTerminal extends Component
             'types' => array_map(fn (OrderType $t) => ['value' => $t->value, 'label' => $t->getLabel(), 'location' => $t->requiresLocation()], OrderType::posCases()),
             'canDiscount' => $staff->hasPermission(Permission::PosDiscount),
             'canConfirmTransfer' => $staff->hasPermission(Permission::PaymentsCollectDesk) || $staff->hasPermission(Permission::PaymentsRecordOffline),
-            'proofOptional' => $staff->hasPermission(Permission::PaymentsRecordOffline),
         ]);
     }
 
@@ -188,6 +189,7 @@ final class PosTerminal extends Component
                     'svg' => $instruction->qrPayload ? VietQr::svg($instruction->qrPayload) : null,
                     'details' => collect($instruction->details)->mapWithKeys(fn ($v, $k) => [(self::DETAIL_LABELS[$k] ?? __($k)) => $v])->all(),
                     'auto' => $instruction->confirmsAutomatically,
+                    'has_customer_proof' => app(PaymentService::class)->hasCustomerTransferProof($pending),
                 ];
             } catch (DomainException $e) {
                 $qr = ['svg' => null, 'details' => [], 'auto' => false, 'error' => __($e->getMessage())];

@@ -16,6 +16,8 @@ namespace App\Support\Email;
  */
 final class DefaultEmailTemplates
 {
+    public const STAY_THANK_YOU_HTML = '<p>Xin chào {{customer_name}},</p><p>Cảm ơn bạn đã chọn <strong>{{branch_name}}</strong> cho chuyến đi vừa qua. Campe gửi bạn hồ sơ lưu trú <strong>{{reservation_code}}</strong> để bạn tiện tra cứu và lưu lại.</p>{{stay_closeout_summary}}<p><a class="button" href="{{reservation_url}}">Mở hồ sơ chuyến đi</a></p><p>Campe rất mong được nghe <a href="{{review_url}}">đánh giá của bạn</a> về kỳ nghỉ. Hẹn gặp lại bạn trong chuyến đi tiếp theo!</p>';
+
     /** @return list<array{key: string, name: string, group: string, subject: string, html: string}> */
     public static function all(): array
     {
@@ -44,7 +46,7 @@ final class DefaultEmailTemplates
             $t('reservation.checked_out', 'Xác nhận trả phòng', 'reservation', 'Hoàn tất trả phòng {{reservation_code}} — hóa đơn của bạn',
                 '<p>Xin chào {{customer_name}},</p><p>Bạn đã hoàn tất trả phòng tại {{branch_name}}. Hóa đơn lưu trú được đính kèm email này.</p>{{payment_summary}}<p><a class="button" href="{{invoice_url}}">Xem hóa đơn</a></p><p>Cảm ơn bạn đã đồng hành cùng Campe!</p>'),
             $t('reservation.thank_you', 'Cảm ơn sau lưu trú', 'care', 'Cảm ơn bạn đã ghé {{branch_name}}',
-                '<p>Xin chào {{customer_name}},</p><p>Cảm ơn bạn đã lưu trú tại {{branch_name}}. Chúng tôi rất mong nghe cảm nhận của bạn để phục vụ tốt hơn.</p><p><a class="button" href="{{review_url}}">Viết đánh giá</a></p>'),
+                self::STAY_THANK_YOU_HTML),
 
             $t('order.created', 'Nhận đơn hàng', 'order', 'Campe đã nhận đơn {{order_code}}',
                 '<p>Xin chào {{customer_name}},</p><p>Quầy {{branch_name}} đã nhận đơn của bạn.</p>{{order_summary}}<p><a class="button" href="{{order_url}}">Theo dõi đơn</a></p>'),

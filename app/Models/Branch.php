@@ -23,12 +23,15 @@ use Illuminate\Support\Facades\Storage;
 /** `status` is not fillable; it changes only through BranchService. */
 #[Fillable([
     'province_id', 'name', 'slug', 'type', 'tagline', 'description', 'address', 'ward',
-    'latitude', 'longitude', 'phone', 'email', 'timezone', 'check_in_time', 'check_out_time',
+    'seo_title', 'seo_description', 'seo_image_path', 'seo_noindex',
+    'latitude', 'longitude', 'google_maps_url', 'phone', 'email', 'timezone', 'check_in_time', 'check_out_time',
     'cover_image_path', 'reservation_policy', 'cancellation_policy', 'free_cancellation_hours',
     'accepts_reservations', 'accepts_orders', 'offers_site_delivery', 'is_featured', 'sort_order',
 ])]
 class Branch extends Model
 {
+    public const GOOGLE_MAPS_URL_PATTERN = '~\Ahttps://(?:maps\.app\.goo\.gl/[A-Za-z0-9]+|www\.google\.com/maps/[^\s]*)\z~';
+
     /** @use HasFactory<BranchFactory> */
     use HasFactory;
 
@@ -39,6 +42,8 @@ class Branch extends Model
     protected function casts(): array
     {
         return [
+            'seo_noindex' => 'boolean',
+            'booking_policy_overrides' => 'array',
             'status' => BranchStatus::class,
             'type' => BranchType::class,
             'latitude' => 'decimal:7',
@@ -146,6 +151,11 @@ class Branch extends Model
         return $this->cover_image_path ? Storage::disk('public')->url($this->cover_image_path) : null;
     }
 
+    public function seoImageUrl(): ?string
+    {
+        return $this->seo_image_path ? Storage::disk('public')->url($this->seo_image_path) : $this->coverUrl();
+    }
+
     /** Opening hours for the branch's current weekday (uses the loaded relation). */
     public function hoursToday(): ?BranchOpeningHour
     {
@@ -156,6 +166,10 @@ class Branch extends Model
 
     public function directionsUrl(): ?string
     {
+        if ($this->google_maps_url && preg_match(self::GOOGLE_MAPS_URL_PATTERN, $this->google_maps_url)) {
+            return $this->google_maps_url;
+        }
+
         if ($this->latitude === null || $this->longitude === null) {
             return null;
         }

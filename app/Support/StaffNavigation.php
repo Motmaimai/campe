@@ -32,6 +32,7 @@ final class StaffNavigation
             ]],
             ['Tổng hợp', [
                 ['Hóa đơn', 'staff.receipts', 'heroicon-o-document-text', ['staff.receipts'], Permission::OrdersView, null],
+                ['Giao dịch SePay', 'staff.sepay', 'heroicon-o-arrows-right-left', ['staff.sepay'], Permission::SepayTransactionsView, null],
                 ['Báo cáo', 'staff.reports', 'heroicon-o-chart-bar', ['staff.reports'], Permission::ReservationsView, null],
             ]],
         ];

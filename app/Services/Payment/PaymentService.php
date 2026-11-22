@@ -10,6 +10,7 @@ use App\Enums\Notification\ActivityEvent;
 use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentPurpose;
 use App\Enums\Payment\PaymentStatus;
+use App\Enums\Payment\SepayEventResult;
 use App\Enums\Reservation\ReservationStatus;
 use App\Enums\User\Permission;
 use App\Events\ActivityOccurred;
@@ -32,6 +33,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -47,6 +49,45 @@ final class PaymentService
         private readonly FolioService $folios,
     ) {}
 
+    public function reportCustomerTransfer(User $customer, Payment $payment, UploadedFile $proof): void
+    {
+        if (! $customer->canAccessCustomerArea() || $payment->user_id !== $customer->id) {
+            throw new AuthorizationException('Bạn không có quyền gửi biên lai cho giao dịch này.');
+        }
+
+        if (! $proof->isValid() || ! in_array($proof->getMimeType(), ['image/jpeg', 'image/png', 'image/webp'], true) || $proof->getSize() > 8 * 1024 * 1024) {
+            throw new PaymentException('Ảnh giao dịch phải là JPG/PNG/WebP, tối đa 8 MB.');
+        }
+
+        $path = null;
+        try {
+            DB::transaction(function () use ($customer, $payment, $proof, &$path): void {
+                $payment = Payment::query()->where('user_id', $customer->id)->lockForUpdate()->findOrFail($payment->id);
+                if (! $payment->acceptsCustomerTransferProof()) {
+                    throw new PaymentException('Giao dịch này đã được xử lý hoặc đã hết thời hạn gửi biên lai.');
+                }
+
+                if ($payment->customer_transfer_reported_at !== null) {
+                    return;
+                }
+
+                $stored = $proof->store("payments/{$payment->reference}/customer", 'local');
+                if ($stored === false) {
+                    throw new PaymentException('Không thể lưu ảnh biên lai. Vui lòng thử lại.');
+                }
+                $path = $stored;
+                $payment->forceFill(['customer_proof_path' => $path, 'customer_transfer_reported_at' => now()])->save();
+                $this->audit->log('payment.customer_transfer_reported', $payment, [], $customer);
+            });
+        } catch (\Throwable $e) {
+            if ($path !== null) {
+                Storage::disk('local')->delete($path);
+            }
+
+            throw $e;
+        }
+    }
+
     public function createFor(
         Reservation|Order $payable,
         PaymentMethod $method,
@@ -54,7 +95,7 @@ final class PaymentService
         ?Money $amount = null,
         PaymentPurpose $purpose = PaymentPurpose::Initial,
     ): Payment {
-        $gatewayKey = $purpose === PaymentPurpose::Desk ? 'offline' : $this->gateways->gatewayFor($method)->key();
+        $gatewayKey = $purpose === PaymentPurpose::Desk || $method === PaymentMethod::Cash ? 'offline' : $this->gateways->gatewayFor($method)->key();
 
         $payment = new Payment;
         $payment->forceFill([
@@ -253,7 +294,14 @@ final class PaymentService
      * evidence (payments.collect_desk). Captures that exact payment once
      * (idempotent with a later webhook) and audits the proof's SHA-256.
      */
-    public function confirmTransferWithProof(User $staff, Payment $payment, UploadedFile $proof, ?string $note = null): Payment
+    public function hasCustomerTransferProof(Payment $payment): bool
+    {
+        return $payment->customer_transfer_reported_at !== null
+            && $payment->customer_proof_path !== null
+            && Storage::disk('local')->exists($payment->customer_proof_path);
+    }
+
+    public function confirmTransferWithProof(User $staff, Payment $payment, ?UploadedFile $proof, ?string $note = null): Payment
     {
         if (! $staff->hasPermission(Permission::PaymentsCollectDesk) || ! $staff->canAccessBranch($payment->branch_id)) {
             throw new AuthorizationException('Bạn không có quyền xác nhận chuyển khoản tại chi nhánh này.');
@@ -263,7 +311,7 @@ final class PaymentService
             throw new PaymentException('Giao dịch này không phải chuyển khoản.');
         }
 
-        if (! in_array($proof->getMimeType(), ['image/jpeg', 'image/png', 'image/webp'], true) || $proof->getSize() > 8 * 1024 * 1024) {
+        if ($proof !== null && (! in_array($proof->getMimeType(), ['image/jpeg', 'image/png', 'image/webp'], true) || $proof->getSize() > 8 * 1024 * 1024)) {
             throw new PaymentException('Ảnh giao dịch phải là JPG/PNG/WebP, tối đa 8 MB.');
         }
 
@@ -274,14 +322,25 @@ final class PaymentService
                 throw new PaymentException($payment->status === PaymentStatus::Succeeded ? 'Giao dịch này đã được xác nhận.' : 'Giao dịch này không còn chờ xác nhận.');
             }
 
-            $proofHash = hash_file('sha256', $proof->getRealPath());
-            $payment->forceFill(['proof_path' => $proof->store("payments/{$payment->reference}", 'local')])->save();
+            if ($proof === null && ! $this->hasCustomerTransferProof($payment)) {
+                throw new PaymentException('Vui lòng tải lên ảnh chụp giao dịch chuyển khoản để xác nhận.');
+            }
+
+            $proofHash = hash_file('sha256', $proof?->getRealPath() ?? Storage::disk('local')->path($payment->customer_proof_path));
+            if ($proof !== null) {
+                $path = $proof->store("payments/{$payment->reference}", 'local');
+                if ($path === false) {
+                    throw new PaymentException('Không thể lưu ảnh giao dịch. Vui lòng thử lại.');
+                }
+                $payment->forceFill(['proof_path' => $path])->save();
+            }
             $payment = $this->markSucceeded($payment, null, $staff);
 
             $this->audit->log('payment.transfer_confirmed_with_proof', $payment, [
                 'amount' => $payment->amount,
                 'method' => $payment->method->value,
                 'proof_sha256' => $proofHash,
+                'proof_source' => $proof === null ? 'customer' : 'staff',
                 'note' => $note ? mb_substr($note, 0, 255) : null,
             ], $staff);
 
@@ -292,9 +351,19 @@ final class PaymentService
     /** Amount still owed on an order (orders charged to a stay are owed through the stay). */
     public function orderBalance(Order $order): Money
     {
-        $balance = $order->totalMoney()->minus($this->capturedFor($order));
+        return $this->orderAmounts($order)['balance'];
+    }
 
-        return $balance->isNegative() ? Money::zero($order->currency) : $balance;
+    /** @return array{paid: Money, balance: Money} */
+    public function orderAmounts(Order $order): array
+    {
+        $paid = $this->capturedFor($order);
+        $balance = $order->totalMoney()->minus($paid);
+
+        return [
+            'paid' => $paid,
+            'balance' => $balance->isNegative() ? Money::zero($order->currency) : $balance,
+        ];
     }
 
     /**
@@ -366,12 +435,17 @@ final class PaymentService
 
         try {
             return DB::transaction(function () use ($gatewayKey, $event): PaymentEvent {
+                $isSepay = $gatewayKey === 'vietqr' && str_starts_with($event->eventId, 'sepay:');
                 $record = new PaymentEvent;
                 $record->forceFill([
                     'gateway' => $gatewayKey,
                     'event_id' => $event->eventId,
                     'type' => $event->type,
                     'payload' => $event->payload,
+                    'sepay_amount' => $isSepay ? SepayReconciliationService::incomingAmount($event->payload) : null,
+                    'sepay_result' => $isSepay
+                        ? ($event->type === WebhookEvent::IGNORED ? SepayEventResult::Ignored : SepayEventResult::Unmatched)
+                        : null,
                 ])->save();
 
                 if ($event->type === WebhookEvent::IGNORED) {
@@ -390,9 +464,13 @@ final class PaymentService
                     return $record;
                 }
 
-                $this->applyEvent($payment, $event);
+                $result = $this->applyEvent($payment, $event);
 
-                $record->forceFill(['payment_id' => $payment->id, 'processed_at' => now()])->save();
+                $record->forceFill([
+                    'payment_id' => $payment->id,
+                    'processed_at' => now(),
+                    'sepay_result' => $isSepay ? ($result ?? SepayEventResult::Review) : null,
+                ])->save();
 
                 return $record;
             });
@@ -501,18 +579,23 @@ final class PaymentService
         ]);
     }
 
-    private function applyEvent(Payment $payment, WebhookEvent $event): void
+    private function applyEvent(Payment $payment, WebhookEvent $event): ?SepayEventResult
     {
+        if ($event->type === WebhookEvent::SUCCEEDED) {
+            return $this->applySuccess($payment, $event);
+        }
+
         match ($event->type) {
-            WebhookEvent::SUCCEEDED => $this->applySuccess($payment, $event),
             WebhookEvent::FAILED => $payment->status === PaymentStatus::Pending
                 ? $this->markFailed($payment, $event->failureReason ?? 'Declined by provider')
                 : null,
             default => Log::info('Ignoring unsupported payment event type', ['type' => $event->type]),
         };
+
+        return null;
     }
 
-    private function applySuccess(Payment $payment, WebhookEvent $event): void
+    private function applySuccess(Payment $payment, WebhookEvent $event): SepayEventResult
     {
         if ($event->amount === null || ! Money::of($event->amount, $payment->currency)->equals($payment->amountMoney())) {
             $this->audit->log('payment.amount_mismatch', $payment, [
@@ -521,7 +604,7 @@ final class PaymentService
             ]);
 
             // Never fulfil on a mismatched amount; the event stays recorded for reconciliation.
-            return;
+            return SepayEventResult::AmountMismatch;
         }
 
         if ($payment->status === PaymentStatus::Succeeded && $payment->provider_reference !== null && $event->providerReference !== $payment->provider_reference) {
@@ -531,17 +614,20 @@ final class PaymentService
                 'amount' => $event->amount,
             ]);
 
-            return;
+            return SepayEventResult::Duplicate;
         }
 
         if (! $payment->status->canTransitionTo(PaymentStatus::Succeeded) && $payment->status !== PaymentStatus::Succeeded) {
             // Money captured for an attempt we already closed (e.g. expired). Needs a human.
             $this->audit->log('payment.late_capture_requires_review', $payment, ['status' => $payment->status->value]);
 
-            return;
+            return SepayEventResult::Late;
         }
 
+        $alreadyRecordedManually = $payment->status === PaymentStatus::Succeeded && $payment->provider_reference === null;
         $this->markSucceeded($payment, $event->providerReference);
+
+        return $alreadyRecordedManually ? SepayEventResult::Review : SepayEventResult::Matched;
     }
 
     private function assertTransition(Payment $payment, PaymentStatus $to): void
