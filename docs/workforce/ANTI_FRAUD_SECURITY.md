@@ -1,0 +1,3 @@
+# Xác minh chấm công
+
+Mã ngẫu nhiên hết hạn sau 60 giây, gắn chi nhánh và thao tác, thay thế khi phát mã mới. Mỗi nhân viên chỉ dùng thành công một lần cho cùng mã. Máy chủ lưu hash, kiểm tra bán kính bằng Haversine và chặn GPS có sai số vượt ngưỡng. QR hiển thị đường dẫn kèm fragment để token không đi trong URL phía máy chủ. Tọa độ, sai số và token không được lưu vào bảng công, audit hoặc dữ liệu form flash. Nhật ký xác minh thất bại lưu lý do, ca và người gửi theo chính sách audit hiện có. GPS và QR chỉ là tín hiệu. Mọi điều chỉnh cần duyệt thủ công khi không xác minh được. WebAuthn, thiết bị kiosk và tín hiệu mạng chưa được triển khai.

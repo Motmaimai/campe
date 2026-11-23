@@ -12,6 +12,10 @@ use App\Services\Payment\Gateways\VietQrGateway;
 | menus, rates) lives in the database; stable domain states live in app/Enums.
 */
 return [
+    'analytics' => [
+        'enabled' => (bool) env('CAMPE_ANALYTICS_ENABLED', true),
+        'retention_days' => (int) env('CAMPE_ANALYTICS_RETENTION_DAYS', 90),
+    ],
 
     // Shows a site-wide "demonstration data" ribbon. Must be false in production.
     'demo_mode' => (bool) env('CAMPE_DEMO_MODE', false),

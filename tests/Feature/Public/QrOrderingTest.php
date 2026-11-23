@@ -28,6 +28,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use Tests\Concerns\BuildsCampeFixtures;
 use Tests\TestCase;
@@ -45,7 +46,7 @@ final class QrOrderingTest extends TestCase
         $menu = $this->menuProduct($branch);
 
         $this->get(route('qr.menu', $location->token))->assertOk()->assertSee('Sân vườn · Bàn A05');
-        $this->get(route('qr.checkout', $location->token))->assertRedirect(route('login'));
+        $this->get(route('qr.checkout', $location->token))->assertOk();
         $this->actingAs($admin);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $this->get(QrServiceLocationResource::getUrl())->assertOk()->assertSee('Bàn A05');
@@ -76,6 +77,64 @@ final class QrOrderingTest extends TestCase
         $this->assertSame($staff->id, $order->payments()->sole()->recorded_by);
         $this->assertSame(PaymentStatus::Succeeded, $order->payments()->sole()->status);
         $this->assertDatabaseCount('payments', 1);
+    }
+
+    public function test_guest_can_order_with_cash_and_follow_only_a_signed_tracking_link(): void
+    {
+        $branch = $this->branch();
+        $admin = User::factory()->branchAdmin($branch)->create();
+        $location = app(QrOrderingService::class)->save($admin, null, ['code' => 'A07', 'name' => 'Bàn A07', 'is_active' => true]);
+        $menu = $this->menuProduct($branch);
+        app(CartService::class)->forLocation($location->id)->add($branch, $menu['product']->id, $menu['small'], [$menu['iced']], 1, null);
+
+        Livewire::test(OrderCheckout::class, ['branch' => $branch, 'qrToken' => $location->token])
+            ->set('paymentMethod', PaymentMethod::Cash->value)
+            ->call('placeOrder')->assertHasNoErrors();
+
+        $order = Order::query()->sole();
+        $this->assertNull($order->user_id);
+        $this->assertSame($location->id, $order->qr_service_location_id);
+        $this->assertSame(PaymentStatus::Pending, $order->payments()->sole()->status);
+        $url = URL::temporarySignedRoute('qr.orders.track', now()->addHour(), ['code' => $order->code]);
+        $this->get($url)->assertOk()->assertSeeText('Bàn A07')->assertSeeText($order->code);
+        $this->get(route('qr.orders.track', $order->code))->assertForbidden();
+        $this->get(str_replace($order->code, 'OUTSIDE', $url))->assertForbidden();
+    }
+
+    public function test_guest_room_vietqr_reuses_checkout_and_updates_after_capture(): void
+    {
+        $branch = $this->branch(['offers_site_delivery' => true]);
+        $type = $this->accommodationType($branch);
+        $unit = $type->units()->sole();
+        $admin = User::factory()->branchAdmin($branch)->create();
+        $location = app(QrOrderingService::class)->save($admin, null, [
+            'code' => 'ROOM01', 'name' => 'Phòng 01', 'accommodation_unit_id' => $unit->id, 'is_active' => true,
+        ]);
+        $this->get(route('qr.checkout', $location->token))->assertForbidden();
+
+        $stay = $this->book($type, $this->stay(1, 1));
+        $stay->forceFill(['status' => ReservationStatus::CheckedIn])->save();
+        $stay->units()->attach($unit);
+        $this->get(route('qr.checkout', $location->token))->assertOk();
+
+        $menu = $this->menuProduct($branch);
+        $cart = [new CartLine('qr', $menu['product']->id, $menu['small'], [$menu['iced']], 1)];
+        $details = new CheckoutDetails('Khách', '', null, OrderType::Pickup, 'Sai vị trí', qrToken: $location->token);
+        $orders = app(OrderService::class);
+        $hash = hash('sha256', 'guest-room-test');
+        $first = $orders->place(null, $branch, $cart, $details, PaymentMethod::VietQr, 'guest-room-test', $hash);
+        $same = $orders->place(null, $branch, $cart, $details, PaymentMethod::VietQr, 'guest-room-test', $hash);
+        $this->assertSame($first->id, $same->id);
+        $this->assertSame(OrderType::SiteDelivery, $first->type);
+        $this->assertSame($unit->name, $first->delivery_location);
+        $this->assertNull($first->reservation_id);
+        $this->assertSame(OrderStatus::AwaitingPayment, $first->status);
+        $payment = $first->payments()->sole();
+        $url = URL::temporarySignedRoute('qr.orders.track', now()->addHour(), ['code' => $first->code]);
+        $this->get($url)->assertOk()->assertSee('Mã VietQR thanh toán');
+        app(PaymentService::class)->markSucceeded($payment);
+        $this->assertSame(OrderStatus::Pending, $first->refresh()->status);
+        $this->get($url)->assertOk()->assertDontSee('Mã VietQR thanh toán');
     }
 
     public function test_room_qr_requires_the_customer_to_be_checked_into_that_exact_unit(): void

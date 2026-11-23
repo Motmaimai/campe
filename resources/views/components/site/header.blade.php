@@ -8,6 +8,7 @@
     ];
     $forest = $variant === 'forest';
     $user = auth()->user();
+    $showAccountLinks = ! request()->routeIs('qr.menu', 'qr.checkout', 'qr.orders.track');
     $areaLinks = [];
     if ($user?->canAccessCustomerArea()) {
         $areaLinks[] = [__('Chuyến đi của tôi'), route('account'), 'user-circle'];
@@ -42,6 +43,7 @@
         </ul>
 
         <div class="hidden items-center gap-2 md:flex">
+            @if ($showAccountLinks)
             @auth
                 @foreach ($areaLinks as [$label, $href, $icon])
                     <a href="{{ $href }}" class="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium hover:bg-current/10">
@@ -52,6 +54,7 @@
                 <a href="{{ route('login') }}" class="rounded-full px-4 py-2 text-sm font-medium hover:bg-current/10">{{ __('Đăng nhập') }}</a>
                 <a href="{{ route('register') }}" @class(['btn btn-sm', 'btn-light' => $forest, 'btn-primary' => ! $forest])>{{ __('Đăng ký') }}</a>
             @endauth
+            @endif
         </div>
 
         <button type="button" class="rounded-full p-2 md:hidden" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-controls="mobile-menu">
@@ -66,6 +69,7 @@
             @foreach ($links as [$label, $href])
                 <li><a href="{{ $href }}" class="block rounded-xl px-3 py-3 font-medium hover:bg-current/10">{{ $label }}</a></li>
             @endforeach
+            @if ($showAccountLinks)
             @auth
                 @foreach ($areaLinks as [$label, $href])
                     <li><a href="{{ $href }}" class="block rounded-xl px-3 py-3 font-medium hover:bg-current/10">{{ $label }}</a></li>
@@ -74,6 +78,7 @@
                 <li><a href="{{ route('login') }}" class="block rounded-xl px-3 py-3 font-medium hover:bg-current/10">{{ __('Đăng nhập') }}</a></li>
                 <li class="pt-2"><a href="{{ route('register') }}" class="btn btn-accent w-full">{{ __('Đăng ký') }}</a></li>
             @endauth
+            @endif
         </ul>
     </div>
 </header>

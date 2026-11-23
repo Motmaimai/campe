@@ -18,6 +18,7 @@
     $robots = $noindex || ! app()->isProduction() || config('campe.demo_mode')
         ? 'noindex, nofollow' : ($robots ?? 'index, follow');
     $ogImage = filled($ogImage) ? $ogImage : ($siteSeo->siteImageUrl() ?? config('campe.seo.og_image'));
+    $bottomNav = $bottomNav && ! request()->routeIs('qr.menu', 'qr.checkout', 'qr.orders.track');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth">
@@ -95,5 +96,20 @@
     @endif
 
     @livewireScriptConfig
+    @if (config('campe.analytics.enabled') && request()->routeIs('home', 'search', 'destinations.index', 'branches.show', 'branches.rooms', 'branches.accommodation', 'checkout.stay'))
+        <div class="container-campe py-3 text-sm" data-campe-analytics
+             data-events="{{ route('analytics.events') }}" data-consent="{{ route('analytics.consent') }}"
+             data-allowed="{{ session('analytics.consent') === true ? 'yes' : (session('analytics.consent') === false ? 'no' : '') }}">
+            <button type="button" class="underline" data-analytics-settings aria-controls="analytics-choices" aria-expanded="false">{{ __('Cài đặt đo lường') }}</button>
+            <div id="analytics-choices" class="mt-2 rounded-xl border border-forest-900/15 bg-white p-4" @if (session()->has('analytics.consent')) hidden @endif>
+                <p>{{ __('Bạn có muốn cho phép Campe đo lượt xem và hành trình đặt chỗ trên trình duyệt này?') }}</p>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-primary btn-sm" data-analytics-choice="yes">{{ __('Đồng ý') }}</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-analytics-choice="no">{{ __('Từ chối hoặc rút lại') }}</button>
+                </div>
+                <p role="status" class="mt-2 text-xs" data-analytics-status></p>
+            </div>
+        </div>
+    @endif
 </body>
 </html>

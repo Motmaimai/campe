@@ -22,6 +22,7 @@ final class StaffNavigation
         $groups = [
             [null, [
                 ['Tổng quan', 'staff.dashboard', 'heroicon-o-squares-2x2', ['staff.dashboard'], null, null],
+                [$user->hasPermission(Permission::StaffManage) ? 'Ca làm & bảng công' : 'Ca làm & chấm công', 'staff.attendance', 'heroicon-o-clock', ['staff.attendance*'], null, null],
             ]],
             ['Lưu trú', [
                 ['Đặt chỗ', 'staff.reservations', 'heroicon-o-calendar-days', ['staff.reservations*', 'staff.check-in', 'staff.check-out', 'staff.handovers.*'], Permission::ReservationsView, 'stays'],

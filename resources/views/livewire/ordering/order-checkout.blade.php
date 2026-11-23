@@ -61,19 +61,21 @@
                 <section class="card p-5 sm:p-7" aria-labelledby="contact-title">
                     <div class="flex items-start gap-3">
                         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest-800 text-sm font-bold text-ivory-50">2</span>
-                        <h2 id="contact-title" class="pt-0.5 text-xl font-bold">{{ __('Thông tin liên hệ') }}</h2>
+                        <h2 id="contact-title" class="pt-0.5 text-xl font-bold">{{ $qrToken && ! auth()->check() ? __('Tên và ghi chú cho quầy') : __('Thông tin liên hệ') }}</h2>
                     </div>
                     <div class="mt-5 grid gap-5 sm:grid-cols-2">
                         <div>
-                            <label for="name" class="field-label">{{ __('Họ và tên') }} <span class="text-red-700" aria-hidden="true">*</span></label>
+                            <label for="name" class="field-label">{{ __('Họ và tên') }} @if ($qrToken && ! auth()->check()) <span class="font-normal">({{ __('không bắt buộc') }})</span> @else <span class="text-red-700" aria-hidden="true">*</span> @endif</label>
                             <input id="name" type="text" wire:model.blur="name" autocomplete="name" class="field-input" @error('name') aria-invalid="true" @enderror>
                             @error('name')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
+                        @unless ($qrToken && ! auth()->check())
                         <div>
                             <label for="phone" class="field-label">{{ __('Số điện thoại') }} <span class="font-normal text-forest-900/65">({{ __('không bắt buộc') }})</span></label>
                             <input id="phone" type="tel" inputmode="tel" wire:model.blur="phone" autocomplete="tel" class="field-input" @error('phone') aria-invalid="true" @enderror>
                             @error('phone')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
+                        @endunless
                         <div class="sm:col-span-2">
                             <label for="notes" class="field-label">{{ __('Ghi chú cho quầy') }} <span class="font-normal text-forest-900/50">({{ __('không bắt buộc') }})</span></label>
                             <textarea id="notes" wire:model.blur="notes" rows="2" maxlength="500" class="field-input" placeholder="{{ __('VD: ít đá, mang ra sau 15 phút…') }}"></textarea>

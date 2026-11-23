@@ -10,6 +10,7 @@ use App\Enums\Accommodation\AccommodationUnitStatus;
 use App\Enums\Handover\HandoverStatus;
 use App\Enums\Handover\IncidentStatus;
 use App\Enums\Order\OrderStatus;
+use App\Enums\Order\OrderType;
 use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
 use App\Enums\Payment\RefundStatus;
@@ -122,7 +123,8 @@ final class OperationsDashboard
         $overdue = (clone $stays)->where('status', ReservationStatus::Confirmed);
         $this->today($overdue, $branches, 'check_in', '<');
         $sources = (clone $orderPeriod)->selectRaw(
-            "CASE WHEN channel = 'pos' THEN 'POS' WHEN qr_service_location_id IS NOT NULL AND reservation_id IS NOT NULL THEN 'QR phòng' WHEN qr_service_location_id IS NOT NULL THEN 'QR bàn' ELSE 'Web' END AS source, COUNT(*) AS count"
+            "CASE WHEN channel = 'pos' THEN 'POS' WHEN qr_service_location_id IS NOT NULL AND type = ? THEN 'QR phòng' WHEN qr_service_location_id IS NOT NULL THEN 'QR bàn' ELSE 'Web' END AS source, COUNT(*) AS count",
+            [OrderType::SiteDelivery->value],
         )->groupBy('source')->pluck('count', 'source');
 
         $alerts = collect([

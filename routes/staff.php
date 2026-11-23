@@ -6,6 +6,7 @@ use App\Http\Controllers\Pos\PosPrintController;
 use App\Http\Controllers\Staff\HandoverFileController;
 use App\Http\Controllers\Staff\PaymentProofController;
 use App\Http\Controllers\Staff\StaffDashboardController;
+use App\Http\Controllers\Staff\WorkforceController;
 use App\Livewire\Handover\SignHandover;
 use App\Livewire\Pos\CustomerDisplay;
 use App\Livewire\Pos\PosOrders;
@@ -26,6 +27,10 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', 'staff', 'throttle:240,1'])->prefix('staff')->name('staff.')->group(function (): void {
     Route::redirect('/', '/staff/dashboard')->name('home');
     Route::get('/dashboard', StaffDashboardController::class)->name('dashboard');
+    Route::get('/attendance', [WorkforceController::class, 'index'])->name('attendance');
+    Route::post('/attendance/{action}', [WorkforceController::class, 'change'])
+        ->whereIn('action', ['template', 'assign', 'publish', 'settings', 'qr', 'punch', 'request', 'review', 'swap', 'swap-reply', 'swap-review'])
+        ->middleware('throttle:30,1')->name('attendance.change');
 
     // Existing POS module, moved from /pos (same components and services).
     Route::get('/pos', PosTerminal::class)->name('pos');

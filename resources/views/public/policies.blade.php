@@ -16,6 +16,7 @@
             <p>Online orders are prepared by the branch after it confirms them. You can cancel an order until the branch confirms it. Prices shown at checkout include applicable taxes.</p>
 
             <h2 id="privacy" class="mt-10 mb-3 scroll-mt-28 font-display text-2xl">Privacy</h2>
+            <p>{{ __('Campe chỉ đo lượt xem và hành trình đặt chỗ khi bạn đồng ý trong mục Cài đặt đo lường. Bạn có thể rút lại lựa chọn ở cuối các trang công khai có đo lường. Campe không đưa nội dung biểu mẫu, mật khẩu hay thông tin thẻ vào dữ liệu đo lường.') }}</p>
             <p>We use your name, email and phone number to manage your reservations and orders and to contact you about them. Branch staff see only the details they need to serve you. We do not sell personal data. You can ask us to correct or delete your account data at any time.</p>
         </div>
     </article>

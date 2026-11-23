@@ -1,0 +1,3 @@
+# Audit
+
+Campe dùng Blade và Livewire ở trang công khai, ReservationService để tạo/xác nhận chỗ và PaymentService để ghi nhận giao dịch. StayCheckout trả về Reservation đã lưu. Dashboard Admin đang có báo cáo nghiệp vụ, chưa có bảng sự kiện truy cập, consent hay attribution. Middleware web đã có CSRF và khách dùng session Laravel. Context Mode trong phiên chỉ có công cụ chẩn đoán, nên audit dùng tìm kiếm theo đường dẫn và ký hiệu. Entry points xem tại [routes](../../routes/web.php), [layout](../../resources/views/components/layouts/app.blade.php) và [StayCheckout](../../app/Livewire/Booking/StayCheckout.php).

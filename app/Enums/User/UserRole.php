@@ -48,6 +48,7 @@ enum UserRole: string implements HasColor, HasLabel
                 Permission::RefundsCreate,
                 Permission::ReviewsModerate,
                 Permission::ReportsBranch,
+                Permission::AnalyticsView,
             ],
             self::BranchStaff => [
                 Permission::SepayTransactionsView,

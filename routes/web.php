@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\PaymentWebhookController;
+use App\Http\Controllers\Public\AnalyticsController;
 use App\Http\Controllers\Public\BranchController;
 use App\Http\Controllers\Public\DestinationController;
 use App\Http\Controllers\Public\HomeController;
@@ -25,6 +26,11 @@ Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('/sitemaps/{group}/{page}.xml', [SitemapController::class, 'segment'])
     ->whereIn('group', ['pages', 'branches', 'stays'])->whereNumber('page')->name('sitemap.segment');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+
+Route::post('/website-analytics/events', [AnalyticsController::class, 'events'])
+    ->middleware('throttle:90,1,analytics-events')->block(5, 3)->name('analytics.events');
+Route::post('/website-analytics/consent', [AnalyticsController::class, 'consent'])
+    ->middleware('throttle:20,1,analytics-consent')->block(5, 3)->name('analytics.consent');
 
 /*
 | Payments

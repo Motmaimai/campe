@@ -57,6 +57,10 @@ class AdminPanelProvider extends PanelProvider
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([Dashboard::class])
             ->navigationItems([
+                NavigationItem::make('Phân ca & bảng công')
+                    ->url(fn (): string => route('staff.attendance'))
+                    ->icon('heroicon-o-clock')
+                    ->visible(fn (): bool => (bool) auth()->user()?->hasPermission(Permission::StaffManage)),
                 NavigationItem::make('Cổng vận hành & POS')
                     ->url(fn (): string => route('staff.dashboard'))
                     ->icon('heroicon-o-calculator')

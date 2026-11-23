@@ -13,6 +13,10 @@ import { registerPaymentHelpers } from './ui/payment.js';
 import { registerPos } from './pos/terminal.js';
 import { registerSignaturePad } from './ui/signature.js';
 
+if (document.querySelector('[data-campe-analytics]')) {
+    import('./analytics/website.js').catch(() => {});
+}
+
 registerMapComponent(Alpine);
 registerExperienceComponent(Alpine);
 registerSelect(Alpine);

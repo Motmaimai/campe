@@ -69,33 +69,40 @@ final class OrderService
      * @param  list<CartLine>  $lines
      */
     public function place(
-        User $customer,
+        ?User $customer,
         Branch $branch,
         array $lines,
         CheckoutDetails $details,
         PaymentMethod $method,
         string $idempotencyKey,
+        ?string $guestHash = null,
     ): Order {
+        if ($customer === null && ($guestHash === null || $details->qrToken === null
+            || ! in_array($method, $this->guestQrMethods(), true))) {
+            throw new InvalidOrder('Đơn khách vãng lai cần mã QR hợp lệ và phương thức thanh toán tại chỗ.');
+        }
         try {
-            return DB::transaction(fn (): Order => $this->placeWithinTransaction($customer, $branch, $lines, $details, $method, $idempotencyKey));
+            return DB::transaction(fn (): Order => $this->placeWithinTransaction($customer, $branch, $lines, $details, $method, $idempotencyKey, $guestHash));
         } catch (UniqueConstraintViolationException $e) {
             return Order::query()
-                ->where('user_id', $customer->id)
-                ->where('idempotency_key', $idempotencyKey)
+                ->when($customer, fn ($q) => $q->where('user_id', $customer->id)->where('idempotency_key', $idempotencyKey),
+                    fn ($q) => $q->where('guest_checkout_hash', $guestHash))
                 ->firstOr(fn () => throw $e);
         }
     }
 
     /** @param list<CartLine> $lines */
     private function placeWithinTransaction(
-        User $customer,
+        ?User $customer,
         Branch $branch,
         array $lines,
         CheckoutDetails $details,
         PaymentMethod $method,
         string $idempotencyKey,
+        ?string $guestHash,
     ): Order {
-        $existing = Order::query()->where('user_id', $customer->id)->where('idempotency_key', $idempotencyKey)->first();
+        $existing = $customer ? Order::query()->where('user_id', $customer->id)->where('idempotency_key', $idempotencyKey)->first()
+            : Order::query()->where('guest_checkout_hash', $guestHash)->first();
 
         if ($existing !== null) {
             return $existing;
@@ -108,7 +115,10 @@ final class OrderService
             if ($qr->branch_id !== $branch->id) {
                 throw new InvalidOrder('Mã QR không thuộc điểm đến này.');
             }
-            $qrStay = $this->qrOrdering->requireStay($customer, $qr, locking: true);
+            $qrStay = $customer ? $this->qrOrdering->requireStay($customer, $qr, locking: true) : null;
+            if (! $customer) {
+                $this->qrOrdering->requireGuestRoom($qr, locking: true);
+            }
             $details = new CheckoutDetails(
                 $details->name, $details->phone, $details->email, $qr->orderType(),
                 $qr->label(), $details->notes, $qrStay?->id,
@@ -169,7 +179,8 @@ final class OrderService
         $order->forceFill([
             'code' => CodeGenerator::unique(Order::class, 'D'),
             'branch_id' => $branch->id,
-            'user_id' => $customer->id,
+            'user_id' => $customer?->id,
+            'guest_checkout_hash' => $customer === null ? $guestHash : null,
             'reservation_id' => $stay?->id,
             'qr_service_location_id' => $qr?->id,
             'type' => $details->type,
@@ -355,6 +366,11 @@ final class OrderService
             fn (PaymentMethod $method): PaymentMethod => $method === PaymentMethod::PayAtBranch ? PaymentMethod::Cash : $method,
             $this->availableMethods(),
         );
+    }
+
+    public function guestQrMethods(): array
+    {
+        return array_values(array_filter($this->qrMethods(), fn (PaymentMethod $method) => in_array($method, [PaymentMethod::Cash, PaymentMethod::VietQr], true)));
     }
 
     /** Start a new online payment attempt after a failure, within the payment window. */

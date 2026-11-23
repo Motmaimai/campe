@@ -109,6 +109,21 @@ final class QrOrderingService
         return $stay ?? throw new InvalidOrder('Bạn cần đang lưu trú và được xếp đúng phòng để đặt món bằng mã này.');
     }
 
+    public function requireGuestRoom(QrServiceLocation $location, bool $locking = false): void
+    {
+        if ($location->accommodation_unit_id === null) {
+            return;
+        }
+
+        $stay = Reservation::query()->where('branch_id', $location->branch_id)
+            ->where('status', ReservationStatus::CheckedIn)
+            ->whereHas('units', fn ($query) => $query->whereKey($location->accommodation_unit_id))
+            ->when($locking, fn ($query) => $query->lockForUpdate())->first(['id']);
+        if ($stay === null) {
+            throw new InvalidOrder('Phòng này chưa có lượt lưu trú đang nhận phòng.');
+        }
+    }
+
     public function authorize(User $actor, QrServiceLocation $location): void
     {
         if (! $actor->hasPermission(Permission::QrLocationsManage) || ! $actor->canAccessBranch($location->branch_id)) {

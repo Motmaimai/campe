@@ -11,6 +11,7 @@ use App\Enums\Payment\PaymentMethod;
 use App\Models\Concerns\BelongsToBranch;
 use App\Support\Money;
 use Database\Factories\OrderFactory;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /** Created and transitioned exclusively by OrderService. */
+#[Hidden(['guest_checkout_hash'])]
 class Order extends Model
 {
     use BelongsToBranch;

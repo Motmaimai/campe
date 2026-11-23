@@ -20,6 +20,10 @@ Route::get('/co-so/{branch:slug}/luu-tru', [BranchServiceController::class, 'roo
 Route::get('/co-so/{branch:slug}/thuc-don', [BranchServiceController::class, 'menu'])->name('branches.menu');
 Route::get('/quet-ma/{token}', [QrOrderingController::class, 'menu'])->where('token', '[0-9a-f]{64}')
     ->middleware('throttle:90,1')->name('qr.menu');
+Route::get('/quet-ma/{token}/thanh-toan', [QrOrderingController::class, 'checkout'])->where('token', '[0-9a-f]{64}')
+    ->middleware('throttle:orders')->name('qr.checkout');
+Route::get('/quet-ma/don/{code}', [QrOrderingController::class, 'track'])
+    ->middleware(['signed', 'throttle:60,1'])->name('qr.orders.track');
 Route::get('/service-qr/{location}/print', [QrOrderingController::class, 'print'])->whereNumber('location')
     ->middleware(['auth', 'throttle:60,1'])->name('qr.print');
 // Both owners and authorized branch operators can view invoices.
@@ -29,8 +33,6 @@ Route::get('/invoices/{kind}/{code}', InvoiceController::class)->where('kind', '
 | Customer area — everything below is scoped to the signed-in user
 */
 Route::middleware(['auth', 'can:access-customer-area'])->group(function (): void {
-    Route::get('/quet-ma/{token}/thanh-toan', [QrOrderingController::class, 'checkout'])->where('token', '[0-9a-f]{64}')
-        ->middleware('throttle:orders')->name('qr.checkout');
     Route::get('/checkout/stay/{branch:slug}', [BranchServiceController::class, 'stayCheckout'])->name('checkout.stay');
     Route::get('/checkout/order/{branch:slug}', [BranchServiceController::class, 'orderCheckout'])->name('checkout.order');
 

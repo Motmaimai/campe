@@ -113,7 +113,7 @@ type are serialized; different types proceed in parallel.
 | `room_inspection_incidents` | Missing/damaged/quantity findings or post-check-out reports; `IncidentStatus`; optional `stay_charge_id` once a manager approves a charge. |
 | `homepage_settings` | One row, written only by `HomepageSettingsService`: `mode` (`HomepageMode` auto/single/multi), `featured_branch_id → branches` **nullOnDelete**, hero texts/image, CTA, `featured_amenity_ids` / `featured_accommodation_type_ids` / `sections` (json), SEO title/description/image, `updated_by`. |
 | `destination_settings` | One row seeded in the migration and updated through `DestinationSettingsService`. Stores `mode` (`DestinationMode` auto/single/multi/empty), optional `featured_branch_id` and `updated_by` with **nullOnDelete** foreign keys. |
-| `orders.channel`, `orders.created_by` | `channel` = `online` (website) or `pos` (counter, `OrderChannel`). `created_by` = staff member who rang a POS sale; POS idempotency is `UNIQUE(created_by, idempotency_key)`. `user_id` is **nullable** (since 2026-11-19): a walk-in counter customer has no account; online orders always set it. Index `(branch_id, channel, created_at)`. |
+| `orders.channel`, `orders.created_by`, `orders.guest_checkout_hash` | Website and QR use `online`, counter uses `pos`. POS retries use `UNIQUE(created_by, idempotency_key)`. Guest QR retries use a unique HMAC of the session secret, location token and checkout key. Guest QR and walk-in POS may have null `user_id`. Index `(branch_id, channel, created_at)`. |
 | `payments.proof_path` | Private-disk photo/screenshot of money received at the desk (transfers require it). |
 | `payments.tendered_amount` | Cash handed over at the POS; change = `tendered_amount − amount`. Null for every other payment. |
 | `orders.reservation_id` | The stay an order belongs to. With `payment_method = charge_to_stay` the order has no payment of its own and is settled through the stay folio. |
@@ -141,6 +141,10 @@ The folio (what a stay owes) is computed by `FolioService`, never stored.
 | Table | Purpose / key constraints |
 |---|---|
 | `hero_banners` | Homepage carousel slides managed by Super Admins: image (public disk), alt text, title/subtitle/eyebrow, optional CTA (only `/path` or `https://` links, enforced by `HeroBannerService`), `is_active` plus optional `starts_at`/`ends_at` window, `sort_order`. Up to 6 live banners rotate; with none, an illustrated slide is shown. |
+
+## Workforce
+
+Lịch ca, chấm công, duyệt thay đổi và xác minh QR được mô tả trong [thiết kế dữ liệu Workforce](workforce/DATABASE_DESIGN.md).
 
 ## Framework tables
 `users` (+ `phone`, `role`, `is_active`), `password_reset_tokens`,

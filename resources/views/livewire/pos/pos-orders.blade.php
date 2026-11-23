@@ -92,7 +92,7 @@
                 <div class="min-h-0 flex-1 overflow-y-auto p-5">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="rounded px-2 py-0.5 text-xs font-medium {{ $tone($detail->status) }}">{{ $detail->status->getLabel() }}</span>
-                        <span class="text-sm text-forest-900/60">{{ $detail->channel->getLabel() }} · {{ $detail->type->getLabel() }}{{ $detail->delivery_location ? ' · '.$detail->delivery_location : '' }}</span>
+                        <span class="text-sm text-forest-900/60">{{ $detail->qr_service_location_id ? ($detail->type === \App\Enums\Order\OrderType::SiteDelivery ? 'QR phòng' : 'QR bàn') : $detail->channel->getLabel() }} · {{ $detail->type->getLabel() }}{{ $detail->delivery_location ? ' · '.$detail->delivery_location : '' }}</span>
                     </div>
                     <dl class="mt-3 grid grid-cols-2 gap-y-1 text-sm">
                         <dt class="text-forest-900/60">Thời gian</dt><dd class="text-right">{{ $detail->created_at->timezone($branch->timezone)->format('H:i · d/m/Y') }}</dd>

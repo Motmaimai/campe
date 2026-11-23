@@ -45,6 +45,7 @@ enum Permission: string
     case RefundsCreate = 'refunds.create';
     case ReviewsModerate = 'reviews.moderate';
     case ReportsBranch = 'reports.branch';
+    case AnalyticsView = 'website_analytics.view';
     case ReportsGlobal = 'reports.global';
     case AuditView = 'audit.view';
     case SettingsManage = 'settings.manage';

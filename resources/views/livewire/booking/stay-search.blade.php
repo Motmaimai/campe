@@ -1,5 +1,5 @@
 <div @if ($showCatalog) x-data @endif>
-    <form wire:submit.prevent @class(['grid gap-1 rounded-2xl bg-white p-1.5 shadow-(--shadow-soft) md:grid-cols-[1.6fr_1fr_1fr] md:items-center', 'border border-forest-900/15' => $showCatalog, 'border-[3px] border-ember-400' => ! $showCatalog]) aria-label="{{ __('Tìm phòng trống') }}">
+    <form wire:submit.prevent data-analytics-event="availability_search" @class(['grid gap-1 rounded-2xl bg-white p-1.5 shadow-(--shadow-soft) md:grid-cols-[1.6fr_1fr_1fr] md:items-center', 'border border-forest-900/15' => $showCatalog, 'border-[3px] border-ember-400' => ! $showCatalog]) aria-label="{{ __('Tìm phòng trống') }}">
         <x-ui.date-range variant="search" wire-in="checkIn" wire-out="checkOut" :min="$today" data-stay-date class="md:border-r md:border-forest-900/10" />
         <x-ui.guest-picker wire:model.live="guests" :value="$guests" variant="search" class="md:border-r md:border-forest-900/10" />
         <x-ui.select wire:model.live="kind" :value="$kind" variant="search" icon="heroicon-o-home-modern" :label="__('Loại chỗ ở')" :options="$kindOptions" :placeholder="__('Tất cả loại chỗ ở')" />

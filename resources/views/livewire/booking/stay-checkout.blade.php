@@ -16,7 +16,7 @@
             $checkOutTime = $bookingRules['check_out_time'];
         @endphp
         <div class="grid gap-8 lg:grid-cols-12">
-            <form wire:submit="confirm" class="grid min-w-0 content-start gap-6 lg:col-span-7" novalidate>
+            <form wire:submit="confirm" data-analytics-event="booking_submitted" class="grid min-w-0 content-start gap-6 lg:col-span-7" novalidate>
                 {{-- 1. Guest --}}
                 <section class="card p-5 sm:p-7" aria-labelledby="guest-title">
                     <div class="flex items-start gap-3">

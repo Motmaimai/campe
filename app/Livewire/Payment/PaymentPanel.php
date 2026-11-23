@@ -34,7 +34,7 @@ final class PaymentPanel extends Component
 
     public function mount(Payment $payment): void
     {
-        abort_unless($payment->user_id === auth()->id(), 404);
+        abort_unless(auth()->check() && $payment->user_id === auth()->id(), 404);
         $this->reference = $payment->reference;
     }
 
@@ -65,6 +65,8 @@ final class PaymentPanel extends Component
     private function payment(): Payment
     {
         // Re-scoped to the signed-in payer on every request.
+        abort_unless(auth()->check(), 404);
+
         return Payment::query()->where('user_id', auth()->id())->where('reference', $this->reference)->firstOrFail();
     }
 

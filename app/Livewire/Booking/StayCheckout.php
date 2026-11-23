@@ -12,6 +12,7 @@ use App\Enums\Payment\PaymentMethod;
 use App\Exceptions\Domain\DomainException;
 use App\Models\AccommodationType;
 use App\Models\Branch;
+use App\Services\Analytics\WebsiteTracking;
 use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Reservation\BookingDepositService;
 use App\Services\Reservation\BookingPolicyService;
@@ -143,6 +144,12 @@ final class StayCheckout extends Component
             $this->addError('booking', $e->getMessage());
 
             return;
+        }
+
+        try {
+            app(WebsiteTracking::class)->attribute(session(), $reservation);
+        } catch (\Throwable $exception) {
+            report($exception);
         }
 
         $this->redirectRoute('reservations.show', $reservation, navigate: false);
