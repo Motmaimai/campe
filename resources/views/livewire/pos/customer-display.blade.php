@@ -1,78 +1,101 @@
 @php
+    use App\Enums\Order\OrderStatus;
     use App\Support\Money;
+
     $labels = ['Bank' => 'Ngân hàng', 'Bank name' => 'Ngân hàng', 'Account name' => 'Chủ tài khoản', 'Account number' => 'Số tài khoản', 'Amount' => 'Số tiền', 'Transfer content' => 'Nội dung chuyển khoản'];
+    [$statusLabel, $statusIcon, $statusTone] = match (true) {
+        $order->isChargedToStay() => ['Ghi vào hóa đơn lưu trú', 'heroicon-o-home-modern', 'bg-forest-50 text-forest-800'],
+        $paid => ['Đã thanh toán', 'heroicon-s-check-circle', 'bg-forest-50 text-forest-800'],
+        in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Rejected], true) => [$order->status->getLabel(), 'heroicon-o-x-circle', 'bg-red-50 text-red-700'],
+        default => ['Chờ thanh toán', 'heroicon-o-clock', 'bg-ivory-100 text-forest-900'],
+    };
 @endphp
-<div @if ($waiting) wire:poll.5s @endif x-data class="mx-auto flex min-h-dvh max-w-5xl flex-col px-6 py-8 sm:px-10">
-    <header class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-            <span class="flex h-11 w-11 items-center justify-center rounded-lg bg-forest-800 text-white"><x-heroicon-s-fire class="h-6 w-6" /></span>
-            <div>
-                <p class="text-lg font-bold">Campe</p>
-                <p class="text-sm text-forest-900/60">{{ $order->branch->name }}</p>
+<div @if ($waiting) wire:poll.5s @endif x-data class="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
+    <header class="mb-5 flex items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-3">
+            <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-forest-800 text-white"><x-heroicon-s-fire class="size-6" /></span>
+            <div class="min-w-0">
+                <p class="font-bold">Campe</p>
+                <p class="break-words text-sm text-forest-900/65">{{ $order->branch->name }}</p>
             </div>
         </div>
-        <button type="button" @click="document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()"
-                class="rounded-md px-3 py-2 text-sm text-forest-900/60 ring-1 ring-forest-900/10 hover:bg-white">Toàn màn hình</button>
+        <button type="button" x-cloak x-show="document.fullscreenEnabled"
+                @click="(document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})"
+                class="btn btn-secondary btn-sm hidden shrink-0 sm:inline-flex">
+            <x-heroicon-o-arrows-pointing-out class="size-4" /> Toàn màn hình
+        </button>
     </header>
 
-    <div class="mt-8 grid flex-1 gap-10 lg:grid-cols-[1fr_22rem]">
-        <section aria-labelledby="bill">
-            <h1 id="bill" class="text-3xl font-bold">Hóa đơn <span class="text-forest-900/50">{{ $order->code }}</span></h1>
-            <ul class="mt-6 divide-y divide-forest-900/8 border-y border-forest-900/8 text-lg">
+    <section aria-labelledby="bill" class="rounded-2xl bg-forest-800 p-4 text-white sm:p-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <h1 id="bill" class="text-lg font-semibold">Hóa đơn đồ uống</h1>
+                <p class="mt-1 text-sm text-ivory-100">{{ $order->code }} · {{ $order->created_at->setTimezone($order->branch->timezone)->format('H:i d/m/Y') }}</p>
+            </div>
+            <div class="sm:text-right">
+                <p class="text-sm text-ivory-100">Tổng thanh toán</p>
+                <p class="text-3xl font-bold tabular-nums sm:text-4xl">{{ format_money($order->total) }}</p>
+            </div>
+        </div>
+    </section>
+
+    <div class="mt-4 grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(17rem,0.62fr)]">
+        <aside class="grid min-w-0 gap-4 md:col-start-2 md:row-start-1" aria-live="polite">
+            <section class="rounded-xl border border-forest-900/10 bg-white p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="font-semibold">Thanh toán</h2>
+                    <span @class(['inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold', $statusTone])>
+                        <x-dynamic-component :component="$statusIcon" class="size-4 shrink-0" /> {{ $statusLabel }}
+                    </span>
+                </div>
+                <p class="mt-2 text-sm text-forest-900/70">{{ $order->payment_method->getLabel() }}</p>
+                @if ($cash)
+                    <dl class="mt-3 space-y-2 border-t border-forest-900/10 pt-3 text-sm tabular-nums">
+                        <div class="flex justify-between gap-2"><dt>Khách đưa</dt><dd>{{ format_money($cash->tendered_amount) }}</dd></div>
+                        <div class="flex justify-between gap-2 font-semibold"><dt>Tiền thối</dt><dd>{{ Money::of((string) $cash->tendered_amount)->minus(Money::of((string) $cash->amount))->format() }}</dd></div>
+                    </dl>
+                @endif
+            </section>
+            @if ($qr && $qr['svg'])
+                <section class="rounded-xl border border-forest-900/10 bg-white p-4">
+                    <h2 class="text-center font-semibold">Quét mã VietQR để thanh toán</h2>
+                    <div class="mx-auto mt-3 w-full max-w-60 [&_svg]:h-auto [&_svg]:w-full">{!! $qr['svg'] !!}</div>
+                    <dl class="mt-3 space-y-2 text-sm">
+                        @foreach ($qr['details'] as $k => $v)
+                            <div class="flex justify-between gap-2"><dt class="shrink-0 text-forest-900/65">{{ $labels[$k] ?? $k }}</dt><dd class="min-w-0 break-words text-right font-medium">{{ $v }}</dd></div>
+                        @endforeach
+                    </dl>
+                </section>
+            @endif
+        </aside>
+
+        <section aria-labelledby="bill-items" class="min-w-0 rounded-xl border border-forest-900/10 bg-white md:col-start-1 md:row-start-1">
+            <h2 id="bill-items" class="border-b border-forest-900/10 px-4 py-3 font-semibold">Chi tiết món</h2>
+            <ul class="divide-y divide-forest-900/10 px-4">
                 @foreach ($order->items as $item)
-                    <li class="flex gap-4 py-4">
-                        <span class="w-10 font-semibold tabular-nums">{{ $item->quantity }}×</span>
-                        <div class="min-w-0 flex-1">
-                            <p class="font-medium">{{ $item->product_name }}@if ($item->variant_name) <span class="text-forest-900/55">· {{ $item->variant_name }}</span>@endif</p>
-                            @if ($item->modifiers->isNotEmpty())<p class="text-base text-forest-900/60">{{ $item->modifiers->pluck('option_name')->join(', ') }}</p>@endif
-                            <p class="text-base text-forest-900/50 tabular-nums">{{ format_money($item->unit_price) }} / món</p>
+                    <li class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 py-3 sm:gap-3">
+                        <span class="rounded-md bg-forest-50 px-1.5 py-0.5 text-xs font-semibold tabular-nums">{{ $item->quantity }}×</span>
+                        <div class="min-w-0">
+                            <p class="break-words text-sm font-semibold sm:text-base">{{ $item->product_name }}</p>
+                            <p class="break-words text-xs text-forest-900/65">
+                                {{ collect([$item->variant_name, ...$item->modifiers->pluck('option_name')])->filter()->join(' · ') }}
+                            </p>
+                            @if ($item->quantity > 1)<p class="mt-0.5 text-xs text-forest-900/65">{{ format_money($item->unit_price) }} / món</p>@endif
                         </div>
-                        <span class="font-semibold tabular-nums">{{ format_money($item->line_total) }}</span>
+                        <span class="whitespace-nowrap text-sm font-semibold tabular-nums">{{ format_money($item->line_total) }}</span>
                     </li>
                 @endforeach
             </ul>
-            <dl class="mt-5 space-y-2 text-lg">
-                <div class="flex justify-between"><dt class="text-forest-900/60">Tạm tính</dt><dd class="tabular-nums">{{ format_money($order->subtotal) }}</dd></div>
+            <dl class="space-y-2 rounded-b-xl border-t border-forest-900/10 bg-forest-50/60 p-4 text-sm tabular-nums">
+                <div class="flex justify-between gap-3"><dt>Tạm tính</dt><dd>{{ format_money($order->subtotal) }}</dd></div>
                 @if ((float) $order->discount_total > 0)
-                    <div class="flex justify-between"><dt class="text-forest-900/60">Giảm giá</dt><dd class="tabular-nums">−{{ format_money($order->discount_total) }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt>Giảm giá</dt><dd>−{{ format_money($order->discount_total) }}</dd></div>
                 @endif
-                <div class="flex items-baseline justify-between border-t border-forest-900/10 pt-3"><dt class="text-xl font-semibold">Tổng thanh toán</dt><dd class="text-4xl font-bold tabular-nums">{{ format_money($order->total) }}</dd></div>
+                @if ((float) $order->tax_total > 0)
+                    <div class="flex justify-between gap-3"><dt>Thuế</dt><dd>{{ format_money($order->tax_total) }}</dd></div>
+                @endif
             </dl>
         </section>
-
-        <aside class="flex flex-col gap-4 lg:pt-14" aria-live="polite">
-            <div class="rounded-lg bg-white p-5 ring-1 ring-forest-900/8">
-                <p class="text-sm text-forest-900/60">Phương thức</p>
-                <p class="text-lg font-semibold">{{ $order->payment_method->getLabel() }}</p>
-                <p class="mt-3 text-sm text-forest-900/60">Trạng thái</p>
-                @if ($order->isChargedToStay())
-                    <p class="text-lg font-semibold text-forest-800">Ghi vào hóa đơn lưu trú</p>
-                @elseif ($paid)
-                    <p class="flex items-center gap-2 text-lg font-semibold text-forest-800"><x-heroicon-s-check-circle class="h-6 w-6" /> Đã thanh toán</p>
-                @elseif ($order->status->value === 'cancelled')
-                    <p class="text-lg font-semibold text-red-700">Đã hủy</p>
-                @else
-                    <p class="text-lg font-semibold text-ember-600">Chờ thanh toán</p>
-                @endif
-                @if ($cash)
-                    <dl class="mt-3 space-y-1 text-sm">
-                        <div class="flex justify-between"><dt class="text-forest-900/60">Khách đưa</dt><dd class="tabular-nums">{{ format_money($cash->tendered_amount) }}</dd></div>
-                        <div class="flex justify-between text-base font-semibold"><dt>Tiền thối</dt><dd class="tabular-nums">{{ Money::of((string) $cash->tendered_amount)->minus(Money::of((string) $cash->amount))->format() }}</dd></div>
-                    </dl>
-                @endif
-            </div>
-            @if ($qr && $qr['svg'])
-                <div class="rounded-lg bg-white p-5 text-center ring-1 ring-forest-900/8">
-                    <p class="font-semibold">Quét mã VietQR để thanh toán</p>
-                    <div class="mx-auto mt-3 w-60">{!! $qr['svg'] !!}</div>
-                    <dl class="mt-3 space-y-1 text-left text-sm">
-                        @foreach ($qr['details'] as $k => $v)
-                            <div class="flex justify-between gap-3"><dt class="text-forest-900/60">{{ $labels[$k] ?? $k }}</dt><dd class="text-right font-medium break-all">{{ $v }}</dd></div>
-                        @endforeach
-                    </dl>
-                </div>
-            @endif
-            <p class="mt-auto text-center text-sm text-forest-900/50">Cảm ơn quý khách đã ghé Campe.</p>
-        </aside>
     </div>
+    <p class="mt-5 text-center text-sm text-forest-900/65">Cảm ơn quý khách đã ghé Campe.</p>
 </div>

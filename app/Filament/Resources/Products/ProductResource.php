@@ -11,6 +11,7 @@ use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\RelationManagers\ModifierGroupsRelationManager;
 use App\Filament\Resources\Products\RelationManagers\VariantsRelationManager;
+use App\Filament\Support\BranchPicker;
 use App\Filament\Support\ScopedToUserBranches;
 use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Product;
@@ -64,7 +65,7 @@ class ProductResource extends Resource
             Section::make('Món')->columnSpan(2)->columns(2)->schema([
                 TextInput::make('name')->required()->maxLength(120),
                 Select::make('menu_category_id')->label('Danh mục')->relationship('category', 'name')->required()->preload(),
-                Select::make('exclusive_branch_id')->label('Tình trạng phục vụ')
+                BranchPicker::make('exclusive_branch_id')->label('Tình trạng phục vụ')
                     ->options(fn () => ($isGlobal() ? ['' => 'Danh mục chung (mọi chi nhánh đều có thể bán)'] : []) + collect(BranchScope::options(auth()->user()))->mapWithKeys(fn ($name, $id) => [$id => "Riêng chi nhánh {$name}"])->all())
                     ->default(fn () => $isGlobal() ? '' : BranchScope::defaultBranchId(auth()->user()))
                     ->required(fn () => ! $isGlobal())

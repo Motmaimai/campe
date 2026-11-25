@@ -8,6 +8,7 @@ use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\Payments\Pages\ListPayments;
+use App\Filament\Support\BranchPickerFilter;
 use App\Filament\Support\DomainAction;
 use App\Filament\Support\ScopedToUserBranches;
 use App\Filament\Support\SentenceCaseLabels;
@@ -73,7 +74,7 @@ class PaymentResource extends Resource
             ->filters([
                 SelectFilter::make('status')->options(PaymentStatus::class)->multiple(),
                 SelectFilter::make('method')->options(PaymentMethod::class),
-                SelectFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
+                BranchPickerFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
                     ->visible(fn () => ! BranchScope::isSingleBranch(auth()->user())),
             ])
             ->recordActions([ActionGroup::make([

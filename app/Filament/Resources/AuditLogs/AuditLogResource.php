@@ -6,6 +6,7 @@ namespace App\Filament\Resources\AuditLogs;
 
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\AuditLogs\Pages\ListAuditLogs;
+use App\Filament\Support\BranchPickerFilter;
 use App\Filament\Support\SentenceCaseLabels;
 use App\Models\AuditLog;
 use App\Models\Branch;
@@ -65,7 +66,7 @@ class AuditLogResource extends Resource
                 TextColumn::make('auditable_type')->label('Đối tượng')->formatStateUsing(fn ($state, AuditLog $r) => $state ? "{$state} #{$r->auditable_id}" : '—'),
             ])
             ->filters([
-                SelectFilter::make('branch_id')->label('Chi nhánh')->options(fn () => Branch::query()->orderBy('name')->pluck('name', 'id')),
+                BranchPickerFilter::make('branch_id')->label('Chi nhánh')->options(fn () => Branch::query()->orderBy('name')->pluck('name', 'id')),
                 SelectFilter::make('action')->label('Thao tác')->options(fn () => AuditLog::query()->distinct()->orderBy('action')->pluck('action')->mapWithKeys(fn ($a) => [$a => AuditLabels::label($a)])),
             ])
             ->recordActions([ViewAction::make()]);

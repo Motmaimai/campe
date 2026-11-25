@@ -6,17 +6,18 @@ namespace App\Filament\Pages;
 
 use App\Enums\User\Permission;
 use App\Filament\NavigationGroup;
+use App\Filament\Support\BranchPicker;
 use App\Filament\Support\DomainAction;
 use App\Models\AuditLog;
 use App\Services\Reservation\BookingPolicyService;
 use App\Support\BranchScope;
 use BackedEnum;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -30,6 +31,13 @@ use UnitEnum;
 
 final class BookingRules extends Page
 {
+    use HasUnsavedDataChangesAlert;
+
+    protected function hasUnsavedDataChangesAlert(): bool
+    {
+        return true;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
 
     protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Branch;
@@ -82,6 +90,7 @@ final class BookingRules extends Page
             'enabled' => array_fill_keys(array_keys($own), true),
             'locked' => array_fill_keys($config['locked'], true),
         ]);
+        $this->rememberData();
     }
 
     public function form(Schema $schema): Schema
@@ -93,7 +102,7 @@ final class BookingRules extends Page
         }
 
         return $schema->statePath('data')->components([
-            Select::make('scope')->label('Phạm vi')->options($options)->native(false)
+            BranchPicker::make('scope')->label('Phạm vi')->options($options)->viewData(['guardScope' => true])
                 ->hidden(count($options) < 2)->live()->dehydrated(false)
                 ->afterStateUpdated(fn (string $state) => $this->selectScope($state)),
             Tabs::make('Nhóm quy tắc')->tabs([

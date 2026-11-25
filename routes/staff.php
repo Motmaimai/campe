@@ -29,7 +29,7 @@ Route::middleware(['auth', 'staff', 'throttle:240,1'])->prefix('staff')->name('s
     Route::get('/dashboard', StaffDashboardController::class)->name('dashboard');
     Route::get('/attendance', [WorkforceController::class, 'index'])->name('attendance');
     Route::post('/attendance/{action}', [WorkforceController::class, 'change'])
-        ->whereIn('action', ['template', 'assign', 'publish', 'settings', 'qr', 'punch', 'request', 'review', 'swap', 'swap-reply', 'swap-review'])
+        ->whereIn('action', ['punch', 'request', 'review', 'swap', 'swap-reply', 'swap-review'])
         ->middleware('throttle:30,1')->name('attendance.change');
 
     // Existing POS module, moved from /pos (same components and services).

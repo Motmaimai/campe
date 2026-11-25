@@ -58,7 +58,7 @@ final class UsageReconciliation
                 $delta = $actual?->minus($standard);
 
                 return [
-                    'name' => $ingredient->name, 'unit' => $ingredient->unit,
+                    'ingredient_id' => (int) $ingredient->id, 'name' => $ingredient->name, 'unit' => $ingredient->unit,
                     'expected' => (string) $standard, 'actual' => $actual === null ? null : (string) $actual,
                     'variance' => $delta === null ? null : (string) $delta,
                     'percent' => $delta !== null && $standard->isPositive()

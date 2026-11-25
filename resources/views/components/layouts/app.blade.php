@@ -97,18 +97,22 @@
 
     @livewireScriptConfig
     @if (config('campe.analytics.enabled') && request()->routeIs('home', 'search', 'destinations.index', 'branches.show', 'branches.rooms', 'branches.accommodation', 'checkout.stay'))
-        <div class="container-campe py-3 text-sm" data-campe-analytics
+        @php($analyticsPromptHidden = (int) session('analytics.consent_prompt_until', 0) > now()->timestamp)
+        <div class="pointer-events-none fixed right-3 bottom-[calc(var(--bottom-nav-h,0px)+0.75rem)] left-3 z-50 flex flex-col items-end gap-2 text-sm sm:right-6 sm:left-auto sm:w-96" data-campe-analytics
              data-events="{{ route('analytics.events') }}" data-consent="{{ route('analytics.consent') }}"
              data-allowed="{{ session('analytics.consent') === true ? 'yes' : (session('analytics.consent') === false ? 'no' : '') }}">
-            <button type="button" class="underline" data-analytics-settings aria-controls="analytics-choices" aria-expanded="false">{{ __('Cài đặt đo lường') }}</button>
-            <div id="analytics-choices" class="mt-2 rounded-xl border border-forest-900/15 bg-white p-4" @if (session()->has('analytics.consent')) hidden @endif>
-                <p>{{ __('Bạn có muốn cho phép Campe đo lượt xem và hành trình đặt chỗ trên trình duyệt này?') }}</p>
-                <div class="mt-2 flex flex-wrap gap-2">
+            <div id="analytics-choices" role="region" aria-labelledby="analytics-heading"
+                 class="pointer-events-auto w-full rounded-2xl border border-forest-900/15 bg-white p-4 shadow-(--shadow-lift)" @if ($analyticsPromptHidden) hidden @endif>
+                <h2 id="analytics-heading" class="font-semibold text-forest-950">{{ __('Cài đặt đo lường') }}</h2>
+                <p class="mt-1.5 text-forest-900/75">{{ __('Bạn có muốn cho phép Campe đo lượt xem và hành trình đặt chỗ trên trình duyệt này?') }}</p>
+                <div class="mt-3 flex flex-wrap gap-2">
                     <button type="button" class="btn btn-primary btn-sm" data-analytics-choice="yes">{{ __('Đồng ý') }}</button>
                     <button type="button" class="btn btn-secondary btn-sm" data-analytics-choice="no">{{ __('Từ chối hoặc rút lại') }}</button>
                 </div>
-                <p role="status" class="mt-2 text-xs" data-analytics-status></p>
+                <p role="status" class="text-xs not-empty:mt-2" data-analytics-status></p>
             </div>
+            <button type="button" class="btn btn-secondary btn-sm pointer-events-auto bg-white shadow-sm" data-analytics-settings aria-controls="analytics-choices"
+                    aria-expanded="{{ $analyticsPromptHidden ? 'false' : 'true' }}">{{ __('Cài đặt đo lường') }}</button>
         </div>
     @endif
 </body>

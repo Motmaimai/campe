@@ -7,13 +7,13 @@ namespace App\Filament\Pages;
 use App\Enums\Content\DestinationMode;
 use App\Enums\User\Permission;
 use App\Filament\NavigationGroup;
+use App\Filament\Support\BranchPicker;
 use App\Filament\Support\DomainAction;
 use App\Models\Branch;
 use App\Services\Content\DestinationSettingsService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
-use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedSchema;
@@ -65,7 +65,7 @@ final class DestinationSettings extends Page
                         DestinationMode::Multi->value => 'Hiển thị danh sách và bộ lọc khi có ít nhất một cơ sở công khai.',
                         DestinationMode::Empty->value => 'Hiển thị thông báo chưa giới thiệu điểm đến.',
                     ]),
-                Select::make('featured_branch_id')->label('Cơ sở nổi bật')->native(false)->searchable()
+                BranchPicker::make('featured_branch_id')->label('Cơ sở nổi bật')->native(false)->searchable()
                     ->options(fn () => Branch::query()->publiclyVisible()->orderBy('name')->pluck('name', 'id'))
                     ->visible(fn (Get $get): bool => in_array($get('mode'), [DestinationMode::Single, DestinationMode::Single->value], true))
                     ->required(),

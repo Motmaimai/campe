@@ -9,6 +9,7 @@ use App\Enums\Content\HomepageLayout;
 use App\Enums\Content\HomepageMode;
 use App\Enums\User\Permission;
 use App\Filament\NavigationGroup;
+use App\Filament\Support\BranchPicker;
 use App\Filament\Support\DomainAction;
 use App\Models\AccommodationType;
 use App\Models\Branch;
@@ -19,7 +20,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Pages\Page;
@@ -91,7 +91,7 @@ class HomepageSettings extends Page
             Section::make('Chế độ hiển thị')->columnSpan(2)->schema([
                 Html::make(fn (): HtmlString => $this->statusHtml()),
                 Radio::make('mode')->hiddenLabel()->required()->options(HomepageMode::class)->live(),
-                Select::make('featured_branch_id')->label('Cơ sở nổi bật')->native(false)->searchable()->live()
+                BranchPicker::make('featured_branch_id')->label('Cơ sở nổi bật')->native(false)->searchable()->live()
                     ->options(fn () => Branch::query()->publiclyVisible()->orderBy('name')->pluck('name', 'id'))
                     ->required(fn (Get $get): bool => in_array($get('mode'), [HomepageMode::Single, HomepageMode::Single->value], true))
                     ->helperText('Dùng cho chế độ "Một cơ sở". Ở chế độ Tự động, cơ sở duy nhất đang công khai được chọn tự động.'),

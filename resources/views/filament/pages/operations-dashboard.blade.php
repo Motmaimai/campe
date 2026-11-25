@@ -9,8 +9,24 @@
 
 <x-filament-panels::page>
     <style>
-        .ops-controls,.ops-row { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; }
-        .ops-controls { justify-content:space-between; }
+        .ops-row { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; }
+        .ops-controls { display:grid; gap:.85rem 1rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .ops-field { display:grid; grid-template-rows:auto 1fr; gap:.375rem; min-width:0; }
+        .ops-field > label { font-size:.875rem; font-weight:600; line-height:1.35; }
+        .ops-field > .fi-input-wrp, .ops-field .campe-branch-trigger { min-height:2.875rem; }
+        .ops-field .campe-branch-picker { width:100%; }
+        .ops-branch-field { grid-column:1 / -1; }
+        .ops-dates { grid-column:1 / -1; display:grid; gap:.75rem 1rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .ops-report-meta { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.4rem 1rem; margin-top:1rem; padding-top:.75rem; border-top:1px solid var(--gray-200); }
+        .dark .ops-report-meta { border-color:var(--gray-700); }
+        .ops-caption { line-height:1.5; }
+        .ops-drink-tags { display:grid; gap:.65rem; margin:.75rem 0 1rem; padding:.75rem; border-radius:.625rem; background:color-mix(in srgb,currentColor 4%,transparent); }
+        .ops-drink-tags > div { display:grid; grid-template-columns:7.5rem minmax(0,1fr); align-items:start; gap:.35rem .75rem; }
+        .ops-drink-tags dt { padding-top:.15rem; font-size:.8125rem; font-weight:600; line-height:1.4; }
+        .ops-drink-tags dd { display:flex; flex-wrap:wrap; align-items:center; gap:.375rem .5rem; min-width:0; margin:0; }
+        @media (max-width:520px) { .ops-drink-tags > div { grid-template-columns:minmax(0,1fr); } }
+        @media (min-width:768px) { .ops-controls { grid-template-columns:minmax(0,1.65fr) repeat(2,minmax(0,1fr)); } .ops-branch-field { grid-column:auto; } .ops-dates { max-width:32rem; } }
+        @media (max-width:420px) { .ops-controls, .ops-dates { grid-template-columns:minmax(0,1fr); } }
         .ops-cards { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.75rem; }
         .ops-card { display:block;padding:1rem;border:1px solid var(--gray-200);border-radius:.85rem;background:white;min-width:0; }
         .dark .ops-card { background:var(--gray-900);border-color:var(--gray-700); }
@@ -31,35 +47,40 @@
     </style>
 
     <x-filament::section heading="Điều hành Campe" icon="heroicon-o-adjustments-horizontal">
+        <x-slot name="afterHeader">
+            <x-filament::button color="gray" icon="heroicon-o-arrow-path" wire:click="$refresh">Tải lại</x-filament::button>
+        </x-slot>
         <div class="ops-controls">
-            <div class="campe-filters">
-                <label>Chi nhánh
-                    <x-filament::input.wrapper><x-filament::input.select wire:model.live="branchId">
-                        <option value="">Tất cả chi nhánh được cấp quyền</option>
-                        @foreach ($options as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
-                    </x-filament::input.select></x-filament::input.wrapper>
-                </label>
-                <label>Kỳ báo cáo
-                    <x-filament::input.wrapper><x-filament::input.select wire:model.live="period">
+            <div class="ops-field ops-branch-field">
+                <label for="ops-branch">Chi nhánh</label>
+                <x-filament.branch-picker id="ops-branch" :options="$options" model="branchId" :value="$branchId" allow-empty empty-label="Tất cả chi nhánh được phép xem" />
+            </div>
+            <div class="ops-field">
+                <label for="ops-period">Kỳ báo cáo</label>
+                    <x-filament::input.wrapper><x-filament::input.select id="ops-period" wire:model.live="period">
                         @foreach (['today' => 'Hôm nay', 'yesterday' => 'Hôm qua', '7' => '7 ngày', '30' => '30 ngày', 'month' => 'Tháng này', 'custom' => 'Tùy chỉnh'] as $id => $label)
                             <option value="{{ $id }}">{{ $label }}</option>
                         @endforeach
                     </x-filament::input.select></x-filament::input.wrapper>
-                </label>
-                @if ($period === 'custom')
-                    <label>Từ ngày <x-filament::input.wrapper><x-filament::input type="date" wire:model.live="from"/></x-filament::input.wrapper></label>
-                    <label>Đến ngày <x-filament::input.wrapper><x-filament::input type="date" wire:model.live="to"/></x-filament::input.wrapper></label>
-                @endif
-                <label>Khu vực
-                    <x-filament::input.wrapper><x-filament::input.select wire:model.live="area">
+            </div>
+            <div class="ops-field">
+                <label for="ops-area">Khu vực</label>
+                    <x-filament::input.wrapper><x-filament::input.select id="ops-area" wire:model.live="area">
                         <option value="all">Tất cả</option>
                         @foreach (['Lưu trú', 'Đồ uống', 'Kho', 'Tài sản', 'Thanh toán'] as $label)<option value="{{ $label }}">{{ $label }}</option>@endforeach
                     </x-filament::input.select></x-filament::input.wrapper>
-                </label>
             </div>
-            <x-filament::button color="gray" icon="heroicon-o-arrow-path" wire:click="$refresh">Tải lại</x-filament::button>
+            @if ($period === 'custom')
+                <div class="ops-dates">
+                    <div class="ops-field"><label for="ops-from">Từ ngày</label><x-filament::input.wrapper><x-filament::input id="ops-from" type="date" wire:model.live="from" /></x-filament::input.wrapper></div>
+                    <div class="ops-field"><label for="ops-to">Đến ngày</label><x-filament::input.wrapper><x-filament::input id="ops-to" type="date" wire:model.live="to" /></x-filament::input.wrapper></div>
+                </div>
+            @endif
         </div>
-        <p class="ops-caption" wire:loading.remove>Kỳ đang xem {{ $range->from->format('d/m/Y') }} – {{ $range->to->format('d/m/Y') }} · Cập nhật {{ $refreshedAt }}</p>
+        <div class="ops-report-meta" wire:loading.remove>
+            <p class="ops-caption">Kỳ đang xem {{ $range->from->format('d/m/Y') }} – {{ $range->to->format('d/m/Y') }} · Cập nhật {{ $refreshedAt }}</p>
+            <p class="ops-caption">{{ $ordersOpen }} đơn đang mở · {{ $guests }} khách lưu trú</p>
+        </div>
         <p class="ops-caption" wire:loading role="status">Đang cập nhật số liệu…</p>
         @if ($period === 'custom' && ($from !== $range->from->toDateString() || $to !== $range->to->toDateString()))
             <p class="ops-caption">Chọn khoảng hợp lệ tối đa 366 ngày. Đang hiển thị kỳ 7 ngày.</p>
@@ -155,9 +176,27 @@
         @endif
         @if (in_array($area, ['all', 'Đồ uống'], true))
             <x-filament::section heading="Đồ uống bán chạy" icon="heroicon-o-beaker">
-                <p>{{ $completedCount }} đơn hoàn tất trong kỳ · {{ $orderStates->get(OrderStatus::Cancelled->value,0) }} đơn tạo trong kỳ đã hủy</p>
-                <div class="ops-row" aria-label="Đơn đang mở theo trạng thái">@foreach (OrderStatus::openCases() as $status)<x-filament::badge :color="$status->getColor()">{{ $status->getLabel() }} · {{ $openStates->get($status->value, 0) }}</x-filament::badge>@endforeach</div>
-                <div class="ops-row">@foreach ($sources as $source => $count)<x-filament::badge color="gray">{{ $source }} · {{ $count }}</x-filament::badge>@endforeach</div>
+                <p class="ops-caption">{{ $completedCount }} đơn hoàn tất trong kỳ · {{ $orderStates->get(OrderStatus::Cancelled->value, 0) }} đơn tạo trong kỳ đã hủy</p>
+                <dl class="ops-drink-tags">
+                    <div>
+                        <dt>Đơn đang mở</dt>
+                        <dd>
+                            @foreach (OrderStatus::openCases() as $status)
+                                <x-filament::badge :color="$status->getColor()">{{ $status->getLabel() }} · {{ $openStates->get($status->value, 0) }}</x-filament::badge>
+                            @endforeach
+                        </dd>
+                    </div>
+                    @if ($sources->isNotEmpty())
+                        <div>
+                            <dt>Kênh bán</dt>
+                            <dd>
+                                @foreach ($sources as $source => $count)
+                                    <x-filament::badge color="gray">{{ $source }} · {{ $count }}</x-filament::badge>
+                                @endforeach
+                            </dd>
+                        </div>
+                    @endif
+                </dl>
                 <div class="campe-scroll"><table class="campe-table">
                     <thead><tr><th>Món</th><th>Số lượng</th><th>Giá trị dòng món</th></tr></thead>
                     <tbody>@forelse ($products as $row)<tr><td>{{ $row->product_name }}<div class="ops-caption">{{ $options[$row->branch_id] }}</div></td><td>{{ $row->units }}</td><td>{{ InventoryNumber::vnd($row->value) }}</td></tr>@empty<tr><td colspan="3">Chưa có món từ đơn hoàn tất trong kỳ.</td></tr>@endforelse</tbody>

@@ -104,7 +104,7 @@ final class SepayTransactions extends Component
             $error = 'Chọn ngày bắt đầu và kết thúc hợp lệ.';
         }
 
-        return view('livewire.staff.sepay-transactions', [
+        return view($this->staffBranchId === null ? 'livewire.staff.sepay-admin' : 'livewire.staff.sepay-transactions', [
             'events' => $events,
             'summary' => $summary,
             'filterError' => $error,

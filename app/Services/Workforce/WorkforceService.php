@@ -6,11 +6,14 @@ namespace App\Services\Workforce;
 
 use App\Enums\User\Permission;
 use App\Enums\User\UserRole;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -38,32 +41,122 @@ final class WorkforceService
         });
     }
 
+    public function changeTemplate(User $actor, Branch $branch, int $id, ?array $data): void
+    {
+        $this->authorize($actor, $branch, true);
+        $data = $data === null ? null : Arr::only($data, [
+            'name', 'starts_at', 'ends_at', 'break_minutes', 'paid_break', 'early_minutes', 'grace_minutes',
+        ]);
+
+        DB::transaction(function () use ($actor, $branch, $id, $data): void {
+            $query = DB::table('workforce_templates')->where('id', $id)->whereNull('archived_at')
+                ->where(fn ($query) => $query->where('branch_id', $branch->id)->orWhereNull('branch_id'));
+            $template = (clone $query)->lockForUpdate()->first();
+            abort_if($template === null, 404);
+            abort_if($template->branch_id === null && ! $actor->isSuperAdmin(), 403);
+
+            $used = DB::table('workforce_shifts')->where('template_id', $id)->lockForUpdate()->first() !== null;
+            $replacement = null;
+            if ($data !== null && ! $used) {
+                $query->update($data + ['updated_at' => now()]);
+            } elseif ($used) {
+                $query->update(['archived_at' => now(), 'updated_at' => now()]);
+                if ($data !== null) {
+                    $replacement = DB::table('workforce_templates')->insertGetId($data + [
+                        'branch_id' => $template->branch_id, 'created_at' => now(),
+                    ]);
+                }
+            } else {
+                $query->delete();
+            }
+
+            $this->audit->log($data === null ? 'workforce.template_deleted' : 'workforce.template_updated',
+                properties: ['template_id' => $id, 'replacement_id' => $replacement], actor: $actor, branchId: $branch->id);
+        }, attempts: 3);
+    }
+
     public function assign(User $actor, Branch $branch, array $data): void
     {
         $this->authorize($actor, $branch, true);
-        DB::transaction(function () use ($actor, $branch, $data): void {
+        $dates = Validator::make($data, [
+            'date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:date'],
+        ], [
+            'end_date.after_or_equal' => 'Ngày kết thúc phải từ ngày bắt đầu trở đi.',
+        ])->validate();
+        $first = CarbonImmutable::parse($dates['date'], $branch->timezone);
+        $last = CarbonImmutable::parse($dates['end_date'], $branch->timezone);
+
+        DB::transaction(function () use ($actor, $branch, $data, $first, $last): void {
             $employee = User::query()->lockForUpdate()->findOrFail($data['user_id']);
             $this->authorize($employee, $branch);
-            $template = DB::table('workforce_templates')->where('id', $data['template_id'])
-                ->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branch->id))->firstOrFail();
-            $start = CarbonImmutable::parse($data['date'].' '.$template->starts_at, $branch->timezone);
-            $end = CarbonImmutable::parse($data['date'].' '.$template->ends_at, $branch->timezone);
-            $this->require($start->ne($end), 'date', 'Giờ bắt đầu và kết thúc phải khác nhau.');
-            if ($end->lt($start)) {
-                $end = $end->addDay();
+            $template = DB::table('workforce_templates')->where('id', $data['template_id'])->whereNull('archived_at')
+                ->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branch->id))->lockForUpdate()->first();
+            $this->require($template !== null, 'template_id', 'Mẫu ca không còn khả dụng. Hãy chọn lại mẫu.');
+            for ($date = $first; $date->lte($last); $date = $date->addDay()) {
+                $start = CarbonImmutable::parse($date->toDateString().' '.$template->starts_at, $branch->timezone);
+                $end = CarbonImmutable::parse($date->toDateString().' '.$template->ends_at, $branch->timezone);
+                $this->require($start->ne($end), 'date', 'Giờ bắt đầu và kết thúc phải khác nhau.');
+                if ($end->lt($start)) {
+                    $end = $end->addDay();
+                }
+                $start = $start->utc();
+                $end = $end->utc();
+                $this->require($start->diffInMinutes($end) > $template->break_minutes, 'date', 'Thời gian nghỉ phải ngắn hơn ca.');
+                $conflict = DB::table('workforce_shifts')->where('user_id', $employee->id)
+                    ->where('starts_at', '<', $end)->where('ends_at', '>', $start)->lockForUpdate()->first();
+                $this->require($conflict === null, 'date', 'Nhân viên đã có ca trùng thời gian vào ngày '.$date->format('d/m/Y').'.');
+                $id = DB::table('workforce_shifts')->insertGetId([
+                    'branch_id' => $branch->id, 'user_id' => $employee->id, 'template_id' => $template->id,
+                    'swap_code' => Str::random(20), 'starts_at' => $start, 'ends_at' => $end, 'created_at' => now(),
+                ]);
+                $this->audit->log('workforce.shift_assigned', properties: ['shift_id' => $id], actor: $actor, branchId: $branch->id);
             }
-            $start = $start->utc();
-            $end = $end->utc();
-            $this->require($start->diffInMinutes($end) > $template->break_minutes, 'date', 'Thời gian nghỉ phải ngắn hơn ca.');
-            $conflict = DB::table('workforce_shifts')->where('user_id', $employee->id)
+        }, attempts: 3);
+    }
+
+    public function move(User $actor, Branch $branch, int $id, string $date): void
+    {
+        $this->authorize($actor, $branch, true);
+        Validator::make(['date' => $date], ['date' => 'required|date_format:Y-m-d'])->validate();
+
+        DB::transaction(function () use ($actor, $branch, $id, $date): void {
+            $query = DB::table('workforce_shifts')->where('branch_id', $branch->id)->where('id', $id);
+            $original = (clone $query)->first();
+            abort_if($original === null, 404);
+            $employee = User::query()->lockForUpdate()->findOrFail($original->user_id);
+            $this->authorize($employee, $branch);
+            $shift = $query->lockForUpdate()->firstOrFail();
+            $this->require($shift->user_id === $original->user_id, 'date', 'Ca vừa được phân lại. Hãy tải lại lịch.');
+            $previousStart = CarbonImmutable::parse($shift->starts_at, 'UTC')->setTimezone($branch->timezone);
+            if ($previousStart->toDateString() === $date) {
+                return;
+            }
+
+            $previousEnd = CarbonImmutable::parse($shift->ends_at, 'UTC')->setTimezone($branch->timezone);
+            $offset = (int) $previousStart->startOfDay()->diffInDays($previousEnd->startOfDay());
+            $start = CarbonImmutable::parse($date.' '.$previousStart->format('H:i:s'), $branch->timezone)->utc();
+            $end = CarbonImmutable::parse($date.' '.$previousEnd->format('H:i:s'), $branch->timezone)->addDays($offset)->utc();
+            $this->require($shift->published_at === null || ($previousStart->isFuture() && $start->isFuture()),
+                'date', 'Chỉ có thể di chuyển ca đã công bố khi cả ngày cũ và ngày mới đều chưa đến giờ làm.');
+
+            $attendance = DB::table('workforce_attendance')->where('shift_id', $id)->lockForUpdate()->first();
+            $request = DB::table('workforce_requests')->where('shift_id', $id)->lockForUpdate()->first();
+            $swap = DB::table('workforce_swaps')->where('branch_id', $branch->id)->whereNull('reviewer_id')
+                ->where(fn ($q) => $q->whereNull('accepted')->orWhere('accepted', true))
+                ->where(fn ($q) => $q->where('offered_shift_id', $id)->orWhere('requested_shift_id', $id))
+                ->lockForUpdate()->first();
+            $this->require($attendance === null && $request === null && $swap === null,
+                'date', 'Ca đã có chấm công, yêu cầu xử lý hoặc đang chờ đổi ca.');
+
+            $conflict = DB::table('workforce_shifts')->where('user_id', $employee->id)->where('id', '!=', $id)
                 ->where('starts_at', '<', $end)->where('ends_at', '>', $start)->lockForUpdate()->first();
-            $this->require($conflict === null, 'date', 'Nhân viên đã có ca trùng thời gian.');
-            $id = DB::table('workforce_shifts')->insertGetId([
-                'branch_id' => $branch->id, 'user_id' => $employee->id, 'template_id' => $template->id,
-                'swap_code' => Str::random(20), 'starts_at' => $start, 'ends_at' => $end, 'created_at' => now(),
-            ]);
-            $this->audit->log('workforce.shift_assigned', properties: ['shift_id' => $id], actor: $actor, branchId: $branch->id);
-        });
+            $this->require($conflict === null, 'date', 'Nhân viên đã có ca trùng thời gian vào ngày '.$start->setTimezone($branch->timezone)->format('d/m/Y').'.');
+            $query->update(['starts_at' => $start, 'ends_at' => $end, 'swap_code' => Str::random(20), 'updated_at' => now()]);
+            $this->audit->log('workforce.shift_moved', properties: [
+                'shift_id' => $id, 'from' => $previousStart->toDateString(), 'to' => $date,
+            ], actor: $actor, branchId: $branch->id);
+        }, attempts: 3);
     }
 
     public function publish(User $actor, Branch $branch, int $id): void
@@ -81,31 +174,19 @@ final class WorkforceService
     public function settings(User $actor, Branch $branch, array $data): void
     {
         $this->authorize($actor, $branch, true);
+        abort_unless($actor->isSuperAdmin(), 403);
         DB::transaction(function () use ($actor, $branch, $data): void {
-            DB::table('workforce_policies')->upsert([['branch_id' => $branch->id] + $data], ['branch_id'], ['radius', 'accuracy']);
+            DB::table('workforce_policies')->upsert([['branch_id' => $branch->id] + $data], ['branch_id'], ['radius', 'accuracy', 'gps_required']);
             $this->audit->log('workforce.geofence_updated', properties: $data, actor: $actor, branchId: $branch->id);
         });
     }
 
-    public function qr(User $actor, Branch $branch, string $purpose): string
-    {
-        $this->authorize($actor, $branch, true);
-        $this->require(in_array($purpose, ['in', 'out'], true), 'purpose', 'Thao tác không hợp lệ.');
-        $token = Str::random(64);
-        DB::table('workforce_qr')->upsert([[
-            'branch_id' => $branch->id, 'purpose' => $purpose,
-            'digest' => hash('sha256', $token), 'expires_at' => now()->addSeconds(60),
-        ]], ['branch_id', 'purpose'], ['digest', 'expires_at']);
-
-        return $token;
-    }
-
-    public function punch(User $actor, Branch $branch, int $id, string $purpose, array $proof): void
+    public function punch(User $actor, Branch $branch, int $id, string $purpose, array $proof, string $browserId, ?string $userAgent, ?string $ip): void
     {
         $this->authorize($actor, $branch);
         $this->require(in_array($purpose, ['in', 'out'], true), 'purpose', 'Thao tác không hợp lệ.');
 
-        $failure = DB::transaction(function () use ($actor, $branch, $id, $purpose, $proof): ?array {
+        $failure = DB::transaction(function () use ($actor, $branch, $id, $purpose, $proof, $browserId, $userAgent, $ip): ?array {
             User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
             $shift = DB::table('workforce_shifts')->where('id', $id)->where('branch_id', $branch->id)
                 ->where('user_id', $actor->id)->whereNotNull('published_at')->lockForUpdate()->firstOrFail();
@@ -129,7 +210,9 @@ final class WorkforceService
                 $this->require($attendance !== null && $attendance->clock_out_at === null && $now->lte($end->addHours(4)),
                     'purpose', 'Ca chưa nhận, đã trả hoặc đã hết thời hạn trả ca.');
             }
-            $failure = $this->verificationFailure($actor, $branch, $purpose, $now, $proof);
+            $policy = DB::table('workforce_policies')->where('branch_id', $branch->id)->first();
+            $gpsRequired = (bool) ($policy->gps_required ?? true);
+            $failure = $gpsRequired ? $this->verificationFailure($branch, $policy, $proof) : null;
             if ($failure !== null) {
                 $this->audit->log('workforce.verification_failed', properties: [
                     'shift_id' => $id, 'purpose' => $purpose, 'reason' => $failure[1],
@@ -140,12 +223,20 @@ final class WorkforceService
 
             if ($purpose === 'in') {
                 DB::table('workforce_attendance')->insert([
-                    'shift_id' => $id, 'clock_in_at' => $now, 'method' => 'gps_qr', 'created_at' => $now,
+                    'shift_id' => $id, 'clock_in_at' => $now, 'method' => $gpsRequired ? 'gps' : 'account', 'created_at' => $now,
                 ]);
             } else {
                 DB::table('workforce_attendance')->where('shift_id', $id)->update(['clock_out_at' => $now, 'updated_at' => $now]);
             }
-            $this->audit->log('workforce.clock_'.$purpose, properties: ['shift_id' => $id], actor: $actor, branchId: $branch->id);
+            $device = hash('sha256', $actor->id.':'.$branch->id.':'.$browserId);
+            $previous = AuditLog::query()->where('branch_id', $branch->id)->where('user_id', $actor->id)
+                ->whereIn('action', ['workforce.clock_in', 'workforce.clock_out'])->latest('id')->first();
+            $previousDevice = $previous?->properties['device'] ?? null;
+            $this->audit->log('workforce.clock_'.$purpose, properties: [
+                'shift_id' => $id, 'gps_checked' => $gpsRequired, 'device' => $device,
+                'device_changed' => $previousDevice !== null && $previousDevice !== $device,
+                'browser_agent' => mb_substr($userAgent ?? '', 0, 255), 'browser_ip' => $ip,
+            ], actor: $actor, branchId: $branch->id);
 
             return null;
         });
@@ -155,13 +246,11 @@ final class WorkforceService
     }
 
     /** @return array{string, string}|null */
-    private function verificationFailure(User $actor, Branch $branch, string $purpose, CarbonImmutable $now, array $proof): ?array
+    private function verificationFailure(Branch $branch, ?object $policy, array $proof): ?array
     {
-        $qr = DB::table('workforce_qr')->where('branch_id', $branch->id)->where('purpose', $purpose)->lockForUpdate()->first();
-        if (! $qr || CarbonImmutable::parse($qr->expires_at, 'UTC')->lte($now) || ! hash_equals($qr->digest, hash('sha256', $proof['token']))) {
-            return ['token', 'Mã QR đã hết hạn hoặc không hợp lệ.'];
+        if (! isset($proof['latitude'], $proof['longitude'], $proof['accuracy'])) {
+            return ['location', 'Chi nhánh yêu cầu vị trí GPS khi chấm công. Hãy tải lại trang và cấp quyền vị trí.'];
         }
-        $policy = DB::table('workforce_policies')->where('branch_id', $branch->id)->first();
         if ($branch->latitude === null || $branch->longitude === null) {
             return ['location', 'Chi nhánh chưa có tọa độ chấm công.'];
         }
@@ -176,11 +265,6 @@ final class WorkforceService
         if ($distance > ($policy->radius ?? 100)) {
             return ['location', 'Bạn đang ngoài vùng chấm công.'];
         }
-        $uses = DB::table('workforce_qr_uses');
-        if ((clone $uses)->where('digest', $qr->digest)->where('user_id', $actor->id)->exists()) {
-            return ['token', 'Bạn đã sử dụng mã QR này.'];
-        }
-        $uses->insert(['digest' => $qr->digest, 'user_id' => $actor->id, 'expires_at' => $qr->expires_at]);
 
         return null;
     }
@@ -215,13 +299,21 @@ final class WorkforceService
         });
     }
 
-    public function review(User $actor, Branch $branch, int $id, bool $approved): void
+    public function review(User $actor, Branch $branch, int $id, bool $approved, ?int $replacementId = null): void
     {
         $this->authorize($actor, $branch, true);
-        DB::transaction(function () use ($actor, $branch, $id, $approved): void {
+        DB::transaction(function () use ($actor, $branch, $id, $approved, $replacementId): void {
+            $replacement = $replacementId === null ? null : User::query()->lockForUpdate()->find($replacementId);
+            if ($replacementId !== null) {
+                $this->require($replacement !== null && $replacement->is_active && $replacement->role === UserRole::BranchStaff
+                    && $replacement->canAccessBranch($branch), 'replacement_id', 'Hãy chọn nhân viên đang làm việc tại chi nhánh này.');
+            }
             $request = DB::table('workforce_requests as r')->join('workforce_shifts as s', 's.id', '=', 'r.shift_id')
-                ->where('r.id', $id)->where('s.branch_id', $branch->id)->select('r.*', 's.starts_at', 's.ends_at')->lockForUpdate()->firstOrFail();
+                ->where('r.id', $id)->where('s.branch_id', $branch->id)
+                ->select('r.*', 's.starts_at', 's.ends_at', 's.user_id', 's.template_id')->lockForUpdate()->firstOrFail();
             $this->require($request->reviewer_id === null, 'approved', 'Yêu cầu đã được xử lý.');
+            $this->require($replacement === null || ($approved && $request->kind === 'leave' && $replacement->id !== (int) $request->user_id),
+                'replacement_id', 'Hãy chọn một nhân viên khác để làm thay ca xin nghỉ.');
             if ($approved && $request->kind === 'leave') {
                 $punch = DB::table('workforce_attendance')->where('shift_id', $request->shift_id)->lockForUpdate()->first();
                 $this->require($punch === null && CarbonImmutable::parse($request->starts_at, 'UTC')->isFuture(),
@@ -236,7 +328,20 @@ final class WorkforceService
                     'approved', 'Ca đã có quyết định duyệt khác.');
             }
             DB::table('workforce_requests')->where('id', $id)->update(['approved' => $approved, 'reviewer_id' => $actor->id, 'updated_at' => now()]);
-            $this->audit->log('workforce.request_reviewed', properties: ['request_id' => $id, 'approved' => $approved], actor: $actor, branchId: $branch->id);
+            $replacementShiftId = null;
+            if ($replacement !== null) {
+                $conflict = DB::table('workforce_shifts')->where('user_id', $replacement->id)
+                    ->where('starts_at', '<', $request->ends_at)->where('ends_at', '>', $request->starts_at)->lockForUpdate()->first();
+                $this->require($conflict === null, 'replacement_id', 'Nhân viên đã có ca trùng khung giờ này.');
+                $replacementShiftId = DB::table('workforce_shifts')->insertGetId([
+                    'branch_id' => $branch->id, 'user_id' => $replacement->id, 'template_id' => $request->template_id,
+                    'starts_at' => $request->starts_at, 'ends_at' => $request->ends_at,
+                    'swap_code' => Str::random(20), 'published_at' => now(), 'created_at' => now(),
+                ]);
+            }
+            $this->audit->log('workforce.request_reviewed', properties: array_filter([
+                'request_id' => $id, 'approved' => $approved, 'replacement_shift_id' => $replacementShiftId,
+            ], fn ($value) => $value !== null), actor: $actor, branchId: $branch->id);
         }, attempts: 3);
     }
 

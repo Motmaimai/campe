@@ -12,6 +12,8 @@ use App\Filament\Resources\AccommodationTypes\Pages\EditAccommodationType;
 use App\Filament\Resources\AccommodationTypes\Pages\ListAccommodationTypes;
 use App\Filament\Resources\AccommodationTypes\RelationManagers\RatesRelationManager;
 use App\Filament\Resources\AccommodationTypes\RelationManagers\UnitsRelationManager;
+use App\Filament\Support\BranchPicker;
+use App\Filament\Support\BranchPickerFilter;
 use App\Filament\Support\ScopedToUserBranches;
 use App\Filament\Support\SentenceCaseLabels;
 use App\Models\AccommodationType;
@@ -61,7 +63,7 @@ class AccommodationTypeResource extends Resource
                 ->columnSpan(2)
                 ->columns(2)
                 ->schema([
-                    Select::make('branch_id')->label('Chi nhánh')
+                    BranchPicker::make('branch_id')->label('Chi nhánh')
                         ->options(fn () => BranchScope::options(auth()->user()))
                         ->default(fn () => BranchScope::defaultBranchId(auth()->user()))
                         ->required()
@@ -112,7 +114,7 @@ class AccommodationTypeResource extends Resource
                 TextColumn::make('status')->badge(),
             ])
             ->filters([
-                SelectFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
+                BranchPickerFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
                     ->visible(fn () => ! BranchScope::isSingleBranch(auth()->user())),
                 SelectFilter::make('status')->options(AccommodationStatus::class),
                 SelectFilter::make('kind')->options(AccommodationKind::class),

@@ -10,6 +10,7 @@ use App\Filament\NavigationGroup;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
+use App\Filament\Support\BranchPicker;
 use App\Filament\Support\DomainAction;
 use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Branch;
@@ -99,7 +100,7 @@ class UserResource extends Resource
             Section::make('Quyền truy cập')->columns(2)->visibleOn('create')->schema([
                 Select::make('role')->options(fn () => self::roleOptions())->required()->live()
                     ->default(fn () => count(self::roleOptions()) === 1 ? array_key_first(self::roleOptions()) : null),
-                Select::make('branch_id')->label('Chi nhánh')
+                BranchPicker::make('branch_id')->label('Chi nhánh')
                     ->options(fn () => BranchScope::options(auth()->user()))
                     ->default(fn () => BranchScope::defaultBranchId(auth()->user()))
                     ->visible(fn (Get $get) => in_array($get('role'), [UserRole::BranchAdmin->value, UserRole::BranchStaff->value], true))
@@ -137,7 +138,7 @@ class UserResource extends Resource
             ->fillForm(fn (User $record) => ['role' => $record->role->value, 'branch_id' => $record->accessibleBranchIds()[0] ?? null])
             ->schema([
                 Select::make('role')->options(fn () => self::roleOptions())->required()->live(),
-                Select::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
+                BranchPicker::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
                     ->visible(fn (Get $get) => in_array($get('role'), [UserRole::BranchAdmin->value, UserRole::BranchStaff->value], true))
                     ->required(fn (Get $get) => in_array($get('role'), [UserRole::BranchAdmin->value, UserRole::BranchStaff->value], true)),
             ])

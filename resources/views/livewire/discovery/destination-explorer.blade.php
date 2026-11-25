@@ -154,13 +154,13 @@
                     @endif
                 </div>
                 <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
-                    <button type="button" @click="drawer = true" class="btn btn-secondary btn-sm lg:hidden" aria-controls="filters" :aria-expanded="drawer.toString()">
+                    <button type="button" @click="drawer = true" class="btn btn-secondary btn-sm h-15 lg:hidden" aria-controls="filters" :aria-expanded="drawer.toString()">
                         <x-heroicon-m-adjustments-horizontal class="h-4 w-4" /> {{ __('Bộ lọc') }}
                         @if ($filterCount > 0)<span class="rounded-full bg-forest-800 px-1.5 text-xs text-ivory-50">{{ $filterCount }}</span>@endif
                     </button>
                     <x-ui.select wire:model.live="sort" :value="$sort" variant="search" icon="heroicon-o-arrows-up-down" :label="__('Sắp xếp')" :options="$sortOptions"
-                                 class="min-w-0 flex-1 rounded-xl border border-forest-900/15 bg-white sm:w-56 sm:flex-none [&_button]:py-1.5" />
-                    <div class="inline-flex rounded-xl border border-forest-900/15 bg-white p-1" role="group" aria-label="{{ __('Kiểu hiển thị') }}">
+                                 class="h-15 min-w-0 flex-1 rounded-xl border border-forest-900/15 bg-white sm:w-56 sm:flex-none [&>button]:h-full [&>button]:py-0" />
+                    <div class="inline-flex h-15 items-stretch rounded-xl border border-forest-900/15 bg-white p-1" role="group" aria-label="{{ __('Kiểu hiển thị') }}">
                         @foreach (['list' => [__('Danh sách'), 'heroicon-m-list-bullet'], 'map' => [__('Bản đồ'), 'heroicon-m-map']] as $mode => [$label, $icon])
                             <button type="button" wire:click="$set('view', '{{ $mode }}')" aria-pressed="{{ $view === $mode ? 'true' : 'false' }}"
                                     @class(['inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition', 'bg-forest-800 text-ivory-50' => $view === $mode, 'text-forest-900 hover:bg-forest-50' => $view !== $mode])>

@@ -1,3 +1,5 @@
 # Giao diện
 
-Mục Ca làm & chấm công ở sidebar Cổng vận hành. Nhân viên thấy giờ ca, trạng thái, dữ liệu chấm công và yêu cầu. Quản lý có khối tạo mẫu, phân ca, phát QR và cài GPS; xem bảng công theo ngày hoặc tháng, công bố lịch, đọc lỗi xác minh và xử lý yêu cầu trên từng ca. Admin có liên kết điều hướng đến cùng màn hình quản lý.
+Mục Ca làm & chấm công ở sidebar Cổng vận hành. Nhân viên xem tên ca và khung giờ trên lịch tháng theo múi giờ chi nhánh rồi chọn ngày có ca để mở hộp thoại chấm công, gửi yêu cầu xác nhận hoặc đổi ca. Lịch hiển thị các ca đã công bố của chi nhánh và đánh dấu ca cá nhân. Hộp thoại cho xem tên và khung giờ của đồng nghiệp. Các thao tác chấm công và gửi yêu cầu chỉ xuất hiện trên ca cá nhân. Quản lý phát QR, cài GPS, xem bảng công và xử lý yêu cầu trong Cổng vận hành. Tạo mẫu, phân ca và công bố lịch tại Quản trị → Vận hành hằng ngày → Lịch làm việc. Lịch Admin hiển thị mọi ca của chi nhánh. Quản lý kéo thả ca sang ngày khác hoặc dùng nút Đổi ngày. Màn hình hẹp có thể cuộn ngang lịch.
+
+Trong Quản trị → Lịch làm việc, nút Xem bảng công hiển thị giờ nhận/trả, phút công, trạng thái và các yêu cầu điều chỉnh cần duyệt trên lịch tháng. Có thể lọc theo nhân viên. Trên lịch nhân viên, dữ liệu bảng công chỉ hiện trên ca cá nhân. Bấm ngày có ca để mở hộp thoại gửi yêu cầu điều chỉnh.

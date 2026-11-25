@@ -11,6 +11,7 @@ use App\Filament\Resources\BranchScenes\Pages\CreateBranchScene;
 use App\Filament\Resources\BranchScenes\Pages\EditBranchScene;
 use App\Filament\Resources\BranchScenes\Pages\ListBranchScenes;
 use App\Filament\Resources\BranchScenes\RelationManagers\HotspotsRelationManager;
+use App\Filament\Support\BranchPicker;
 use App\Filament\Support\ScopedToUserBranches;
 use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Branch;
@@ -54,7 +55,7 @@ class BranchSceneResource extends Resource
     {
         return $schema->columns(2)->components([
             Section::make('Cảnh 3D')->columns(2)->schema([
-                Select::make('branch_id')->label('Chi nhánh')
+                BranchPicker::make('branch_id')->label('Chi nhánh')
                     ->options(fn () => collect(BranchScope::options(auth()->user()))
                         ->except(Branch::query()->whereHas('scene')->pluck('id')->all())->all())
                     ->default(fn () => BranchScope::defaultBranchId(auth()->user()))

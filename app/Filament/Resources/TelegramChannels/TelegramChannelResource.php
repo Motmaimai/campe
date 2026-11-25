@@ -10,6 +10,7 @@ use App\Filament\NavigationGroup;
 use App\Filament\Resources\TelegramChannels\Pages\CreateTelegramChannel;
 use App\Filament\Resources\TelegramChannels\Pages\EditTelegramChannel;
 use App\Filament\Resources\TelegramChannels\Pages\ListTelegramChannels;
+use App\Filament\Support\BranchPicker;
 use App\Filament\Support\DomainAction;
 use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Branch;
@@ -19,7 +20,6 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -56,7 +56,7 @@ class TelegramChannelResource extends Resource
         return $schema->columns(3)->components([
             Section::make('Kết nối')->columnSpan(2)->columns(2)->schema([
                 TextInput::make('name')->label('Tên nhóm / kênh')->required()->maxLength(120)->placeholder('Lễ tân Campe Đà Lạt'),
-                Select::make('branch_id')->label('Chi nhánh')->placeholder('Tất cả chi nhánh')
+                BranchPicker::make('branch_id')->label('Chi nhánh')->placeholder('Tất cả chi nhánh')
                     ->options(fn () => Branch::query()->orderBy('name')->pluck('name', 'id')),
                 TextInput::make('bot_token')->label('Bot Token')->password()->revealable()->maxLength(100)->columnSpanFull()
                     ->required(fn (string $operation) => $operation === 'create')

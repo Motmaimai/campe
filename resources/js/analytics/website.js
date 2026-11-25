@@ -57,8 +57,6 @@ function page() {
     flush();
 }
 
-choices.hidden = controls.dataset.allowed !== '';
-settings.setAttribute('aria-expanded', String(!choices.hidden));
 settings.addEventListener('click', () => {
     choices.hidden = !choices.hidden;
     settings.setAttribute('aria-expanded', String(!choices.hidden));

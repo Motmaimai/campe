@@ -7,6 +7,7 @@ namespace App\Filament\Resources\QrServiceLocations;
 use App\Enums\User\Permission;
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\QrServiceLocations\Pages\ListQrServiceLocations;
+use App\Filament\Support\BranchPicker;
 use App\Filament\Support\ScopedToUserBranches;
 use App\Filament\Support\SentenceCaseLabels;
 use App\Models\AccommodationUnit;
@@ -67,7 +68,7 @@ final class QrServiceLocationResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
+            BranchPicker::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
                 ->default(fn () => BranchScope::defaultBranchId(auth()->user()))->live()
                 ->visibleOn('create')->disabled(fn () => BranchScope::isSingleBranch(auth()->user()))->dehydrated(),
             Select::make('accommodation_unit_id')->label('Phòng lưu trú')->visibleOn('create')

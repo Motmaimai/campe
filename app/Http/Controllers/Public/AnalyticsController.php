@@ -21,6 +21,7 @@ final class AnalyticsController extends Controller
         } else {
             $tracking->withdraw($request->session());
         }
+        $request->session()->put('analytics.consent_prompt_until', now()->addHour()->timestamp);
 
         return response()->noContent();
     }

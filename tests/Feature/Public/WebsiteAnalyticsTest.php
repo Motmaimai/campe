@@ -21,6 +21,32 @@ final class WebsiteAnalyticsTest extends TestCase
     use BuildsCampeFixtures;
     use RefreshDatabase;
 
+    public function test_consent_panel_starts_open_even_after_a_saved_choice(): void
+    {
+        config(['campe.analytics.enabled' => true]);
+
+        foreach ([null, true, false] as $consent) {
+            $this->withSession(['analytics.consent' => $consent])->get(route('home'))->assertOk()
+                ->assertSee('data-allowed="'.match ($consent) {
+                    true => 'yes', false => 'no', default => ''
+                }.'"', false)
+                ->assertSee('aria-expanded="true">Cài đặt đo lường', false);
+        }
+    }
+
+    public function test_consent_choice_collapses_the_panel_for_one_hour(): void
+    {
+        config(['campe.analytics.enabled' => true]);
+
+        foreach ([true, false] as $allowed) {
+            $this->postJson(route('analytics.consent'), ['allowed' => $allowed])->assertNoContent();
+            $this->travel(59)->minutes();
+            $this->get(route('home'))->assertOk()->assertSee('aria-expanded="false">Cài đặt đo lường', false);
+            $this->travel(1)->minutes();
+            $this->get(route('home'))->assertOk()->assertSee('aria-expanded="true">Cài đặt đo lường', false);
+        }
+    }
+
     public function test_collection_requires_consent_and_deduplicates_then_removes_session(): void
     {
         $branch = $this->branch();
@@ -74,7 +100,8 @@ final class WebsiteAnalyticsTest extends TestCase
         $this->assertTrue($report['landings']->isEmpty());
         $this->assertDatabaseCount('analytics_bookings', 1);
 
-        $this->actingAs($admin)->get('/admin/website-analytics')->assertOk()->assertSee('Hành trình đặt chỗ');
+        $this->actingAs($admin)->get('/admin/website-analytics')->assertOk()
+            ->assertSee('Chuyển đổi đặt chỗ')->assertSee('Lưu lượng theo ngày')->assertSee('Nguồn truy cập và nội dung');
         $this->expectException(HttpException::class);
         app(WebsiteAnalytics::class)->read($admin, DateRange::lastDays(1), $other->id);
     }

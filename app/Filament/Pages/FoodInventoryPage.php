@@ -67,6 +67,9 @@ final class FoodInventoryPage extends Page
     {
         if (in_array($area, ['stock', 'recipe', 'usage', 'history'], true)) {
             $this->workArea = $area;
+            if ($area === 'usage' && filled($this->branchId) && blank($this->reportDate)) {
+                $this->reportDate = $this->branch()->today()->subDay()->toDateString();
+            }
         }
     }
 
@@ -94,7 +97,9 @@ final class FoodInventoryPage extends Page
 
     public function updatedBranchId(): void
     {
-        $this->reportDate = null;
+        $this->reportDate = $this->workArea === 'usage' && filled($this->branchId)
+            ? $this->branch()->today()->subDay()->toDateString()
+            : null;
         $first = $this->branchId && $this->productId ? array_key_first($this->variants($this->branch())) : null;
         $this->variantId = $first === null ? null : (string) $first;
     }
@@ -246,11 +251,16 @@ final class FoodInventoryPage extends Page
                     'Đã lưu chế độ kiểm soát',
                 )),
             Action::make('measure')->label('Ghi số đo tiêu hao')->visible(fn () => filled($this->branchId))
+                ->modalDescription('Nhập lượng đã dùng để pha chế trong cả ngày theo đơn vị gốc. Ví dụ 35 g đường đã dùng. Ghi rõ phiếu đo đã đối chiếu.')
+                ->fillForm(fn (array $arguments) => [
+                    'ingredient' => $arguments['ingredient'] ?? null,
+                    'date' => $this->reportDate ?: $this->branch()->today()->subDay()->toDateString(),
+                ])
                 ->schema([
                     Select::make('ingredient')->label('Nguyên liệu')->options(fn () => DB::table('food_ingredients')->where('tracked', true)->orderBy('name')->pluck('name', 'id'))->required()->searchable(),
-                    DatePicker::make('date')->label('Ngày đối soát')->required(),
+                    DatePicker::make('date')->label('Ngày đối soát')->maxDate(fn () => $this->branch()->today()->subDay())->required(),
                     TextInput::make('quantity')->label('Tổng tiêu hao pha chế đo được theo đơn vị gốc')->required(),
-                    TextInput::make('source')->label('Phiếu đo / nguồn số liệu')->required()->maxLength(255),
+                    TextInput::make('source')->label('Phiếu đo / nguồn số liệu')->placeholder('Ví dụ: Phiếu cân tiêu hao cuối ngày')->required()->maxLength(255),
                 ])->action(function (array $data): void {
                     DomainAction::run(function () use ($data): void {
                         app(UsageReconciliation::class)->record(auth()->user(), $this->branch(), (int) $data['ingredient'], $data['date'], $data['quantity'], $data['source']);

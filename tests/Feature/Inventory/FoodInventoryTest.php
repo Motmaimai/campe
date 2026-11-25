@@ -210,6 +210,13 @@ final class FoodInventoryTest extends TestCase
             ->assertSee('Đã kiểm');
 
         $this->assertDatabaseHas('food_balances', ['ingredient_id' => $id, 'on_hand' => 95]);
+
+        $yesterday = $branch->today()->subDay()->toDateString();
+        $page->call('openWorkArea', 'usage')
+            ->assertSet('reportDate', $yesterday)
+            ->assertSee('Chênh lệch = Thực đo − Định mức đã xuất.')
+            ->mountAction('measure', arguments: ['ingredient' => $id])
+            ->assertActionDataSet(['ingredient' => $id, 'date' => $yesterday]);
     }
 
     public function test_ingredient_sku_can_be_generated_then_edited_before_saving(): void

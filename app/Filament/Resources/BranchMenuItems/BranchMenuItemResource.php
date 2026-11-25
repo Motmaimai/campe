@@ -6,6 +6,7 @@ namespace App\Filament\Resources\BranchMenuItems;
 
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\BranchMenuItems\Pages\ListBranchMenuItems;
+use App\Filament\Support\BranchPickerFilter;
 use App\Filament\Support\DomainAction;
 use App\Filament\Support\ScopedToUserBranches;
 use App\Filament\Support\SentenceCaseLabels;
@@ -19,7 +20,6 @@ use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,7 +60,7 @@ class BranchMenuItemResource extends Resource
                 IconColumn::make('is_available')->label('Đang phục vụ')->boolean(),
             ])
             ->filters([
-                SelectFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
+                BranchPickerFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
                     ->visible(fn () => ! BranchScope::isSingleBranch(auth()->user())),
                 TernaryFilter::make('is_available')->label('Còn phục vụ'),
             ])

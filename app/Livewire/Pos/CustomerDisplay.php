@@ -36,7 +36,7 @@ final class CustomerDisplay extends Component
 
     public function render(PosOrderService $pos, PaymentService $payments): View
     {
-        $order = Order::query()->with(['branch:id,name,address', 'items.modifiers', 'payments'])->findOrFail($this->orderId);
+        $order = Order::query()->with(['branch:id,name,timezone', 'items.modifiers', 'payments'])->findOrFail($this->orderId);
         $pos->authorize(auth()->user(), $order->branch_id); // re-checked on every poll
 
         $pending = $order->payments->first(fn ($p) => $p->status === PaymentStatus::Pending && $p->method === PaymentMethod::VietQr);

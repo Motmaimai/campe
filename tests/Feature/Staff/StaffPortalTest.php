@@ -18,6 +18,7 @@ use App\Livewire\Staff\HandoverChecklist;
 use App\Livewire\Staff\ReservationDetail;
 use App\Models\AuditLog;
 use App\Models\InventoryTemplate;
+use App\Models\Order;
 use App\Models\User;
 use App\Services\Handover\HandoverService;
 use App\Services\Handover\InventoryTemplateService;
@@ -281,6 +282,7 @@ final class StaffPortalTest extends TestCase
         $this->book($this->accommodationType($branch), $this->stay(0, 1));
 
         $this->actingAs(User::factory()->staff($branch)->create())->get('/staff/dashboard')->assertOk()
+            ->assertSee('Việc cần xử lý')
             ->assertSeeInOrder(['Lưu trú', 'Đặt chỗ', 'Đồ uống', 'Bán hàng (POS)', 'Đơn hàng', 'Tổng hợp'])
             ->assertSee('1 việc chờ');
         $this->get('/staff/check-in')->assertOk()->assertSee('Kiểm kê &amp; giao phòng', false);
@@ -289,9 +291,29 @@ final class StaffPortalTest extends TestCase
     public function test_reports_hide_sales_without_branch_report_permission(): void
     {
         $branch = $this->branch();
+        $reservation = $this->book($this->accommodationType($branch), $this->stay(0, 1));
+        $reservation->forceFill(['checked_in_at' => now()])->save();
 
-        $this->actingAs(User::factory()->staff($branch)->create())->get('/staff/reports')->assertOk()->assertDontSee('Doanh thu POS');
+        $this->actingAs(User::factory()->staff($branch)->create())->get('/staff/reports')->assertOk()
+            ->assertSee('Nhận và trả phòng theo ngày')->assertSee('Nhận phòng 1')->assertSee('Số liệu từng ngày')->assertDontSee('Doanh thu POS');
         $this->actingAs(User::factory()->branchAdmin($branch)->create())->get('/staff/reports')->assertOk()->assertSee('Doanh thu POS');
+    }
+
+    public function test_receipts_paginate_old_orders_and_filter_stays_within_the_branch(): void
+    {
+        $branch = $this->branch();
+        $older = Order::factory()->create(['branch_id' => $branch->id, 'created_at' => now()->subDays(2)]);
+        Order::factory()->count(25)->create(['branch_id' => $branch->id]);
+        $other = Order::factory()->create();
+        $reservation = $this->book($this->accommodationType($branch), $this->stay(0, 1));
+        $this->actingAs(User::factory()->staff($branch)->create());
+
+        $this->get(route('staff.receipts'))->assertOk()->assertSee('26 kết quả')->assertDontSee($older->code);
+        $this->get(route('staff.receipts', ['page' => 2]))->assertOk()->assertSee($older->code)->assertDontSee($other->code);
+        $this->get(route('staff.receipts', ['loai' => 'stays', 'q' => $reservation->code]))->assertOk()
+            ->assertSee($reservation->code)->assertSee('Hóa đơn lưu trú')->assertDontSee($older->code);
+        $this->get(route('staff.receipts', ['q' => $other->code]))->assertOk()->assertSee('Không tìm thấy hóa đơn phù hợp.');
+        $this->get(route('staff.receipts', ['ngay' => 'sai']))->assertOk()->assertSee('Chọn ngày hợp lệ');
     }
 
     public function test_admin_creates_and_edits_a_template_through_filament(): void

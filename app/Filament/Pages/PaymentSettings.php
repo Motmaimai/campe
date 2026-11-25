@@ -6,6 +6,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\User\Permission;
 use App\Filament\NavigationGroup;
+use App\Filament\Support\BranchPicker;
 use App\Filament\Support\DomainAction;
 use App\Models\Branch;
 use App\Services\Payment\PaymentSettingsService;
@@ -15,6 +16,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedSchema;
@@ -36,6 +38,13 @@ use UnitEnum;
  */
 class PaymentSettings extends Page
 {
+    use HasUnsavedDataChangesAlert;
+
+    protected function hasUnsavedDataChangesAlert(): bool
+    {
+        return true;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedQrCode;
 
     protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Finance;
@@ -79,13 +88,14 @@ class PaymentSettings extends Page
             'sepay_webhook_token' => null,
             'clear_token' => false,
         ]);
+        $this->rememberData();
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->columns(3)->components([
             Section::make('Phạm vi áp dụng')->columnSpanFull()->schema([
-                Select::make('scope')->label('Cấu hình cho')->live()->native(false)
+                BranchPicker::make('scope')->label('Cấu hình cho')->live()->viewData(['guardScope' => true])
                     ->options(fn () => ['default' => 'Tài khoản mặc định (mọi chi nhánh)'] + Branch::query()->orderBy('name')->pluck('name', 'id')->mapWithKeys(fn ($n, $id) => [(string) $id => 'Chi nhánh: '.$n])->all())
                     ->afterStateUpdated(function (?string $state): void {
                         $this->scope = (string) ($state ?: 'default');

@@ -5,19 +5,19 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Staff;
 
 use App\Enums\User\Permission;
-use App\Enums\User\UserRole;
 use App\Models\AuditLog;
-use App\Models\User;
+use App\Models\Branch;
 use App\Services\Workforce\ShiftSwapService;
+use App\Services\Workforce\TimesheetService;
 use App\Services\Workforce\WorkforceService;
 use App\Support\StaffBranch;
-use App\Support\VietQr;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -31,41 +31,14 @@ final class WorkforceController
         $branch = StaffBranch::current($actor);
         $manage = $actor->hasPermission(Permission::StaffManage);
         $this->workforce->authorize($actor, $branch, $manage);
-        $filters = $request->validate(['month' => 'nullable|date_format:Y-m', 'day' => 'nullable|date_format:Y-m-d', 'export' => 'nullable|in:csv']);
+        $filters = $request->validate(['month' => 'nullable|date_format:Y-m', 'day' => 'nullable|date_format:Y-m-d', 'open' => 'nullable|integer', 'export' => 'nullable|in:csv']);
         $day = $filters['day'] ?? null;
-        $month = $day ? substr($day, 0, 7) : ($filters['month'] ?? CarbonImmutable::now($branch->timezone)->format('Y-m'));
+        $now = CarbonImmutable::now($branch->timezone);
+        $month = $day ? substr($day, 0, 7) : ($filters['month'] ?? $now->format('Y-m'));
         $from = CarbonImmutable::parse($day ?? $month.'-01', $branch->timezone)->startOfDay();
         $until = $day ? $from->addDay() : $from->addMonth();
-        $shifts = DB::table('workforce_shifts as s')
-            ->join('workforce_templates as t', 't.id', '=', 's.template_id')
-            ->join('users as u', 'u.id', '=', 's.user_id')
-            ->leftJoin('workforce_attendance as a', 'a.shift_id', '=', 's.id')
-            ->where('s.branch_id', $branch->id)
-            ->when(! $manage, fn ($query) => $query->where('s.user_id', $actor->id)->whereNotNull('s.published_at'))
-            ->where('s.starts_at', '>=', $from->utc())->where('s.starts_at', '<', $until->utc())
-            ->orderBy('s.starts_at')
-            ->get(['s.*', 't.name as template', 't.break_minutes', 't.paid_break', 't.grace_minutes', 't.early_minutes',
-                'u.name as employee', 'a.clock_in_at', 'a.clock_out_at']);
-        $requests = DB::table('workforce_requests')->whereIn('shift_id', $shifts->pluck('id'))->latest('id')->get()->groupBy('shift_id');
-        foreach ($shifts as $shift) {
-            $shift->requests = $requests->get($shift->id, collect());
-            $approved = $shift->requests->first(fn ($item) => $item->approved && in_array($item->kind, ['leave', 'correction'], true));
-            $overtimeApproval = $shift->requests->first(fn ($item) => $item->approved && $item->kind === 'overtime');
-            $shift->leave = $approved?->kind === 'leave';
-            $shift->adjusted = $approved?->kind === 'correction';
-            $shift->start = CarbonImmutable::parse($shift->starts_at, 'UTC')->setTimezone($branch->timezone);
-            $shift->end = CarbonImmutable::parse($shift->ends_at, 'UTC')->setTimezone($branch->timezone);
-            $shift->in = $this->localTime($approved?->proposed_in ?? $shift->clock_in_at, $branch->timezone);
-            $shift->out = $this->localTime($approved?->proposed_out ?? $shift->clock_out_at, $branch->timezone);
-            $shift->late = $shift->in?->gt($shift->start->addMinutes($shift->grace_minutes))
-                ? (int) $shift->start->diffInMinutes($shift->in) : 0;
-            $shift->worked = $shift->out ? max(0, (int) $shift->in->diffInMinutes($shift->out) - ($shift->paid_break ? 0 : $shift->break_minutes)) : 0;
-            $shift->overtime = $shift->out?->gt($shift->end) ? (int) $shift->end->diffInMinutes($shift->out) : 0;
-            $shift->approvedOvertime = min($shift->overtime, $overtimeApproval?->overtime_minutes ?? 0);
-            $shift->earlyLeave = $shift->out?->lt($shift->end) ? (int) $shift->out->diffInMinutes($shift->end) : 0;
-            $shift->canIn = ! $approved && ! $shift->in && now()->gte($shift->start->subMinutes($shift->early_minutes)) && now()->lt($shift->end);
-            $shift->canOut = ! $approved && $shift->in && ! $shift->out && now()->lte($shift->end->addHours(4));
-        }
+        $timesheets = app(TimesheetService::class);
+        $shifts = $timesheets->forPeriod($actor, $branch, $from, $until, $manage);
 
         if (isset($filters['export'])) {
             return response()->streamDownload(function () use ($shifts): void {
@@ -85,13 +58,44 @@ final class WorkforceController
             }, 'bang-cong-'.($day ?? $month).'.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
         }
 
+        $first = $from->startOfMonth();
+        $calendarStart = $first->startOfWeek(CarbonImmutable::MONDAY);
+        $calendarLength = (int) $calendarStart->diffInDays($first->endOfMonth()->endOfWeek(CarbonImmutable::SUNDAY)->startOfDay()) + 1;
+        $selectedShift = $manage ? null : $shifts->firstWhere('id', (int) ($filters['open'] ?? $request->old('shift_id')));
+        $calendarShifts = $shifts;
+        if (! $manage) {
+            $colleagues = DB::table('workforce_shifts as s')
+                ->join('workforce_templates as t', 't.id', '=', 's.template_id')
+                ->join('users as u', 'u.id', '=', 's.user_id')
+                ->where('s.branch_id', $branch->id)->where('s.user_id', '!=', $actor->id)
+                ->whereNotNull('s.published_at')->where('s.starts_at', '>=', $from->utc())->where('s.starts_at', '<', $until->utc())
+                ->get(['s.starts_at', 's.ends_at', 't.name as template', 'u.name as employee'])
+                ->map(function (object $shift) use ($branch): object {
+                    $shift->mine = false;
+                    $shift->start = $this->localTime($shift->starts_at, $branch->timezone);
+                    $shift->end = $this->localTime($shift->ends_at, $branch->timezone);
+
+                    return $shift;
+                });
+            $calendarShifts = $shifts->concat($colleagues)->sortBy('starts_at');
+        }
+
+        $policy = DB::table('workforce_policies')->where('branch_id', $branch->id)->first();
+
         return view('staff.workforce', [
             'branch' => $branch, 'manage' => $manage, 'month' => $month, 'day' => $day,
             'dayLabel' => $day ? vn_date($from) : null, 'shifts' => $shifts,
-            'templates' => $manage ? DB::table('workforce_templates')->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branch->id))->orderBy('name')->get() : collect(),
-            'employees' => $manage ? User::query()->whereHas('branches', fn ($query) => $query->whereKey($branch->id))
-                ->where('role', UserRole::BranchStaff->value)->where('is_active', true)->orderBy('name')->get() : collect(),
-            'policy' => $manage ? DB::table('workforce_policies')->where('branch_id', $branch->id)->first() : null,
+            'calendarDays' => array_map(fn (int $offset) => $calendarStart->addDays($offset), range(0, $calendarLength - 1)),
+            'calendarShifts' => $calendarShifts->groupBy(fn ($shift) => $shift->start->toDateString()),
+            'openDate' => $selectedShift?->start->toDateString(),
+            'previousMonth' => $first->subMonth()->format('Y-m'), 'nextMonth' => $first->addMonth()->format('Y-m'),
+            'today' => $now->toDateString(),
+            'shiftHighlights' => $manage ? collect() : $timesheets->highlights($actor, $branch, $now),
+            'policy' => $policy, 'gpsRequired' => (bool) ($policy->gps_required ?? true),
+            'punchHistory' => $manage ? AuditLog::query()->with('user:id,name')->where('branch_id', $branch->id)
+                ->whereIn('action', ['workforce.clock_in', 'workforce.clock_out'])
+                ->where('created_at', '>=', $from->utc())->where('created_at', '<', $until->utc())
+                ->latest('id')->limit(50)->get() : collect(),
             'verificationFailures' => $manage ? AuditLog::query()->where('branch_id', $branch->id)
                 ->where('action', 'workforce.verification_failed')->latest('id')->limit(15)->get() : collect(),
             'swaps' => DB::table('workforce_swaps as x')
@@ -106,7 +110,7 @@ final class WorkforceController
         ]);
     }
 
-    public function change(Request $request, string $action): RedirectResponse|JsonResponse
+    public function change(Request $request, string $action): RedirectResponse
     {
         $actor = $request->user();
         $branch = StaffBranch::current($actor);
@@ -115,19 +119,10 @@ final class WorkforceController
         $month = $request->validate(['month' => 'nullable|date_format:Y-m'])['month'] ?? null;
 
         $data = $request->validate(match ($action) {
-            'template' => [
-                'name' => 'required|string|max:100', 'starts_at' => 'required|date_format:H:i', 'ends_at' => 'required|date_format:H:i|different:starts_at',
-                'break_minutes' => 'required|integer|min:0|max:720', 'paid_break' => 'required|boolean',
-                'early_minutes' => 'required|integer|min:0|max:120', 'grace_minutes' => 'required|integer|min:0|max:60', 'global' => 'sometimes|boolean',
-            ],
-            'assign' => ['user_id' => 'required|integer', 'template_id' => 'required|integer', 'date' => 'required|date_format:Y-m-d'],
-            'publish' => ['shift_id' => 'required|integer'],
-            'settings' => ['radius' => 'required|integer|min:20|max:500', 'accuracy' => 'required|integer|min:5|max:100'],
-            'qr' => ['purpose' => 'required|in:in,out'],
             'punch' => [
-                'shift_id' => 'required|integer', 'purpose' => 'required|in:in,out', 'token' => 'required|alpha_num:ascii|size:64',
-                'latitude' => 'required|numeric|between:-90,90', 'longitude' => 'required|numeric|between:-180,180',
-                'accuracy' => 'required|numeric|gt:0',
+                'shift_id' => 'required|integer', 'purpose' => 'required|in:in,out',
+                'latitude' => 'nullable|numeric|between:-90,90', 'longitude' => 'nullable|numeric|between:-180,180',
+                'accuracy' => 'nullable|numeric|gt:0',
             ],
             'request' => [
                 'shift_id' => 'required|integer', 'kind' => 'required|in:correction,leave,overtime', 'reason' => 'required|string|max:1000',
@@ -140,31 +135,29 @@ final class WorkforceController
             'swap-review', 'swap-reply' => ['swap_id' => 'required|integer', 'approved' => 'required|boolean'],
         });
 
-        if ($action === 'qr') {
-            $token = $this->workforce->qr($actor, $branch, $data['purpose']);
-
-            return response()->json([
-                'image' => 'data:image/svg+xml;base64,'.base64_encode(VietQr::svg(
-                    route('staff.attendance', ['branch' => $branch->id]).'#workforce-qr='.$token,
-                )),
-                'token' => $token,
-            ])->header('Cache-Control', 'private, no-store');
-        }
-
         match ($action) {
-            'template' => $this->workforce->template($actor, $branch, $data),
-            'assign' => $this->workforce->assign($actor, $branch, $data),
-            'publish' => $this->workforce->publish($actor, $branch, (int) $data['shift_id']),
-            'settings' => $this->workforce->settings($actor, $branch, $data),
-            'punch' => $this->workforce->punch($actor, $branch, (int) $data['shift_id'], $data['purpose'], $data),
+            'punch' => $this->punch($request, $branch, $data),
             'request' => $this->workforce->request($actor, $branch, (int) $data['shift_id'], Arr::except($data, 'shift_id')),
             'review' => $this->workforce->review($actor, $branch, (int) $data['request_id'], (bool) $data['approved']),
             'swap' => $this->swaps->submit($actor, $branch, (int) $data['shift_id'], $data['swap_code'], $data['reason']),
             'swap-review', 'swap-reply' => $this->swaps->decide($actor, $branch, (int) $data['swap_id'], (bool) $data['approved'], $manage),
         };
 
-        return redirect()->route('staff.attendance', ['branch' => $branch->id, 'month' => $month])
+        return redirect()->route('staff.attendance', ['branch' => $branch->id, 'month' => $month, 'open' => $data['shift_id'] ?? null])
             ->with('workforce_status', 'Đã lưu thao tác.');
+    }
+
+    private function punch(Request $request, Branch $branch, array $data): void
+    {
+        $browserId = $request->cookie('campe_workforce_browser');
+        $existing = is_string($browserId) && Str::isUuid($browserId);
+        $browserId = $existing ? $browserId : (string) Str::uuid();
+        $this->workforce->punch(
+            $request->user(), $branch, (int) $data['shift_id'], $data['purpose'], $data, $browserId, $request->userAgent(), $request->ip(),
+        );
+        if (! $existing) {
+            Cookie::queue('campe_workforce_browser', $browserId, 525600, secure: $request->isSecure(), httpOnly: true, sameSite: 'lax');
+        }
     }
 
     private function localTime(?string $value, string $timezone): ?CarbonImmutable

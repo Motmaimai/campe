@@ -10,6 +10,7 @@ use App\Filament\NavigationGroup;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Filament\Resources\Reservations\ReservationResource;
+use App\Filament\Support\BranchPickerFilter;
 use App\Filament\Support\ScopedToUserBranches;
 use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Order;
@@ -91,7 +92,7 @@ class OrderResource extends Resource
             ->filters([
                 SelectFilter::make('status')->label('Trạng thái')->options(OrderStatus::class)->multiple(),
                 SelectFilter::make('type')->label('Hình thức')->options(OrderType::class),
-                SelectFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
+                BranchPickerFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
                     ->visible(fn () => ! BranchScope::isSingleBranch(auth()->user())),
             ])
             ->recordActions([

@@ -23,7 +23,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * Read models for the Staff Operations Portal: one branch at a time, counts
@@ -69,6 +69,11 @@ final class StaffOperationsService
         return [
             'arrivals' => $this->board($user, $branch, 'arrivals')->limit(8)->get(),
             'departures' => $this->board($user, $branch, 'departures')->limit(8)->get(),
+            'orders' => $user->hasPermission(Permission::OrdersView)
+                ? Order::query()->where('branch_id', $branch->id)
+                    ->whereIn('status', [OrderStatus::AwaitingPayment, ...OrderStatus::openCases()])
+                    ->oldest('created_at')->orderBy('id')->limit(6)->get(['id', 'code', 'channel', 'status', 'created_at'])
+                : collect(),
         ];
     }
 
@@ -154,33 +159,62 @@ final class StaffOperationsService
                 ->pluck('amount')
                 ->reduce(fn (Money $carry, $amount) => $carry->plus(Money::of((string) $amount)), Money::zero());
         }
+        $report['timeline'] = $this->timeline($branch, $from, $to, $orders());
 
         return $report;
     }
 
-    /**
-     * Recent receipts for reprinting / showing to the guest: orders (POS and
-     * online) and stays of the branch, optionally filtered by code.
-     *
-     * @return array{orders: Collection<int, Order>, reservations: Collection<int, Reservation>}
-     */
-    public function receipts(User $user, Branch $branch, ?string $search = null): array
+    private function timeline(Branch $branch, CarbonImmutable $from, CarbonImmutable $to, Builder $orders): array
+    {
+        $days = [];
+        for ($day = $from; $day->lte($to); $day = $day->addDay()) {
+            $days[$day->toDateString()] = ['label' => $day->format('d/m'), 'pos' => 0, 'online' => 0, 'arrivals' => 0, 'departures' => 0];
+        }
+        foreach ($orders->select(['created_at', 'channel'])->cursor() as $order) {
+            $date = $order->created_at->setTimezone($branch->timezone)->toDateString();
+            $days[$date][$order->channel === OrderChannel::Pos ? 'pos' : 'online']++;
+        }
+        foreach (['checked_in_at' => 'arrivals', 'checked_out_at' => 'departures'] as $column => $key) {
+            $reservations = Reservation::query()->where('branch_id', $branch->id)
+                ->whereBetween($column, [$from->startOfDay()->utc(), $to->endOfDay()->utc()])->select($column);
+            foreach ($reservations->cursor() as $reservation) {
+                $date = $reservation->{$column}->setTimezone($branch->timezone)->toDateString();
+                $days[$date][$key]++;
+            }
+        }
+
+        return array_values($days);
+    }
+
+    public function receipts(User $user, Branch $branch, string $kind, string $search, ?CarbonImmutable $date, int $perPage): LengthAwarePaginator
     {
         $this->authorize($user, $branch, Permission::OrdersView);
-        $code = $search !== null ? mb_strtoupper(trim($search)) : null;
+        $isStay = $kind === 'stays';
+        if ($isStay) {
+            $this->authorize($user, $branch, Permission::ReservationsView);
+        }
 
-        return [
-            'orders' => Order::query()->where('branch_id', $branch->id)
-                ->whereNotIn('status', [OrderStatus::AwaitingPayment])
-                ->when($code, fn (Builder $q) => $q->where('code', 'like', '%'.$code.'%'))
-                ->with('createdBy:id,name')->withCount('items')->latest('id')->limit(25)->get(),
-            'reservations' => $user->hasPermission(Permission::ReservationsView)
-                ? Reservation::query()->where('branch_id', $branch->id)
-                    ->whereIn('status', [ReservationStatus::Confirmed, ReservationStatus::CheckedIn, ReservationStatus::CheckedOut])
-                    ->when($code, fn (Builder $q) => $q->where('code', 'like', '%'.$code.'%'))
-                    ->latest('id')->limit(15)->get(['id', 'code', 'guest_name', 'check_in', 'check_out', 'status', 'total', 'currency'])
-                : collect(),
-        ];
+        $query = $isStay
+            ? Reservation::query()
+                ->select(['id', 'code', 'guest_name', 'check_in', 'check_out', 'status', 'created_at'])
+                ->whereIn('status', [ReservationStatus::Confirmed, ReservationStatus::CheckedIn, ReservationStatus::CheckedOut])
+            : Order::query()->select(['id', 'code', 'channel', 'payment_method', 'status', 'total', 'created_at'])
+                ->whereNotIn('status', [OrderStatus::AwaitingPayment])->withCount('items');
+        $term = mb_substr(trim($search), 0, 100);
+        if ($term !== '') {
+            $pattern = '%'.strtr(mb_strtoupper($term), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $query->where(function (Builder $scope) use ($pattern, $isStay): void {
+                $scope->whereRaw("UPPER(code) LIKE ? ESCAPE '!'", [$pattern]);
+                if ($isStay) {
+                    $scope->orWhereRaw("UPPER(guest_name) LIKE ? ESCAPE '!'", [$pattern]);
+                }
+            });
+        }
+
+        return $query->where('branch_id', $branch->id)
+            ->when($date, fn (Builder $scope) => $scope->where('created_at', '>=', $date->startOfDay()->utc())
+                ->where('created_at', '<', $date->addDay()->startOfDay()->utc()))
+            ->latest('created_at')->orderByDesc('id')->paginate($perPage);
     }
 
     private function authorize(User $user, Branch $branch, Permission $permission): void

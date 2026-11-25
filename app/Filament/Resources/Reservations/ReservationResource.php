@@ -8,6 +8,7 @@ use App\Enums\Reservation\ReservationStatus;
 use App\Filament\NavigationGroup;
 use App\Filament\Resources\Reservations\Pages\ListReservations;
 use App\Filament\Resources\Reservations\Pages\ViewReservation;
+use App\Filament\Support\BranchPickerFilter;
 use App\Filament\Support\ScopedToUserBranches;
 use App\Filament\Support\SentenceCaseLabels;
 use App\Models\Payment;
@@ -124,7 +125,7 @@ class ReservationResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('status')->label('Trạng thái')->options(ReservationStatus::class)->multiple(),
-                SelectFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
+                BranchPickerFilter::make('branch_id')->label('Chi nhánh')->options(fn () => BranchScope::options(auth()->user()))
                     ->visible(fn () => ! BranchScope::isSingleBranch(auth()->user())),
                 Filter::make('stay_dates')
                     ->schema([DatePicker::make('from')->label('Lưu trú từ ngày'), DatePicker::make('until')->label('Lưu trú đến ngày')])

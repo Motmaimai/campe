@@ -9,6 +9,7 @@ use App\Filament\NavigationGroup;
 use App\Filament\Resources\InventoryTemplates\Pages\CreateInventoryTemplate;
 use App\Filament\Resources\InventoryTemplates\Pages\EditInventoryTemplate;
 use App\Filament\Resources\InventoryTemplates\Pages\ListInventoryTemplates;
+use App\Filament\Support\BranchPicker;
 use App\Filament\Support\DomainAction;
 use App\Models\AccommodationType;
 use App\Models\AccommodationUnit;
@@ -60,7 +61,7 @@ class InventoryTemplateResource extends Resource
     {
         return $schema->columns(1)->components([
             Section::make('Áp dụng cho')->columns(2)->schema([
-                Select::make('branch_id')->label('Chi nhánh')->required()->live()
+                BranchPicker::make('branch_id')->label('Chi nhánh')->required()->live()
                     ->options(fn () => BranchScope::options(auth()->user()))
                     ->default(fn () => BranchScope::defaultBranchId(auth()->user()))
                     ->disabled(fn () => BranchScope::isSingleBranch(auth()->user()))->dehydrated(),

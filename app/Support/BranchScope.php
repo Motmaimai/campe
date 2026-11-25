@@ -17,6 +17,19 @@ final class BranchScope
         return Branch::query()->forUserScope($user)->orderBy('name')->pluck('name', 'id')->all();
     }
 
+    /** @return array<int, string> */
+    public static function pickerProvinces(User $user, array $optionKeys): array
+    {
+        $ids = array_filter($optionKeys, fn (int|string $key): bool => ctype_digit((string) $key));
+        if ($ids === []) {
+            return [];
+        }
+
+        return Branch::query()->forUserScope($user)->whereKey($ids)
+            ->with('province:id,name')->get(['id', 'province_id'])
+            ->mapWithKeys(fn (Branch $branch): array => [$branch->id => $branch->province?->name ?? ''])->all();
+    }
+
     public static function isSingleBranch(User $user): bool
     {
         return ! $user->isSuperAdmin() && count($user->accessibleBranchIds()) === 1;
