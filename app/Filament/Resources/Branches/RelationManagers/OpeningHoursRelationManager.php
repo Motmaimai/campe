@@ -51,7 +51,7 @@ class OpeningHoursRelationManager extends RelationManager
             ->defaultSort('day_of_week')
             ->paginated(false)
             ->columns([
-                TextColumn::make('day_of_week')->label('Ngày')->formatStateUsing(fn ($state, BranchOpeningHour $record) => $record->dayName()),
+                TextColumn::make('day_of_week')->label('Ngày')->formatStateUsing(fn ($state, BranchOpeningHour $record) => $record->localDayName()),
                 TextColumn::make('hours')->state(fn (BranchOpeningHour $record) => $record->summary()),
             ])
             ->recordActions([

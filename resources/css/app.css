@@ -210,7 +210,12 @@
     animation: campe-drift 18s ease-in-out infinite alternate;
 }
 
-/* Map markers and popups (MapLibre). */
+/* Map markers and popups (MapLibre). The map gets its own stacking context so
+   its "Ctrl + scroll" overlay never paints over the sticky header or tab bar. */
+.maplibregl-map {
+    isolation: isolate;
+}
+
 .campe-map-marker {
     display: grid;
     place-items: center;

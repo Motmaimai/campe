@@ -40,6 +40,14 @@ export function mountMap(el, config) {
         zoom: markers.length === 1 ? (config.zoom ?? 11) : 5,
         interactive: config.interactive !== false,
         cooperativeGestures: true,
+        locale: {
+            'CooperativeGesturesHandler.WindowsHelpText': 'Giữ Ctrl và cuộn để phóng to bản đồ',
+            'CooperativeGesturesHandler.MacHelpText': 'Giữ ⌘ và cuộn để phóng to bản đồ',
+            'CooperativeGesturesHandler.MobileHelpText': 'Dùng hai ngón tay để di chuyển bản đồ',
+            'NavigationControl.ZoomIn': 'Phóng to',
+            'NavigationControl.ZoomOut': 'Thu nhỏ',
+            'AttributionControl.ToggleAttribution': 'Nguồn bản đồ',
+        },
         attributionControl: { compact: true },
     });
 
@@ -53,7 +61,7 @@ export function mountMap(el, config) {
         dot.innerHTML = '<span></span>';
 
         const popup = new maplibregl.Popup({ offset: 18, closeButton: false }).setHTML(
-            `<div class="campe-map-popup"><strong>${escapeHtml(m.title)}</strong>${m.subtitle ? `<span>${escapeHtml(m.subtitle)}</span>` : ''}${m.url ? `<a href="${escapeHtml(m.url)}">View destination →</a>` : ''}</div>`,
+            `<div class="campe-map-popup"><strong>${escapeHtml(m.title)}</strong>${m.subtitle ? `<span>${escapeHtml(m.subtitle)}</span>` : ''}${m.url ? `<a href="${escapeHtml(m.url)}">Xem điểm đến →</a>` : ''}</div>`,
         );
 
         new maplibregl.Marker({ element: dot }).setLngLat([m.lng, m.lat]).setPopup(popup).addTo(map);

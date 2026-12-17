@@ -34,6 +34,8 @@
                 <li><a href="{{ route('destinations.index') }}" class="hover:text-ivory-50">{{ __('Tất cả điểm đến') }}</a></li>
                 <li><a href="{{ route('policies') }}" class="hover:text-ivory-50">{{ __('Đặt chỗ & hủy') }}</a></li>
                 <li><a href="{{ route('policies') }}#privacy" class="hover:text-ivory-50">{{ __('Quyền riêng tư') }}</a></li>
+                {{-- Revealed by the analytics script on pages that measure. --}}
+                <li data-analytics-open-item hidden><button type="button" class="hover:text-ivory-50" data-analytics-open aria-controls="analytics-choices">{{ __('Cài đặt đo lường') }}</button></li>
                 @if ($email = config('campe.brand.contact_email'))
                     <li><a href="mailto:{{ $email }}" class="hover:text-ivory-50">{{ $email }}</a></li>
                 @endif

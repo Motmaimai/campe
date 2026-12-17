@@ -126,7 +126,7 @@
                     <div class="grid gap-8 lg:grid-cols-2">
                         @if ($branch->latitude !== null)
                             <div x-data="campeMap({ markers: @js([['lat' => (float) $branch->latitude, 'lng' => (float) $branch->longitude, 'title' => $branch->name, 'subtitle' => $branch->address]]), zoom: 12 })" class="overflow-hidden rounded-(--radius-card) border border-forest-900/10">
-                                <div x-ref="map" class="h-80 w-full bg-forest-50" role="region" aria-label="Map of {{ $branch->name }}"></div>
+                                <div x-ref="map" class="h-80 w-full bg-forest-50" role="region" aria-label="{{ __('Bản đồ :name', ['name' => $branch->name]) }}"></div>
                             </div>
                         @endif
                         <div>

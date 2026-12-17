@@ -44,8 +44,11 @@ final class CustomerAreaAccessTest extends TestCase
             $this->get('/account')->assertForbidden();
             $this->get('/reservations')->assertForbidden();
             $this->get('/orders')->assertForbidden();
-            $this->get(route('checkout.stay', $branch))->assertForbidden();
-            $this->get(route('checkout.order', $branch))->assertForbidden();
+            // Staff following a public "Đặt ngay" link are sent back with an explanation, not a bare 403.
+            $this->from(route('branches.rooms', $branch))->get(route('checkout.stay', $branch))
+                ->assertRedirect(route('branches.rooms', $branch))->assertSessionHasErrors('domain');
+            $this->from(route('branches.menu', $branch))->get(route('checkout.order', $branch))
+                ->assertRedirect(route('branches.menu', $branch))->assertSessionHasErrors('domain');
             $this->get(route('staff.dashboard'))->assertOk();
             $this->get('/admin')->assertStatus($admin ? 200 : 403);
         }

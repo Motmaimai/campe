@@ -25,6 +25,9 @@ previous membership, inside a transaction, and is audited.
 | Customer area (`/account`, `/checkout/*`, `/reservations/*`, `/orders/*`, customer payment routes) — active customer with ownership checks | 403 | 403 | 403 | ✔ |
 
 Public browsing remains open to every role. Shared invoices keep their existing owner or branch-operator authorization.
+The one exception to a bare 403: a staff account following a public `checkout.stay` / `checkout.order` link is
+redirected back with a `domain` error explaining that bookings and orders need a customer account
+(`bootstrap/app.php`). Access is still denied; only the response differs.
 
 Each `/staff` screen still checks its own permission and the branch (`StaffBranch` → `BranchScope::resolve`);
 another branch's reservation/handover/order is a 404 (no IDOR). Login sends each role to its area.

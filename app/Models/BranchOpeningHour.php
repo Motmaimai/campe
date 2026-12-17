@@ -25,15 +25,22 @@ class BranchOpeningHour extends Model
         return $this->belongsTo(Branch::class);
     }
 
+    /** English day name, for schema.org `dayOfWeek` only. */
     public function dayName(): string
     {
         return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][$this->day_of_week];
     }
 
+    /** Day name shown to people. */
+    public function localDayName(): string
+    {
+        return __(['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][$this->day_of_week]);
+    }
+
     public function summary(): string
     {
         if ($this->is_closed || $this->opens_at === null || $this->closes_at === null) {
-            return 'Closed';
+            return __('Đóng cửa');
         }
 
         return substr((string) $this->opens_at, 0, 5).' – '.substr((string) $this->closes_at, 0, 5);

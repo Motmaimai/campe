@@ -9,7 +9,10 @@
     $items = $group['items'];
     $shown = $limit ? $items->take($limit) : $items;
     // Size columns only when items really come in several sizes.
-    $sizes = $items->flatMap(fn ($i) => $i->product->variants->pluck('name'))->unique()->values();
+    // Fixed small → large order, so every category reads the same way.
+    $sizeRank = ['Nhỏ' => 1, 'S' => 1, 'Vừa' => 2, 'M' => 2, 'Lớn' => 3, 'L' => 3];
+    $sizes = $items->flatMap(fn ($i) => $i->product->variants->pluck('name'))->unique()
+        ->sortBy(fn ($name) => $sizeRank[$name] ?? 99, SORT_NUMERIC)->values();
     $columns = $sizes->count() >= 2 && $sizes->count() <= 3 ? $sizes : collect();
 @endphp
 <section {{ $attributes->class(['break-inside-avoid']) }} aria-labelledby="menu-cat-{{ $category->id }}">

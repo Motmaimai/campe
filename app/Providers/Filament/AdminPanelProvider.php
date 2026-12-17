@@ -6,8 +6,10 @@ namespace App\Providers\Filament;
 
 use App\Filament\NavigationGroup;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Support\CampePalette;
 use App\Filament\Support\InitialsAvatarProvider;
 use App\Http\Middleware\UseAdminLocale;
+use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -34,21 +36,28 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->brandName('Quản trị Campe')
+            ->brandLogo(fn () => view('filament.brand-logo'))
+            ->brandLogoHeight('2.25rem')
             ->favicon(asset('favicon.svg'))
+            // "Campfire & coffee" theme: see resources/css/filament/admin/brand.css.
             ->colors([
-                'primary' => Color::hex('#2f5d46'),
-                'gray' => Color::Stone,
+                'primary' => CampePalette::FOREST,
+                'gray' => CampePalette::ROAST,
                 'info' => Color::Sky,
                 'success' => Color::Emerald,
                 'warning' => Color::Amber,
                 'danger' => Color::Rose,
             ])
-            ->font('Inter')
+            ->viteTheme('resources/css/filament/admin/theme.css')
+            ->font('Be Vietnam Pro', provider: LocalFontProvider::class)
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
-            ->renderHook(PanelsRenderHook::STYLES_AFTER, fn () => view('filament.admin-styles'))
             ->renderHook(PanelsRenderHook::SIDEBAR_NAV_END, fn () => view('filament.admin-sidebar'))
+            ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn () => view('filament.sidebar-footer'))
             ->maxContentWidth(Width::Full)
+            ->sidebarWidth('17rem')
             ->sidebarCollapsibleOnDesktop()
+            ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
+            ->unsavedChangesAlerts()
             ->databaseTransactions()
             ->navigationGroups(NavigationGroup::class)
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')

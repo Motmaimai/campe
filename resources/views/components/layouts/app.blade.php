@@ -111,8 +111,9 @@
                 </div>
                 <p role="status" class="text-xs not-empty:mt-2" data-analytics-status></p>
             </div>
+            {{-- Shown only while the panel is open; once collapsed, the footer link reopens it. --}}
             <button type="button" class="btn btn-secondary btn-sm pointer-events-auto bg-white shadow-sm" data-analytics-settings aria-controls="analytics-choices"
-                    aria-expanded="{{ $analyticsPromptHidden ? 'false' : 'true' }}">{{ __('Cài đặt đo lường') }}</button>
+                    @if ($analyticsPromptHidden) hidden @endif aria-expanded="{{ $analyticsPromptHidden ? 'false' : 'true' }}">{{ __('Cài đặt đo lường') }}</button>
         </div>
     @endif
 </body>

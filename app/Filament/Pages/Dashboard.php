@@ -30,6 +30,8 @@ class Dashboard extends BaseDashboard
 
     public string $area = 'all';
 
+    private const array WEEKDAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+
     public static function getNavigationLabel(): string
     {
         return 'Tổng quan';
@@ -49,8 +51,23 @@ class Dashboard extends BaseDashboard
         $range = $this->range();
         $data = app(OperationsDashboard::class)->read($user, $range, $this->branchId);
 
+        $now = now(config('campe.display_timezone'));
+
         return [
             ...$data,
+            'hero' => [
+                'greeting' => match (true) {
+                    $now->hour < 11 => 'Chào buổi sáng',
+                    $now->hour < 14 => 'Chào buổi trưa',
+                    $now->hour < 18 => 'Chào buổi chiều',
+                    default => 'Chào buổi tối',
+                },
+                'name' => $user->name,
+                'date' => self::WEEKDAYS[$now->dayOfWeek].', '.$now->format('d/m/Y'),
+                'scope' => $user->isSuperAdmin() ? 'Toàn hệ thống Campe' : ($user->primaryBranch()?->name ?? 'Chưa gán chi nhánh'),
+                'staff' => $user->canAccessStaffPortal() ? route('staff.home') : null,
+                'reports' => Reports::canAccess() ? Reports::getUrl() : null,
+            ],
             'options' => BranchScope::options($user),
             'alerts' => ($this->area === 'all' ? $data['alerts'] : $data['alerts']->where('category', $this->area))->take(15),
             'range' => $range,

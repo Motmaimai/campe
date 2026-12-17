@@ -242,7 +242,7 @@
                     <tbody class="divide-y divide-forest-900/10">
                         @foreach ($branch->openingHours->sortBy(fn ($h) => ($h->day_of_week + 6) % 7) as $hours)
                             <tr @class(['font-semibold' => $today && $today->is($hours)])>
-                                <th scope="row" class="py-2 text-left font-medium">{{ $hours->dayName() }}</th>
+                                <th scope="row" class="py-2 text-left font-medium">{{ $hours->localDayName() }}</th>
                                 <td class="py-2 text-right tabular-nums">{{ $hours->summary() }}</td>
                             </tr>
                         @endforeach

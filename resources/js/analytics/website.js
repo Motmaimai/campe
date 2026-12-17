@@ -57,9 +57,25 @@ function page() {
     flush();
 }
 
-settings.addEventListener('click', () => {
-    choices.hidden = !choices.hidden;
-    settings.setAttribute('aria-expanded', String(!choices.hidden));
+// The footer link is the lasting way back to the choices; the floating button
+// only exists while the panel is open, so it never covers page content.
+const footerItem = document.querySelector('[data-analytics-open-item]');
+const footerOpen = footerItem?.querySelector('[data-analytics-open]');
+if (footerItem) footerItem.hidden = false;
+
+function collapse(focusFooter) {
+    choices.hidden = true;
+    settings.setAttribute('aria-expanded', 'false');
+    settings.hidden = true;
+    if (focusFooter) footerOpen?.focus({ preventScroll: true });
+}
+
+settings.addEventListener('click', () => collapse(false));
+footerOpen?.addEventListener('click', () => {
+    choices.hidden = false;
+    settings.hidden = false;
+    settings.setAttribute('aria-expanded', 'true');
+    choices.querySelector('[data-analytics-choice]')?.focus();
 });
 controls.addEventListener('click', async event => {
     const button = event.target.closest('[data-analytics-choice]');
@@ -73,9 +89,7 @@ controls.addEventListener('click', async event => {
         if (!(await post(controls.dataset.consent, { allowed: next })).ok) throw Error();
         allowed = next;
         if (next && !wasAllowed) page();
-        choices.hidden = true;
-        settings.setAttribute('aria-expanded', 'false');
-        settings.focus();
+        collapse(true);
     } catch {
         status.textContent = 'Chưa lưu được lựa chọn. Vui lòng thử lại.';
     } finally {

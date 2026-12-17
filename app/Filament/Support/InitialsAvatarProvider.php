@@ -21,7 +21,7 @@ final class InitialsAvatarProvider implements AvatarProvider
             ->join('');
 
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#1f3d2f"/>'
-            .'<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="26" font-weight="600" fill="#f7f2e8">'
+            .'<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="26" font-weight="600" fill="#f7f2e8">'
             .htmlspecialchars($initials ?: '?', ENT_XML1)
             .'</text></svg>';
 

@@ -153,9 +153,14 @@ solely to reduce context usage.
 - **Cache stores refuse to unserialize objects** (`cache.serializable_classes`
   is `false`). Cache arrays of attributes and hydrate models after reading
   (see `ProvinceService`).
-- **Custom Filament views don't get app Tailwind classes.** Use Filament
-  components or the `.campe-*` classes in
-  `resources/views/filament/admin-styles.blade.php`.
+- **The admin panel has its own Vite theme** (`resources/css/filament/admin/theme.css`,
+  registered with `->viteTheme()`). It compiles Tailwind classes found in
+  `app/Filament` and `resources/views/filament`, but not the public site's
+  `forest-*`/`ivory-*` tokens: use Filament components, `primary-*`/`gray-*`
+  utilities or the `.campe-*` classes in `resources/css/filament/admin/views.css`.
+  Brand look (colours, sidebar, login, dashboard hero) lives in `brand.css`;
+  palettes are in `App\Filament\Support\CampePalette`. Run `npm run build`
+  (or `npm run dev`) after changing them. See `docs/ADMIN_UI.md`.
 - **MapLibre's worker must be bundled explicitly** (`?worker&url` +
   `setWorkerUrl`, see `resources/js/map/branch-map.js`).
 - **MySQL/MariaDB identifiers max out at 64 characters.** Laravel's generated

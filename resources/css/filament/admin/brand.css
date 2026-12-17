@@ -1,0 +1,380 @@
+/*
+ * Campe admin look — "campfire & coffee".
+ *
+ * Forest green leads (primary palette), the warm "roast" gray palette makes
+ * the canvas ivory in light mode and espresso in dark mode, and ember is the
+ * one accent (active marks, focus, highlights). Colours come from the panel
+ * palettes registered in AdminPanelProvider (`--primary-*`, `--gray-*`) so
+ * every Filament component follows the same tokens; only the ember accent and
+ * surfaces are defined here.
+ *
+ * Rules are unlayered on purpose: they must win over Filament's own
+ * `components` layer without `!important`.
+ */
+
+:root {
+    --campe-ember: #c8793f;
+    --campe-ember-soft: color-mix(in oklab, var(--campe-ember) 14%, transparent);
+    --campe-canvas: #fbf8f2;
+    --campe-paper: #f4eee2;
+    --campe-surface: #ffffff;
+    --campe-line: color-mix(in oklab, var(--gray-400) 28%, transparent);
+    --campe-radius: .875rem;
+    --campe-shadow: 0 1px 2px rgb(40 30 20 / .05), 0 10px 28px -18px rgb(40 30 20 / .28);
+    --campe-shadow-lift: 0 2px 4px rgb(40 30 20 / .06), 0 22px 44px -22px rgb(40 30 20 / .4);
+}
+
+.dark {
+    --campe-canvas: var(--gray-950);
+    --campe-paper: color-mix(in oklab, var(--gray-900) 70%, var(--gray-950));
+    --campe-surface: var(--gray-900);
+    --campe-line: rgb(255 255 255 / .08);
+    --campe-shadow: 0 1px 2px rgb(0 0 0 / .3);
+    --campe-shadow-lift: 0 18px 40px -18px rgb(0 0 0 / .6);
+}
+
+/* ---------- Canvas ---------- */
+
+.fi-body {
+    background-color: var(--campe-canvas);
+    /* A faint topographic glow, like dawn over the hills. */
+    background-image:
+        radial-gradient(60rem 30rem at 100% -10%, color-mix(in oklab, var(--campe-ember) 7%, transparent), transparent 70%),
+        radial-gradient(50rem 28rem at -10% 110%, color-mix(in oklab, var(--primary-500) 7%, transparent), transparent 70%);
+    background-attachment: fixed;
+}
+
+.fi-body ::selection { background: var(--primary-700); color: #fdfbf6; }
+
+.fi-body :focus-visible { outline-color: var(--campe-ember); }
+
+/* ---------- Topbar ---------- */
+
+.fi-topbar {
+    background: color-mix(in oklab, var(--campe-canvas) 82%, transparent);
+    backdrop-filter: saturate(1.2) blur(12px);
+    box-shadow: inset 0 -1px 0 var(--campe-line);
+}
+
+.fi-topbar::after {
+    /* Thin forest → ember rule under the bar: the brand's horizon line. */
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--primary-700), var(--primary-500) 45%, var(--campe-ember));
+    opacity: .55;
+    pointer-events: none;
+}
+
+.fi-topbar-ctn { position: relative; }
+
+/* ---------- Sidebar ---------- */
+
+.fi-sidebar { background: var(--campe-paper); }
+
+@media (min-width: 1024px) {
+    .fi-sidebar,
+    .dark .fi-sidebar { background: var(--campe-paper); box-shadow: inset -1px 0 0 var(--campe-line); }
+}
+
+.fi-sidebar-nav { padding-inline: .75rem; scrollbar-width: thin; }
+
+.fi-sidebar-nav > .fi-sidebar-nav-groups { row-gap: .375rem; }
+
+.fi-sidebar-group-btn {
+    min-height: 2.5rem;
+    padding: .25rem .5rem;
+    gap: .625rem;
+    border-radius: .625rem;
+    transition: background-color .15s;
+}
+
+.fi-sidebar-group-btn:hover { background: color-mix(in oklab, var(--gray-400) 14%, transparent); }
+
+.fi-sidebar-group-btn > .fi-icon { color: var(--gray-500); }
+
+.fi-sidebar-group-label {
+    font-size: .8125rem;
+    font-weight: 600;
+    letter-spacing: .01em;
+    color: var(--gray-700);
+}
+
+.dark .fi-sidebar-group-label { color: var(--gray-300); }
+
+.fi-sidebar-group.fi-active > .fi-sidebar-group-btn > .fi-icon { color: var(--campe-ember); }
+.fi-sidebar-group.fi-active > .fi-sidebar-group-btn .fi-sidebar-group-label { color: var(--primary-800); }
+.dark .fi-sidebar-group.fi-active > .fi-sidebar-group-btn .fi-sidebar-group-label { color: var(--primary-200); }
+
+.fi-sidebar-group-items { row-gap: .125rem; }
+
+.fi-sidebar-item-btn {
+    border-radius: .625rem;
+    transition: background-color .15s, box-shadow .15s;
+}
+
+.fi-sidebar-item-btn:hover { background: color-mix(in oklab, var(--gray-400) 14%, transparent); }
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    background: var(--campe-surface);
+    box-shadow: var(--campe-shadow);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn::before {
+    /* Ember notch: the "you are here" marker. */
+    content: '';
+    position: absolute;
+    inset-block: .55rem;
+    inset-inline-start: 0;
+    width: .25rem;
+    border-radius: 0 .25rem .25rem 0;
+    background: var(--campe-ember);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-sidebar-item-label { color: var(--primary-800); font-weight: 600; }
+.dark .fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-sidebar-item-label { color: var(--primary-200); }
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-icon { color: var(--campe-ember); }
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-grouped-border-part { background: var(--campe-ember); }
+
+
+/* Sidebar footer card (filament.sidebar-footer). */
+.campe-sidebar-card {
+    display: grid;
+    gap: .625rem;
+    margin: .75rem;
+    padding: .75rem .875rem;
+    border-radius: var(--campe-radius);
+    color: #f4eee2;
+    background:
+        radial-gradient(14rem 6rem at 100% 0, color-mix(in oklab, var(--campe-ember) 35%, transparent), transparent 70%),
+        linear-gradient(160deg, var(--primary-800), var(--primary-950));
+    box-shadow: var(--campe-shadow);
+}
+
+.campe-sidebar-card small { display: block; font-size: .6875rem; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+.campe-sidebar-card strong { display: block; font-size: .875rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.campe-sidebar-card nav { display: flex; flex-wrap: wrap; gap: .375rem; }
+
+.campe-sidebar-card a {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .3rem .6rem;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+    color: inherit;
+    background: rgb(255 255 255 / .1);
+    transition: background-color .15s;
+}
+
+.campe-sidebar-card a:hover { background: rgb(255 255 255 / .2); }
+.campe-sidebar-card a svg { width: .875rem; height: .875rem; }
+
+.fi-sidebar:not(.fi-sidebar-open) .campe-sidebar-card { display: none; }
+
+/* ---------- Brand logo ---------- */
+
+.campe-logo { display: inline-flex; align-items: center; gap: .625rem; height: 100%; color: var(--primary-900); white-space: nowrap; }
+.dark .campe-logo { color: #f4eee2; }
+.campe-logo svg { height: 100%; width: auto; flex: 0 0 auto; }
+.campe-logo span { display: grid; line-height: 1.1; }
+.campe-logo b { font-size: 1.125rem; font-weight: 700; letter-spacing: -.01em; }
+.campe-logo small { font-size: .625rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--campe-ember); }
+
+/* ---------- Page header ---------- */
+
+.fi-header-heading { font-weight: 700; letter-spacing: -.015em; color: var(--gray-950); }
+.dark .fi-header-heading { color: #fbf8f2; }
+.fi-header-subheading { color: var(--gray-600); }
+.fi-breadcrumbs { font-size: .8125rem; }
+
+/* ---------- Surfaces: sections, tables, widgets, modals ---------- */
+
+.fi-section:not(.fi-section-not-contained),
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat {
+    border-radius: var(--campe-radius);
+    background-color: var(--campe-surface);
+    box-shadow: var(--campe-shadow), 0 0 0 1px var(--campe-line);
+}
+
+.fi-section-header-heading { font-weight: 650; letter-spacing: -.005em; }
+.fi-section-header > .fi-icon { color: var(--campe-ember); }
+.fi-section-header-description { color: var(--gray-500); }
+
+.fi-ta-header-cell {
+    background: color-mix(in oklab, var(--campe-paper) 70%, transparent);
+    font-size: .75rem;
+    letter-spacing: .02em;
+    color: var(--gray-600);
+}
+
+.dark .fi-ta-header-cell { background: rgb(255 255 255 / .03); color: var(--gray-400); }
+
+.fi-ta-row { transition: background-color .12s; }
+.fi-ta-row:hover { background: color-mix(in oklab, var(--primary-500) 5%, transparent); }
+
+.fi-wi-stats-overview-stat-label { color: var(--gray-600); }
+.fi-wi-stats-overview-stat-value { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+
+.fi-modal-window { border-radius: 1.125rem; }
+
+.fi-btn { border-radius: .625rem; }
+
+.fi-tabs { border-radius: .75rem; }
+
+.fi-badge { border-radius: 999px; }
+
+/* ---------- Login & simple pages ---------- */
+
+.fi-simple-layout {
+    background-color: var(--primary-950);
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320' preserveAspectRatio='none'%3E%3Cpath fill='%2316291f' d='M0 210l120-60 110 70 140-120 150 110 120-70 160 90 150-130 170 120 140-60 180 40v120H0z'/%3E%3Cpath fill='%230d1912' d='M0 260l90-30 60 20 40-50 40 50 50-20 70 30 60-60 60 60 90-20 100 30 70-50 60 50 120-30 110 20 60-40 60 40 100-20 90 30 90-30v80H0z'/%3E%3C/svg%3E"),
+        radial-gradient(40rem 22rem at 78% 12%, color-mix(in oklab, var(--campe-ember) 30%, transparent), transparent 70%),
+        radial-gradient(2px 2px at 12% 18%, #fdfbf6aa, transparent),
+        radial-gradient(1.5px 1.5px at 28% 8%, #fdfbf688, transparent),
+        radial-gradient(1.5px 1.5px at 46% 22%, #fdfbf699, transparent),
+        radial-gradient(2px 2px at 64% 6%, #fdfbf6aa, transparent),
+        radial-gradient(1.5px 1.5px at 88% 28%, #fdfbf677, transparent),
+        linear-gradient(180deg, #0d1912 0%, #1f3d2f 70%, #2f5d46 100%);
+    background-repeat: no-repeat;
+    background-position: bottom center, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0;
+    background-size: 100% 38vh, auto, auto, auto, auto, auto, auto, auto;
+}
+
+.fi-simple-main {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.25rem;
+    background: #fdfbf6;
+    box-shadow: 0 30px 80px -30px rgb(0 0 0 / .65), 0 0 0 1px rgb(255 255 255 / .06);
+}
+
+.dark .fi-simple-main { background: var(--gray-900); }
+
+.fi-simple-main::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 4px;
+    background: linear-gradient(90deg, var(--primary-700), var(--campe-ember));
+}
+
+.fi-simple-header .fi-logo { height: 2.75rem; }
+.fi-simple-header-heading { font-weight: 700; letter-spacing: -.015em; }
+
+.campe-login-note { margin-top: .25rem; text-align: center; font-size: .8125rem; color: var(--gray-500); }
+
+/* ---------- Dashboard ---------- */
+
+.campe-hero {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    overflow: hidden;
+    padding: 1.5rem 1.75rem;
+    border-radius: 1.125rem;
+    color: #f4eee2;
+    background:
+        radial-gradient(30rem 14rem at 100% 0, color-mix(in oklab, var(--campe-ember) 40%, transparent), transparent 70%),
+        linear-gradient(135deg, var(--primary-800), var(--primary-950));
+    box-shadow: var(--campe-shadow-lift);
+}
+
+.campe-hero::after {
+    /* Pine ridge silhouette. */
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 46%;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 80' preserveAspectRatio='none'%3E%3Cpath fill='%23000' fill-opacity='.18' d='M0 60l40-20 30 14 26-30 26 30 40-26 34 24 30-40 30 40 46-18 40 22 30-28 30 28 52-24 40 18 36-30 34 30 40-16 36 20v26H0z'/%3E%3C/svg%3E") bottom / 100% 100% no-repeat;
+    pointer-events: none;
+}
+
+.campe-hero > * { position: relative; z-index: 1; }
+.campe-hero small { display: block; font-size: .75rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #e9b27f; }
+.campe-hero h2 { margin-top: .25rem; font-size: clamp(1.25rem, 2.2vw, 1.75rem); font-weight: 700; line-height: 1.3; letter-spacing: -.015em; }
+.campe-hero p { margin-top: .25rem; font-size: .875rem; opacity: .8; }
+
+.campe-hero nav { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.campe-hero nav a {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 2.5rem;
+    padding: .45rem .9rem;
+    border-radius: 999px;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: #fdfbf6;
+    background: rgb(255 255 255 / .1);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14);
+    transition: background-color .15s;
+}
+
+.campe-hero nav a:hover { background: rgb(255 255 255 / .2); }
+.campe-hero nav a.campe-hero-primary { color: #16291f; background: #f4eee2; box-shadow: none; }
+.campe-hero nav a.campe-hero-primary:hover { background: #fff; }
+.campe-hero nav svg { width: 1rem; height: 1rem; }
+
+.ops-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .875rem; }
+
+.ops-card {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: .25rem;
+    min-width: 0;
+    padding: 1rem 1.125rem;
+    border-radius: var(--campe-radius);
+    background: var(--campe-surface);
+    box-shadow: var(--campe-shadow), 0 0 0 1px var(--campe-line);
+    transition: transform .15s, box-shadow .15s;
+}
+
+.ops-card:hover { transform: translateY(-2px); box-shadow: var(--campe-shadow-lift), 0 0 0 1px var(--campe-line); }
+
+.ops-card-icon {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-bottom: .375rem;
+    border-radius: .625rem;
+    color: var(--primary-700);
+    background: color-mix(in oklab, var(--primary-500) 12%, transparent);
+}
+
+.dark .ops-card-icon { color: var(--primary-300); }
+.ops-card-icon svg { width: 1.25rem; height: 1.25rem; }
+.ops-card[data-tone='ember'] .ops-card-icon { color: var(--campe-ember); background: var(--campe-ember-soft); }
+.ops-card[data-tone='alert'] .ops-card-icon { color: var(--danger-600); background: color-mix(in oklab, var(--danger-500) 12%, transparent); }
+.ops-card strong { display: block; font-size: 1.6rem; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--gray-950); overflow-wrap: anywhere; }
+.dark .ops-card strong { color: #fbf8f2; }
+.ops-card span, .ops-caption { font-size: .8125rem; color: var(--gray-600); }
+.dark .ops-card span, .dark .ops-caption { color: var(--gray-300); }
+
+.ops-chart { display: flex; align-items: end; gap: 3px; height: 6rem; overflow: hidden; margin: 1rem 0; padding-bottom: 2px; border-bottom: 1px solid var(--campe-line); }
+.ops-chart > div { display: flex; align-items: end; flex: 1; min-width: 0; height: 100%; gap: 1px; }
+.ops-chart span { width: 50%; border-radius: 3px 3px 0 0; }
+.ops-chart .ops-orders { background: var(--primary-600); }
+.ops-chart .ops-bookings { background: var(--campe-ember); }
+.ops-legend { display: inline-flex; align-items: center; gap: .35rem; }
+.ops-legend::before { content: ''; width: .625rem; height: .625rem; border-radius: 2px; background: var(--legend); }
+
+/* Reduced motion: no hover lifts. */
+@media (prefers-reduced-motion: reduce) {
+    .ops-card, .ops-card:hover { transform: none; transition: none; }
+}
+
+@media (max-width: 640px) {
+    .campe-hero { padding: 1.25rem; border-radius: var(--campe-radius); }
+    .campe-hero nav a { min-height: 2.25rem; padding: .4rem .75rem; }
+}

@@ -20,11 +20,18 @@
         }
     }
 @endphp
-<header x-data="siteHeader" class="fixed inset-x-0 top-0 z-50 transition-colors duration-300"
+{{-- Colours are server-rendered for the unscrolled state and switched by
+     `data-solid`, so the header never flashes unstyled before Alpine boots. --}}
+<header x-data="siteHeader" @class([
+        'fixed inset-x-0 top-0 z-50 transition-colors duration-300',
+        'bg-forest-900 text-ivory-50 data-[solid=true]:shadow-[0_1px_0_rgb(0_0_0/0.25)]' => $forest,
+        'bg-transparent text-ivory-50 data-[solid=true]:bg-ivory-50/95 data-[solid=true]:text-forest-950 data-[solid=true]:shadow-[0_1px_0_rgb(13_25_18/0.08)] data-[solid=true]:backdrop-blur-md' => ! $forest && $overlay,
+        'bg-ivory-50/95 text-forest-950 shadow-[0_1px_0_rgb(13_25_18/0.08)] backdrop-blur-md' => ! $forest && ! $overlay,
+    ])
     @if ($forest)
-        :class="'bg-forest-900 text-ivory-50 ' + (solid ? 'shadow-[0_1px_0_rgb(0_0_0/0.25)]' : '')"
-    @else
-        :class="(solid || menuOpen || {{ $overlay ? 'false' : 'true' }}) ? 'bg-ivory-50/95 backdrop-blur-md shadow-[0_1px_0_rgb(13_25_18/0.08)] text-forest-950' : 'bg-transparent text-ivory-50'"
+        :data-solid="solid"
+    @elseif ($overlay)
+        :data-solid="solid || menuOpen"
     @endif>
     @if (config('campe.demo_mode'))
         <x-site.demo-ribbon />

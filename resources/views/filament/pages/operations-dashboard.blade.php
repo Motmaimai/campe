@@ -27,24 +27,31 @@
         @media (max-width:520px) { .ops-drink-tags > div { grid-template-columns:minmax(0,1fr); } }
         @media (min-width:768px) { .ops-controls { grid-template-columns:minmax(0,1.65fr) repeat(2,minmax(0,1fr)); } .ops-branch-field { grid-column:auto; } .ops-dates { max-width:32rem; } }
         @media (max-width:420px) { .ops-controls, .ops-dates { grid-template-columns:minmax(0,1fr); } }
-        .ops-cards { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.75rem; }
-        .ops-card { display:block;padding:1rem;border:1px solid var(--gray-200);border-radius:.85rem;background:white;min-width:0; }
-        .dark .ops-card { background:var(--gray-900);border-color:var(--gray-700); }
-        .ops-card strong { display:block;font-size:1.45rem;line-height:1.3;font-variant-numeric:tabular-nums; }
-        .ops-card span,.ops-caption { font-size:.82rem;color:var(--gray-600); }
-        .dark .ops-card span,.dark .ops-caption { color:var(--gray-300); }
         .ops-grid { display:grid;grid-template-columns:minmax(0,1fr);gap:1rem; }
         .ops-grid > * { min-width:0; }
         .ops-list { display:grid;gap:.5rem; }
         .ops-list li { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem;border-bottom:1px solid var(--gray-200);padding:.5rem 0; }
         .dark .ops-list li { border-color:var(--gray-700); }
-        .ops-chart { display:flex;align-items:end;gap:3px;height:5rem;overflow:hidden;margin:1rem 0; }
-        .ops-chart > div { display:flex;align-items:end;flex:1;min-width:0;height:100%;gap:1px; }
-        .ops-chart span { width:50%;border-radius:2px 2px 0 0; }
-        .ops-chart .ops-orders { background:var(--primary-500); }
-        .ops-chart .ops-bookings { background:var(--info-500); }
         @media (min-width:1100px) { .ops-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     </style>
+
+    <section class="campe-hero" aria-label="Lời chào">
+        <div>
+            <small>{{ $hero['date'] }} · {{ $hero['scope'] }}</small>
+            <h2>{{ $hero['greeting'] }}, {{ $hero['name'] }}</h2>
+            <p>{{ $arriving }} khách chờ nhận phòng · {{ $departing }} khách trả phòng · {{ $ordersOpen }} đơn đồ uống đang mở hôm nay.</p>
+        </div>
+        <nav aria-label="Lối tắt vận hành">
+            <a class="campe-hero-primary" href="{{ $links['reservation'] }}"><x-filament::icon icon="heroicon-m-calendar-days" />Đặt chỗ</a>
+            <a href="{{ $links['orders'] }}"><x-filament::icon icon="heroicon-m-shopping-bag" />Đơn hàng</a>
+            @if ($hero['staff'])
+                <a href="{{ $hero['staff'] }}"><x-filament::icon icon="heroicon-m-device-tablet" />Cổng nhân viên</a>
+            @endif
+            @if ($hero['reports'])
+                <a href="{{ $hero['reports'] }}"><x-filament::icon icon="heroicon-m-chart-bar-square" />Báo cáo</a>
+            @endif
+        </nav>
+    </section>
 
     <x-filament::section heading="Điều hành Campe" icon="heroicon-o-adjustments-horizontal">
         <x-slot name="afterHeader">
@@ -88,11 +95,11 @@
     </x-filament::section>
 
     <div class="ops-cards">
-        <a class="ops-card" href="#ops-alerts"><span>Việc cần xử lý · hiện tại</span><strong>{{ $branches->sum('alerts') }}</strong></a>
-        <a class="ops-card" href="{{ $links['orders'] }}"><span>Đơn đang mở · hiện tại</span><strong>{{ $ordersOpen }}</strong></a>
-        <a class="ops-card" href="{{ $links['reservation'] }}"><span>Khách đang lưu trú</span><strong>{{ $guests }}</strong></a>
-        <a class="ops-card" href="#ops-branches"><span>Lấp đầy theo đặt chỗ hôm nay</span><strong>{{ $units ? round(100 * $occupied / $units).'%' : '—' }}</strong><span>{{ $occupied }} đêm phòng đặt / {{ $units }} chỗ có thể bán</span></a>
-        <a class="ops-card" href="#ops-finance"><span>Thực thu ròng · trong kỳ</span><strong>{{ $net->format() }}</strong></a>
+        <a class="ops-card" href="#ops-alerts" @if ($branches->sum('alerts')) data-tone="alert" @endif><span class="ops-card-icon"><x-filament::icon icon="heroicon-o-bell-alert" /></span><span>Việc cần xử lý · hiện tại</span><strong>{{ $branches->sum('alerts') }}</strong></a>
+        <a class="ops-card" href="{{ $links['orders'] }}" data-tone="ember"><span class="ops-card-icon"><x-filament::icon icon="heroicon-o-fire" /></span><span>Đơn đang mở · hiện tại</span><strong>{{ $ordersOpen }}</strong></a>
+        <a class="ops-card" href="{{ $links['reservation'] }}"><span class="ops-card-icon"><x-filament::icon icon="heroicon-o-home-modern" /></span><span>Khách đang lưu trú</span><strong>{{ $guests }}</strong></a>
+        <a class="ops-card" href="#ops-branches"><span class="ops-card-icon"><x-filament::icon icon="heroicon-o-moon" /></span><span>Lấp đầy theo đặt chỗ hôm nay</span><strong>{{ $units ? round(100 * $occupied / $units).'%' : '—' }}</strong><span>{{ $occupied }} đêm phòng đặt / {{ $units }} chỗ có thể bán</span></a>
+        <a class="ops-card" href="#ops-finance" data-tone="ember"><span class="ops-card-icon"><x-filament::icon icon="heroicon-o-banknotes" /></span><span>Thực thu ròng · trong kỳ</span><strong>{{ $net->format() }}</strong></a>
     </div>
 
     <div class="ops-grid">
@@ -140,7 +147,7 @@
 
     @if (in_array($area, ['all', 'Lưu trú', 'Đồ uống'], true))
         <x-filament::section heading="Nhịp đặt chỗ và đơn hàng" icon="heroicon-o-chart-bar">
-            <p class="ops-caption">{{ $orderStates->sum() }} đơn mới · {{ $bookingStates->sum() }} đặt chỗ mới trong kỳ. Xanh lá là đơn hàng, xanh dương là đặt chỗ.</p>
+            <p class="ops-caption">{{ $orderStates->sum() }} đơn mới · {{ $bookingStates->sum() }} đặt chỗ mới trong kỳ. <span class="ops-legend" style="--legend: var(--primary-600)">Đơn hàng</span> · <span class="ops-legend" style="--legend: var(--campe-ember)">Đặt chỗ</span></p>
             @php $max = max(1, $trend->max('orders') ?? 0, $trend->max('bookings') ?? 0); @endphp
             <div class="ops-chart" role="img" aria-label="Số đơn và đặt chỗ tạo theo ngày">
                 @foreach ($trend as $day)

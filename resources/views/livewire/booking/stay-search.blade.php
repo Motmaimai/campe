@@ -104,6 +104,13 @@
                                 @if ($result->quote)
                                     <p class="text-xs text-forest-900/60">{{ __('Tổng cho :n đêm', ['n' => $period->nights()]) }}@if ($result->unitsNeeded > 1) · {{ $result->unitsNeeded }} {{ __('chỗ') }}@endif</p>
                                     <p class="text-2xl font-bold">{{ $result->quote->total->format() }}</p>
+                                    @php($rateNames = collect($result->quote->nights)->pluck('rate')->filter()->unique())
+                                    @if ($rateNames->isNotEmpty() || $result->quote->nightCount() > 1)
+                                        {{-- Explains why the total differs from "giá từ … / đêm". --}}
+                                        <p class="text-xs text-forest-900/60">
+                                            {{ __('TB :price / đêm', ['price' => $result->quote->averageNightly()->format()]) }}@if ($rateNames->isNotEmpty()) · {{ __('gồm giá :rates', ['rates' => $rateNames->implode(', ')]) }}@endif
+                                        </p>
+                                    @endif
                                 @else
                                     <p class="text-sm text-forest-900/60">{{ __('Nhóm quá đông để đặt trực tuyến — vui lòng liên hệ điểm đến.') }}</p>
                                 @endif

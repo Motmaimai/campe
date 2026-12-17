@@ -1,0 +1,20 @@
+/*
+ * Campe admin panel theme (Filament custom theme, built by Vite).
+ * Registered with ->viteTheme() in AdminPanelProvider. Because this file is
+ * compiled by Tailwind, Tailwind classes used in app/Filament and
+ * resources/views/filament are available in admin views too.
+ */
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+/* Be Vietnam Pro: same face as the public site, built for Vietnamese diacritics. */
+@import '@fontsource/be-vietnam-pro/400.css';
+@import '@fontsource/be-vietnam-pro/500.css';
+@import '@fontsource/be-vietnam-pro/600.css';
+@import '@fontsource/be-vietnam-pro/700.css';
+
+@import './brand.css';
+@import './views.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+@source '../../../../resources/views/components/filament/**/*';
