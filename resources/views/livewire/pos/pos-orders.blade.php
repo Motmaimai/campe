@@ -26,20 +26,12 @@
                 </nav>
                 <div class="grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
                     <input wire:model.live.debounce.300ms="search" type="search" placeholder="Tìm mã đơn / SĐT"
-                           class="h-10 rounded-md border-0 bg-ivory-100 text-[15px] focus:bg-white focus:ring-2 focus:ring-forest-700/30">
-                    <input wire:model.live="date" type="date" aria-label="Ngày" class="h-10 rounded-md border-0 bg-ivory-100 text-sm focus:ring-2 focus:ring-forest-700/30">
-                    <select wire:model.live="staff" aria-label="Nhân viên" class="h-10 rounded-md border-0 bg-ivory-100 py-0 text-sm focus:ring-2 focus:ring-forest-700/30">
-                        <option value="">Mọi nhân viên</option>
-                        @foreach ($staffOptions as $id => $name)
-                            <option value="{{ $id }}">{{ $name }}</option>
-                        @endforeach
-                    </select>
-                    <select wire:model.live="channel" aria-label="Kênh" class="h-10 rounded-md border-0 bg-ivory-100 py-0 text-sm focus:ring-2 focus:ring-forest-700/30">
-                        <option value="">Mọi kênh</option>
-                        <option value="pos">Tại quầy</option>
-                        <option value="online">Trực tuyến</option>
-                        <option value="qr">Quét mã tại bàn/phòng</option>
-                    </select>
+                           class="h-10 px-3 rounded-md border-0 bg-ivory-100 text-[15px] focus:bg-white focus:ring-2 focus:ring-forest-700/30">
+                    <input wire:model.live="date" type="date" aria-label="Ngày" class="h-10 px-3 rounded-md border-0 bg-ivory-100 text-sm focus:ring-2 focus:ring-forest-700/30">
+                    <x-ui.select variant="compact" wire:model.live="staff" :value="$staff" label="Nhân viên" icon="heroicon-o-user" button-class="sm:w-48" align="right"
+                        :searchable="count($staffOptions) > 8" :options="[['value' => '', 'label' => 'Mọi nhân viên'], ...collect($staffOptions)->map(fn ($name, $id) => ['value' => $id, 'label' => $name])->values()->all()]" />
+                    <x-ui.select variant="compact" wire:model.live="channel" :value="$channel" label="Kênh" icon="heroicon-o-funnel" button-class="sm:w-48" align="right"
+                        :options="[['value' => '', 'label' => 'Mọi kênh'], ['value' => 'pos', 'label' => 'Tại quầy'], ['value' => 'online', 'label' => 'Trực tuyến'], ['value' => 'qr', 'label' => 'Quét mã tại bàn/phòng']]" />
                 </div>
             </div>
 
@@ -114,26 +106,78 @@
                             </li>
                         @endforeach
                     </ul>
-                    <button type="button" wire:click="$toggle('showRecipe')" aria-expanded="{{ $showRecipe ? 'true' : 'false' }}" class="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-forest-50 text-sm font-semibold text-forest-800 hover:bg-forest-100"><x-heroicon-o-beaker class="h-4.5 w-4.5" /> {{ $showRecipe ? 'Ẩn công thức' : 'Xem công thức' }}</button>
+                    <button type="button" wire:click="$set('showRecipe', true)" aria-haspopup="dialog"
+                        class="group mt-4 flex w-full items-center gap-3 rounded-xl bg-ember-500 px-4 py-3.5 text-left text-white shadow-(--shadow-soft) transition hover:bg-ember-600 focus-visible:ring-4 focus-visible:ring-ember-300 focus-visible:outline-none">
+                        <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/15"><x-heroicon-o-beaker class="size-6" /></span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-base font-bold">Xem công thức pha chế</span>
+                            <span class="block text-sm text-white/80">{{ $detail->items->sum('quantity') }} món · định lượng từng nguyên liệu</span>
+                        </span>
+                        <x-heroicon-m-arrows-pointing-out class="size-5 shrink-0 opacity-80 transition group-hover:scale-110" />
+                    </button>
                     @if ($showRecipe)
-                        <section aria-label="Công thức pha chế" class="mt-2 space-y-3 rounded-lg bg-ivory-50 p-3 text-sm">
-                            @foreach ($recipeDetails as $recipeItem)
-                                <div>
-                                    <strong>{{ $recipeItem['item']->quantity }} × {{ $recipeItem['item']->product_name }} · {{ $recipeItem['item']->variant_name }}</strong>
-                                    @if ($recipeItem['version'])
-                                        <p class="text-xs text-forest-900/60">Phiên bản {{ $recipeItem['version'] }}</p>
-                                        <ul class="mt-1 space-y-1">
-                                            @foreach ($recipeItem['lines'] as $line)
-                                                <li class="flex justify-between gap-2"><span>{{ $line['name'] }}@if ($line['option']) <small>· {{ $line['option'] }}</small>@endif</span><span class="text-right tabular-nums">{{ $line['net'] }} {{ $line['unit'] }} / món · {{ $line['total'] }} {{ $line['unit'] }} cho dòng này</span></li>
-                                            @endforeach
-                                        </ul>
-                                        @if (filled($recipeItem['notes']))<p class="mt-1 whitespace-pre-wrap">Ghi chú pha chế · {{ $recipeItem['notes'] }}</p>@endif
-                                    @else
-                                        <p class="text-forest-900/60">Đơn này chưa lưu công thức cho món này.</p>
-                                    @endif
+                        <div class="fixed inset-0 z-50 flex items-end justify-center bg-forest-950/60 backdrop-blur-sm sm:items-center sm:p-6"
+                            wire:click.self="$set('showRecipe', false)" x-data @keydown.escape.window="$wire.set('showRecipe', false)">
+                            <div class="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-ivory-50 shadow-(--shadow-lift) sm:rounded-2xl"
+                                role="dialog" aria-modal="true" aria-labelledby="recipe-title" x-init="$nextTick(() => $refs.closeRecipe.focus())">
+                                <div class="flex items-center justify-between gap-4 bg-forest-900 px-5 py-4 text-ivory-50 sm:px-6">
+                                    <div class="flex items-center gap-3">
+                                        <span class="flex size-11 items-center justify-center rounded-xl bg-ember-500"><x-heroicon-o-beaker class="size-6" /></span>
+                                        <div>
+                                            <h3 id="recipe-title" class="text-xl font-bold">Công thức pha chế</h3>
+                                            <p class="text-sm text-ivory-100/75">Đơn {{ $detail->code }} · {{ $detail->type->getLabel() }}{{ $detail->delivery_location ? ' · '.$detail->delivery_location : '' }}</p>
+                                        </div>
+                                    </div>
+                                    <button type="button" x-ref="closeRecipe" wire:click="$set('showRecipe', false)" class="flex size-11 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-ember-300 focus-visible:outline-none" aria-label="Đóng công thức"><x-heroicon-o-x-mark class="size-6" /></button>
                                 </div>
-                            @endforeach
-                        </section>
+                                <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+                                    @forelse ($recipeDetails as $recipeItem)
+                                        <section class="overflow-hidden rounded-xl border border-forest-900/10 bg-white">
+                                            <header class="flex items-center gap-3 border-b border-forest-900/8 px-4 py-3 sm:px-5">
+                                                <span class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-forest-900 text-lg font-bold tabular-nums text-ivory-50">{{ $recipeItem['item']->quantity }}×</span>
+                                                <div class="min-w-0 flex-1">
+                                                    <h4 class="text-lg leading-snug font-bold text-forest-950">{{ $recipeItem['item']->product_name }}@if ($recipeItem['item']->variant_name) <span class="font-semibold text-ember-600">· {{ $recipeItem['item']->variant_name }}</span>@endif</h4>
+                                                    @if ($recipeItem['item']->modifiers->isNotEmpty())<p class="text-sm text-forest-900/70">{{ $recipeItem['item']->modifiers->pluck('option_name')->join(' · ') }}</p>@endif
+                                                </div>
+                                                @if ($recipeItem['version'])<span class="shrink-0 rounded-full bg-forest-50 px-2.5 py-1 text-xs font-semibold text-forest-800">Phiên bản {{ $recipeItem['version'] }}</span>@endif
+                                            </header>
+                                            @if ($recipeItem['item']->note)
+                                                <p class="flex items-start gap-2 border-b border-ember-500/20 bg-ember-500/8 px-4 py-2.5 text-base font-semibold text-ember-700 sm:px-5"><x-heroicon-m-chat-bubble-left-ellipsis class="mt-0.5 size-5 shrink-0" /> “{{ $recipeItem['item']->note }}”</p>
+                                            @endif
+                                            @if ($recipeItem['version'])
+                                                <table class="w-full text-base">
+                                                    <thead class="bg-forest-50/60 text-left text-xs font-semibold tracking-wide text-forest-900/55 uppercase">
+                                                        <tr><th class="px-4 py-2 sm:px-5">Nguyên liệu</th><th class="px-3 py-2 text-right">Mỗi món</th><th class="px-4 py-2 text-right sm:px-5">Tổng cần dùng</th></tr>
+                                                    </thead>
+                                                    <tbody class="divide-y divide-forest-900/6">
+                                                        @foreach ($recipeItem['lines'] as $line)
+                                                            <tr>
+                                                                <td class="px-4 py-3 font-semibold text-forest-950 sm:px-5">{{ $line['name'] }}@if ($line['option']) <span class="text-sm font-normal text-forest-900/60">· {{ $line['option'] }}</span>@endif</td>
+                                                                <td class="px-3 py-3 text-right tabular-nums text-forest-900/70">{{ $line['net'] }} {{ $line['unit'] }}</td>
+                                                                <td class="px-4 py-3 text-right text-lg font-bold tabular-nums text-forest-950 sm:px-5">{{ $line['total'] }} <span class="text-sm font-semibold text-forest-900/60">{{ $line['unit'] }}</span></td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                                @if (filled($recipeItem['notes']))
+                                                    <div class="border-t border-forest-900/8 bg-ivory-100/60 px-4 py-3 sm:px-5">
+                                                        <p class="text-xs font-semibold tracking-wide text-forest-900/55 uppercase">Cách pha</p>
+                                                        <p class="mt-1 text-base leading-relaxed whitespace-pre-wrap text-forest-950">{{ $recipeItem['notes'] }}</p>
+                                                    </div>
+                                                @endif
+                                            @else
+                                                <p class="flex items-center gap-2 px-4 py-4 text-base text-forest-900/60 sm:px-5"><x-heroicon-o-exclamation-triangle class="size-5 text-ember-500" /> Đơn này chưa lưu công thức cho món này.</p>
+                                            @endif
+                                        </section>
+                                    @empty
+                                        <p class="py-10 text-center text-forest-900/60">Đơn này chưa có món nào.</p>
+                                    @endforelse
+                                </div>
+                                <div class="flex gap-3 border-t border-forest-900/8 bg-white px-4 py-3 sm:px-6">
+                                    <button type="button" wire:click="$set('showRecipe', false)" class="btn btn-primary h-12 flex-1 text-base">Đã xem, đóng lại</button>
+                                </div>
+                            </div>
+                        </div>
                     @endif
                     <dl class="mt-3 space-y-1 text-sm">
                         <div class="flex justify-between"><dt class="text-forest-900/60">Tạm tính</dt><dd class="tabular-nums">{{ format_money($detail->subtotal) }}</dd></div>
@@ -211,8 +255,16 @@
                     @if ($canCancel && (! $isPaid || $canCancelPaid))
                         <details class="group">
                             <summary class="cursor-pointer list-none py-1 text-center text-sm font-medium text-red-700">Hủy đơn{{ $isPaid ? ' & hoàn tiền' : '' }}</summary>
+                            @if ($cancelAsksPrepared)
+                                <fieldset class="mt-2 grid gap-1 rounded-md bg-red-50 px-3 py-2 text-sm text-forest-900">
+                                    <legend class="sr-only">Đồ đã pha chưa?</legend>
+                                    <p class="font-semibold">Đồ đã pha chưa?</p>
+                                    <label class="flex items-center gap-2"><input type="radio" wire:model="cancelPrepared" value="yes"> Đã pha, phải đổ bỏ (ghi hao hụt)</label>
+                                    <label class="flex items-center gap-2"><input type="radio" wire:model="cancelPrepared" value="no"> Chưa dùng nguyên liệu (hoàn lại kho)</label>
+                                </fieldset>
+                            @endif
                             <div class="mt-2 flex gap-2">
-                                <input wire:model="cancelReason" maxlength="255" placeholder="Lý do hủy (bắt buộc)" class="h-10 min-w-0 flex-1 rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/15 focus:ring-2 focus:ring-red-600/40">
+                                <input wire:model="cancelReason" maxlength="255" placeholder="Lý do hủy (bắt buộc)" class="h-10 px-3 min-w-0 flex-1 rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/15 focus:ring-2 focus:ring-red-600/40">
                                 <button type="button" wire:click="cancel" wire:confirm="Xác nhận hủy đơn này?" wire:loading.attr="disabled" class="h-10 rounded-md bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-50">Hủy đơn</button>
                             </div>
                             @error('cancelReason')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror

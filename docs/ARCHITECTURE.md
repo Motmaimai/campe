@@ -24,10 +24,11 @@
 - **MapLibre over Mapbox GL JS.** Mapbox GL JS v2+ is proprietary and needs
   a token billed per map load. MapLibre is open source and works with any
   vector/raster style. The tile source is configuration
-  (`CAMPE_MAP_STYLE_URL`, `CAMPE_MAP_TILE_URL`). The development default uses
-  OpenStreetMap raster tiles, whose usage policy forbids heavy production
-  traffic — **production must point at a commercial or self-hosted tile
-  service** (MapTiler, Stadia, Protomaps PMTiles, …).
+  (`CAMPE_MAP_STYLE_URL`, `CAMPE_MAP_TILE_URL`). The default is the
+  OpenFreeMap "liberty" vector style (free, keyless, OpenMapTiles schema),
+  whose labels are rewritten to Vietnamese and which names the Hoàng Sa and
+  Trường Sa archipelagos as Vietnamese — see `docs/MAPS.md`. The raster
+  fallback (OpenStreetMap tiles, development only) cannot be relabelled.
 - **No React.** The rest of the UI is server-rendered Blade/Livewire; adding
   a React runtime just for the scene would duplicate the frontend
   architecture. The scene is a self-contained ES module mounted by Alpine.
@@ -67,8 +68,8 @@ app/
   Models/
   Policies/                   One policy per aggregate root
   Services/
-    Audit/  Branch/  Experience/  Menu/  Order/  Payment/  Payment/Gateways/
-    Reporting/  Reservation/  Review/  Staff/
+    Audit/  Branch/  Content/  Experience/  Menu/  Order/  Payment/  Payment/Gateways/
+    Promotion/  Reporting/  Reservation/  Review/  Staff/
   Http/Controllers/           Thin controllers (public pages, auth, webhooks)
   Http/Requests/              Form requests
   Livewire/                   Interactive public components
@@ -98,10 +99,15 @@ resources/
 | Payments (cont.) | Gateway settings live in `payment_settings` (encrypted; default + per-branch VietQR accounts), merged over `config/campe.php` by `PaymentGatewayManager`. Every amount collected is its own `payments` row (`purpose` initial / balance / desk) with a dynamic VietQR. |
 | Stay folio | `FolioService` derives what a stay owes (room + orders charged to the stay + `stay_charges` − discounts − captured payments). Check-out requires a settled folio. Invoices (`invoices`) are immutable snapshots re-issued when figures change; PDFs via dompdf. |
 | Staff portal | `/staff` (routes/staff.php, middleware `staff`): Livewire screens over `StaffOperationsService` (read models), `ReservationService`, `HandoverService`, `IncidentService`; the existing POS (`PosTerminal`/`PosOrders`) lives at `/staff/pos`, `/staff/orders`. Filament `/admin` is management only. See `docs/STAFF_PORTAL.md`. |
+| Staff KPI & commissions | `KpiService` scores a staff member's month from database facts (attendance, stays handled, POS sales, referrals, reviews) + the manager rating and freezes it when finalized; `ReferralService` owns referral links and one commission per booking (auto-rejected on cancel/expiry/no-show via `SyncReferralCommission`). Staff see `/staff/performance`; managers use Filament `StaffKpi` and `CommissionResource`. See `docs/STAFF_PERFORMANCE.md`. |
 | Homepage | `HomeController` → `HomepageService::resolve()` (mode resolver over `HomepageSettingsService` config + cached public branch ids) → `public.home-single` / `public.home` / `public.home-empty`. The single-branch homepage embeds the same `StaySearch` booking engine as `/branches/{slug}/rooms`. See `docs/HOMEPAGE.md`. |
 | Booking rules | `BookingPolicyService` resolves branch overrides and global locks and owns both validation and versioned audit writes. Availability and booking validate the effective rules, and `ReservationService` snapshots the rules, nightly quote and server-computed deposit. Staff uses the snapshot for scheduled check-in and check-out. |
 | Destinations | `DestinationController` → `DestinationService::resolve()` using independent `DestinationSettingsService` config. The index supports Auto, Single, Multi and Empty. Single uses `StaySearch`. Province routes retain the province explorer. |
+| Ingredient stock | `FoodInventory` owns recipes (BOM per size, add/replace toppings), receipts, waste, stocktakes and the branch `StockControlMode` (off / track — deduct but allow negative / enforce — block sale). `OrderService` calls `reserve()` at order creation and `transition()` on every status change in the same transaction: holds on create, issue at Preparing (or later), release or waste/return on cancel. Reads via `InventoryOverview`, `UsageReconciliation` (shrinkage from stocktakes), `InventoryHistory`. See `docs/inventory/12-AUTO-DEDUCTION.md`. |
 | Counter sales (POS) | `PosOrderService` orchestrates existing services (pricing, `OrderService`, `PaymentService`, `RefundService`); the cart lives in the browser and the server reprices at checkout. Menu cached per branch via `PosMenuService` with model-event invalidation. See `docs/POS.md`. |
+| Promotions | `PromotionService` is the single discount engine for stays, online orders and POS: automatic promotions and typed codes (% with cap or fixed), branch/global scope, channel and item targets, min subtotal, window, total and per-customer limits, stacking. `apply()` locks the promotion rows by primary key inside the sale's transaction and `record()` writes `promotion_redemptions` + `used_count`; cancellation releases the use. Admin via `PromotionManager` / Filament `PromotionResource`. See `docs/PROMOTIONS.md`. |
+| Google sign-in | Customers only: `SocialLoginController` drives Socialite (`state` check, cancel/error messages) and hands a `SocialIdentity` to `SocialLoginService`, which signs in by link, links by verified email or creates a customer, refuses staff/admin, and audits. See `docs/SOCIAL_LOGIN.md`. |
+| Articles | `/tin-tuc` news & guides: Filament `Builder` blocks saved through `ArticleService`, rendered by `ArticleRenderer` (TOC, reading time, JSON-LD Article/FAQ, sitemap). Draft/scheduled/published/archived; scheduled goes live when `published_at` passes. See `docs/ARTICLES.md`. |
 | Notifications | Services dispatch `ActivityOccurred` (after commit). Listeners create `email_logs` / `telegram_messages` rows with unique dedupe keys and queue `SendTemplatedEmail` / `SendTelegramMessage` (retry with back-off; admin retry). Email content comes from editable `email_templates` (data-only rendering). |
 | Queues | Email and Telegram deliveries are queued. Default connection `database`; run a worker in production. |
 | Scheduler | `reservations:expire-holds` and `orders:expire-unpaid` run every minute; `campe:stay-reminders` hourly 7:00–20:00. Availability queries also ignore expired holds, so correctness does not depend on the scheduler. |

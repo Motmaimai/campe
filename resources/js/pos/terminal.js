@@ -49,6 +49,9 @@ export function registerPos(Alpine) {
         tendered: '',
         discount: '',
         discountReason: '',
+        promoInput: '',      // what the cashier typed
+        promoCode: '',       // code sent to the server (applied)
+        promo: { discount: 0, labels: [], error: '', busy: false, fresh: true },
         customerName: '',
         customerPhone: '',
         notes: '',
@@ -75,6 +78,12 @@ export function registerPos(Alpine) {
             this.$watch('query', (q) => { clearTimeout(t); t = setTimeout(() => (this.search = q.trim().toLowerCase()), 150); });
             this.$watch('method', (m) => { if (m === 'charge_to_stay' && this.stays === null) this.loadStays(); });
             this.$watch('paper', (p) => store.set('campe-pos-paper', p));
+            // Automatic promotions and the typed code follow the cart; the server re-checks at checkout.
+            let pt;
+            const stale = () => { this.promo.fresh = false; clearTimeout(pt); pt = setTimeout(() => this.refreshPromo(), 350); };
+            this.$watch('lines', stale);
+            this.$watch('customerPhone', stale);
+            this.$watch('stayId', stale);
             window.addEventListener('keydown', (e) => {
                 if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') { e.preventDefault(); this.$refs.search?.focus(); }
                 if (e.key === 'Escape') { this.modal = null; }
@@ -151,13 +160,14 @@ export function registerPos(Alpine) {
         remove(l) { this.lines = this.lines.filter((x) => x !== l); },
         clearCart() {
             this.lines = []; this.tendered = ''; this.discount = ''; this.discountReason = ''; this.location = '';
+            this.promoInput = ''; this.promoCode = ''; this.promo = { discount: 0, labels: [], error: '', busy: false, fresh: true };
             this.customerName = ''; this.customerPhone = ''; this.notes = ''; this.stayId = null; this.error = '';
             this.method = 'cash'; this.key = newKey(); this.stopPoll(); this.result = null; this.proofName = '';
         },
         get count() { return this.lines.reduce((s, l) => s + l.quantity, 0); },
         get subtotal() { return this.lines.reduce((s, l) => s + l.unit * l.quantity, 0); },
         get discountValue() { const d = parseInt(String(this.discount).replace(/\D/g, ''), 10) || 0; return this.canDiscount ? Math.min(d, this.subtotal) : 0; },
-        get total() { return Math.max(0, this.subtotal - this.discountValue); },
+        get total() { return Math.max(0, this.subtotal - this.promo.discount - this.discountValue); },
         get tenderedValue() { return parseInt(String(this.tendered).replace(/\D/g, ''), 10) || 0; },
         get change() { return this.tenderedValue - this.total; },
         get quickCash() {
@@ -173,11 +183,42 @@ export function registerPos(Alpine) {
             if (this.method === 'cash' && this.tenderedValue < this.total) return 'Nhập số tiền khách đưa';
             if (this.method === 'charge_to_stay' && !this.stayId) return 'Chọn khách đang lưu trú';
             if (this.discountValue > 0 && !this.discountReason.trim()) return 'Nhập lý do giảm giá';
+            if (this.promo.busy || !this.promo.fresh) return 'Đang tính khuyến mãi…';
             return '';
         },
 
         // ---------- server ----------
         async loadStays() { this.stays = await this.$wire.stays(); },
+        payloadLines() {
+            return this.lines.filter((l) => !l.problem).map((l) => ({ product_id: l.product_id, variant_id: l.variant_id, option_ids: l.option_ids, quantity: l.quantity, note: l.note }));
+        },
+        async previewPromo(code) {
+            return this.$wire.previewPromotion(this.payloadLines(), code || null, this.customerPhone || null, this.method === 'charge_to_stay' ? this.stayId : null);
+        },
+        async refreshPromo() {
+            if (!this.lines.length) { this.promo = { discount: 0, labels: [], error: '', busy: false, fresh: true }; return; }
+            this.promo.busy = true;
+            try {
+                let res = await this.previewPromo(this.promoCode);
+                let error = res.ok ? '' : (res.error ?? '');
+                if (!res.ok && this.promoCode) {
+                    // The code doesn't apply (any more): drop it, keep the reason, still show automatic promotions.
+                    this.promoCode = '';
+                    res = await this.previewPromo(null);
+                }
+                this.promo = { discount: res.discount ?? 0, labels: res.labels ?? [], error, busy: false, fresh: true };
+            } catch (e) {
+                this.promo = { discount: 0, labels: [], error: 'Không kiểm tra được khuyến mãi. Thử lại.', busy: false, fresh: true };
+            }
+        },
+        async applyPromo() {
+            const code = this.promoInput.trim().toUpperCase();
+            if (!code || !this.lines.length) return;
+            this.promoCode = code;
+            this.promo.fresh = false;
+            await this.refreshPromo();
+        },
+        removePromo() { this.promoInput = ''; this.promoCode = ''; this.promo.fresh = false; this.refreshPromo(); },
         async refreshMenu() {
             this.menuLoading = true;
             try { this.applyCatalog(await this.$wire.refreshMenu()); } finally { this.menuLoading = false; }
@@ -201,11 +242,13 @@ export function registerPos(Alpine) {
                         key: this.key, type: this.type, method: this.method, expected_subtotal: this.subtotal,
                         location: this.location, customer_name: this.customerName, customer_phone: this.customerPhone, notes: this.notes,
                         discount: this.discountValue, discount_reason: this.discountReason, tendered: this.tenderedValue, reservation_id: this.stayId,
+                        promo_code: this.promoCode || null, promo_discount: this.promo.discount,
                     },
                 );
                 if (!res.ok) {
                     this.error = res.error;
                     if (res.catalog) this.applyCatalog(res.catalog);
+                    this.refreshPromo();
                     return;
                 }
                 this.result = res.order;

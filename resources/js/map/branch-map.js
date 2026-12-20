@@ -2,16 +2,15 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // MapLibre locates its worker next to its own module; once bundled we must point it at the emitted chunk.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { vietnameseStyle } from './vietnamese.js';
 
 maplibregl.setWorkerUrl(workerUrl);
 
 /**
- * Builds the map style: a vector style URL when configured, otherwise a raster
- * tile source (development default: OpenStreetMap — not for production traffic).
+ * Raster fallback, used only when no vector style URL is configured. Raster tiles
+ * have their labels baked in, so they cannot be shown in Vietnamese (docs/MAPS.md).
  */
-function styleFor({ styleUrl, tileUrl, attribution }) {
-    if (styleUrl) return styleUrl;
-
+function rasterStyle({ tileUrl, attribution }) {
     return {
         version: 8,
         sources: {
@@ -35,7 +34,6 @@ export function mountMap(el, config) {
 
     const map = new maplibregl.Map({
         container: el,
-        style: styleFor(config),
         center,
         zoom: markers.length === 1 ? (config.zoom ?? 11) : 5,
         interactive: config.interactive !== false,
@@ -50,6 +48,13 @@ export function mountMap(el, config) {
         },
         attributionControl: { compact: true },
     });
+
+    // Vector styles are rewritten for Vietnamese labels and the Hoàng Sa / Trường Sa names.
+    if (config.styleUrl) {
+        map.setStyle(config.styleUrl, { transformStyle: (_previous, next) => vietnameseStyle(next) });
+    } else {
+        map.setStyle(rasterStyle(config));
+    }
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 

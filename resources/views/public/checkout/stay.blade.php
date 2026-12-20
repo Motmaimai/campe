@@ -1,4 +1,4 @@
-<x-layouts.app :title="__('Xác nhận đặt chỗ')" :noindex="true" header-variant="forest">
+<x-layouts.app :title="__('Xác nhận đặt chỗ')" :noindex="true" header-variant="forest" :bottom-nav="false">
     <x-checkout.header :title="__('Xác nhận & thanh toán')"
                        :crumbs="[$branch->name => route('branches.show', $branch), __('Chọn chỗ') => route('branches.rooms', $branch)]"
                        :steps="[__('Chọn chỗ'), __('Thông tin & thanh toán'), __('Hoàn tất')]" :current="2" />

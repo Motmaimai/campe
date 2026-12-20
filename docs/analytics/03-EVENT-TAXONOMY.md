@@ -2,7 +2,7 @@
 
 | Sự kiện hoặc nguồn | Điểm ghi nhận | Định nghĩa |
 |---|---|---|
-| page_view | Module công khai, sau consent | Một lần tải trang trong allowlist |
+| page_view | Module công khai, mặc định (trừ khi khách đã tắt) | Một lần tải trang trong allowlist |
 | booking_started | Đường dẫn checkout lưu trú | Mở trang đặt chỗ |
 | booking_submitted | Submit form checkout | Thử gửi từ trình duyệt, kể cả khi validate thất bại |
 | availability_search | Submit form tìm phòng | Chỉ ghi khi trang suy được chi nhánh |

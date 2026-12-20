@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\Public\AnalyticsController;
+use App\Http\Controllers\Public\ArticleController;
 use App\Http\Controllers\Public\BranchController;
 use App\Http\Controllers\Public\DestinationController;
 use App\Http\Controllers\Public\HomeController;
+use App\Http\Controllers\Public\ReferralController;
 use App\Http\Controllers\Public\SearchController;
 use App\Http\Controllers\Public\SitemapController;
 use Illuminate\Support\Facades\Route;
@@ -22,9 +24,15 @@ Route::get('/co-so/{branch:slug}', [BranchController::class, 'show'])->name('bra
 Route::get('/co-so/{branch:slug}/trai-nghiem', [BranchController::class, 'experience'])->name('branches.experience');
 Route::get('/co-so/{branch:slug}/luu-tru/{stay}', [BranchController::class, 'accommodation'])->name('branches.accommodation');
 Route::view('/chinh-sach', 'public.policies')->name('policies');
+Route::get('/tin-tuc', [ArticleController::class, 'index'])->name('articles.index');
+Route::get('/tin-tuc/chuyen-muc/{category:slug}', [ArticleController::class, 'category'])->name('articles.category');
+Route::get('/tin-tuc/the/{tag}', [ArticleController::class, 'tag'])->where('tag', '[a-z0-9-]{1,60}')->name('articles.tag');
+Route::get('/tin-tuc/{article:slug}', [ArticleController::class, 'show'])->name('articles.show');
+Route::get('/gioi-thieu/{code}', ReferralController::class)->where('code', '[A-Za-z0-9]{4,16}')
+    ->middleware('throttle:60,1')->name('referral.visit');
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('/sitemaps/{group}/{page}.xml', [SitemapController::class, 'segment'])
-    ->whereIn('group', ['pages', 'branches', 'stays'])->whereNumber('page')->name('sitemap.segment');
+    ->whereIn('group', ['pages', 'branches', 'stays', 'articles'])->whereNumber('page')->name('sitemap.segment');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 
 Route::post('/website-analytics/events', [AnalyticsController::class, 'events'])

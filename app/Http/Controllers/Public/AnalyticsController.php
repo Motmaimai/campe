@@ -21,7 +21,6 @@ final class AnalyticsController extends Controller
         } else {
             $tracking->withdraw($request->session());
         }
-        $request->session()->put('analytics.consent_prompt_until', now()->addHour()->timestamp);
 
         return response()->noContent();
     }
@@ -30,7 +29,7 @@ final class AnalyticsController extends Controller
     {
         abort_unless(config('campe.analytics.enabled'), 404);
         abort_if(strlen($request->getContent()) > 8192, 413);
-        if (! $request->session()->get('analytics.consent')
+        if (! WebsiteTracking::allowed($request->session())
             || preg_match('/bot|crawler|spider|headless/i', (string) $request->userAgent())) {
             return response()->noContent();
         }

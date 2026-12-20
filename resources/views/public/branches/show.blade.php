@@ -29,11 +29,12 @@
     $minDate = $branch->today()->toDateString();
     $checkInTime = $bookingRules['check_in_time'];
     $checkOutTime = $bookingRules['check_out_time'];
+    $hasMap = $branch->latitude !== null;
     $sections = array_filter([
         'overview' => __('Tổng quan'),
         'stays' => $stays->isNotEmpty() ? __('Chỗ nghỉ & giá') : null,
         'menu' => __('Thực đơn'),
-        'facilities' => __('Tiện ích'),
+        'facilities' => $branch->amenities->isNotEmpty() ? __('Tiện ích') : null,
         'location' => __('Vị trí & giờ mở cửa'),
         'policies' => __('Chính sách'),
         'reviews' => $branch->publishedReviews->isNotEmpty() ? __('Đánh giá') : null,
@@ -62,7 +63,7 @@
         </div>
 
         {{-- Mobile order: title → booking panel → facts. Desktop: title + facts left, panel right. --}}
-        <div class="container-campe grid gap-x-10 gap-y-6 pt-28 pb-12 lg:min-h-[44rem] lg:grid-cols-12 lg:grid-rows-[1fr_auto] lg:pt-40 lg:pb-14">
+        <div class="container-campe grid gap-x-10 gap-y-5 pt-24 pb-8 sm:pt-28 sm:pb-10 lg:min-h-[38rem] lg:grid-cols-12 lg:grid-rows-[1fr_auto] lg:gap-y-6 lg:pt-32 lg:pb-12">
             <div class="min-w-0 lg:col-span-7 lg:row-start-1 lg:self-end">
                 <nav aria-label="{{ __('Đường dẫn') }}" class="hidden text-sm text-ivory-100/70 sm:block">
                     <ol class="flex flex-wrap gap-2">
@@ -98,7 +99,7 @@
                     <p class="mt-6 inline-flex items-center gap-2 rounded-full bg-ivory-50 px-4 py-2 text-sm font-semibold text-earth-700"><x-heroicon-m-exclamation-triangle class="h-4 w-4" /> {{ __('Tạm thời đóng cửa — tạm ngưng nhận đặt chỗ và đặt món.') }}</p>
                 @endif
 
-                <div class="mt-6 flex flex-wrap gap-3 lg:mt-8">
+                <div class="mt-5 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap lg:mt-6">
                     @if ($hasScene)
                         <a href="{{ route('branches.experience', $branch) }}" class="btn btn-secondary !border-ivory-50/30 !bg-ivory-50/10 !text-ivory-50 hover:!bg-ivory-50/20"><x-heroicon-m-cube class="h-5 w-5" /> {{ __('Khám phá 3D') }}</a>
                     @endif
@@ -110,7 +111,7 @@
 
             {{-- Booking panel --}}
             <div class="min-w-0 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:self-end">
-                <div id="dat-cho" class="scroll-mt-28 rounded-2xl border-[3px] border-ember-400 bg-white p-5 text-forest-950 shadow-(--shadow-lift) sm:p-6">
+                <div id="dat-cho" class="scroll-mt-28 rounded-2xl border-2 border-ember-400 bg-white p-5 text-forest-950 shadow-(--shadow-lift) sm:p-6">
                     @if ($bookable)
                         <div class="flex items-start justify-between gap-4">
                             <div>
@@ -120,12 +121,12 @@
                             </div>
                             <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-forest-50 text-forest-700"><x-icon.camp name="glamping_tent" class="h-7 w-7" /></span>
                         </div>
-                        <form action="{{ route('branches.rooms', $branch) }}" method="GET" class="mt-5 grid gap-3">
+                        <form action="{{ route('branches.rooms', $branch) }}" method="GET" class="mt-4 grid gap-3">
                             <x-ui.date-range in-name="check_in" out-name="check_out" :min="$minDate" align="right" :label="__('Ngày nhận – trả chỗ')" :placeholder="__('Chọn ngày nhận và trả')" />
                             <x-ui.guest-picker name="guests" :value="2" :label="__('Số khách')" />
                             <button type="submit" class="btn btn-accent btn-lg mt-1 w-full"><x-heroicon-m-magnifying-glass class="h-5 w-5" /> {{ __('Xem chỗ trống & giá') }}</button>
                         </form>
-                        <ul class="mt-5 grid gap-2 border-t border-forest-900/10 pt-4 text-sm text-forest-900/75">
+                        <ul class="mt-4 grid gap-2 border-t border-forest-900/10 pt-4 text-sm text-forest-900/75">
                             <li class="flex gap-2"><x-heroicon-m-check-circle class="h-5 w-5 shrink-0 text-forest-600" /> {{ __('Miễn phí hủy trước giờ nhận chỗ :hours tiếng', ['hours' => $branch->free_cancellation_hours]) }}</li>
                             <li class="flex gap-2"><x-heroicon-m-home-modern class="h-5 w-5 shrink-0 text-forest-600" /> {{ __(':count loại chỗ nghỉ: :names', ['count' => $stays->count(), 'names' => $stays->pluck('name')->join(', ')]) }}</li>
                             @if ($branch->phone)
@@ -154,9 +155,9 @@
     {{-- ================= Section navigation with a persistent booking action ================= --}}
     <nav aria-label="{{ __('Trên trang này') }}" class="sticky top-(--site-header-h) z-30 border-b border-forest-900/10 bg-ivory-50/95 backdrop-blur">
         <div class="container-campe flex items-center gap-4">
-            <ul class="flex min-w-0 flex-1 gap-1 overflow-x-auto py-2 text-sm font-medium [scrollbar-width:none]">
+            <ul class="-mx-3 flex min-w-0 flex-1 gap-0.5 overflow-x-auto py-1.5 text-sm font-medium [scrollbar-width:none] sm:mx-0 sm:gap-1 sm:py-2">
                 @foreach ($sections as $anchor => $label)
-                    <li><a href="#{{ $anchor }}" class="block rounded-full px-4 py-2 whitespace-nowrap hover:bg-forest-900/5">{{ $label }}</a></li>
+                    <li><a href="#{{ $anchor }}" class="block rounded-full px-3 py-2 whitespace-nowrap hover:bg-forest-900/5 sm:px-4">{{ $label }}</a></li>
                 @endforeach
             </ul>
             @if ($bookable)
@@ -169,19 +170,19 @@
     </nav>
 
     {{-- ================= Overview ================= --}}
-    <section id="overview" class="container-campe scroll-mt-32 py-16">
-        <div class="grid gap-12 lg:grid-cols-12">
+    <section id="overview" class="container-campe scroll-mt-32 py-12 lg:py-16">
+        <div class="grid gap-8 lg:grid-cols-12 lg:gap-12">
             <div class="min-w-0 lg:col-span-7">
                 <p class="eyebrow">{{ __('Về điểm đến') }}</p>
                 <h2 class="mt-3 text-display-md">{{ __('Chào mừng đến :name', ['name' => $branch->name]) }}</h2>
-                <div class="prose-campe mt-6 text-lg">
+                <div class="prose-campe mt-4 sm:mt-5 sm:text-lg">
                     @foreach (preg_split('/\n\s*\n/', (string) $branch->description) as $paragraph)
                         @if (trim($paragraph) !== '')<p>{{ $paragraph }}</p>@endif
                     @endforeach
                 </div>
             </div>
-            <aside class="min-w-0 lg:col-span-5">
-                <dl class="card grid gap-5 p-6 text-sm">
+            <aside class="min-w-0 lg:col-span-5 lg:pt-2">
+                <dl class="card grid gap-4 p-5 text-sm sm:grid-cols-2 sm:p-6 lg:grid-cols-1">
                     <div class="flex gap-3"><x-heroicon-o-map-pin class="h-5 w-5 shrink-0 text-ember-500" /><div><dt class="font-semibold">{{ __('Địa chỉ') }}</dt><dd class="text-forest-900/75">{{ $branch->address }}@if ($branch->ward), {{ $branch->ward }}@endif, {{ $branch->province->name }}</dd></div></div>
                     <div class="flex gap-3"><x-heroicon-o-clock class="h-5 w-5 shrink-0 text-ember-500" /><div><dt class="font-semibold">{{ __('Mở cửa hôm nay') }}</dt><dd class="text-forest-900/75">{{ $today?->summary() ?? __('Xem giờ mở cửa trong tuần') }}</dd></div></div>
                     @if ($stays->isNotEmpty())
@@ -197,84 +198,86 @@
                 </dl>
             </aside>
         </div>
-        <x-branch.gallery :images="$branch->images" class="mt-14" />
+        <x-branch.gallery :images="$branch->images" class="mt-10 lg:mt-12" />
     </section>
 
     <x-branch.stays :branch="$branch" :stays="$stays" :bookable="$bookable" :mood="$mood" />
     <x-branch.menu :branch="$branch" :menu="$menu" />
 
-    {{-- Facilities --}}
-    <section id="facilities" class="scroll-mt-32 border-y border-forest-900/10 bg-white py-16">
-        <div class="container-campe grid gap-10 lg:grid-cols-12">
-            <x-section-heading class="lg:col-span-4" eyebrow="Tại chỗ" title="Tiện ích" />
-            @if ($branch->amenities->isEmpty())
-                <p class="text-forest-900/70 lg:col-span-8">Tiện ích của điểm đến này chưa được cập nhật. Vui lòng liên hệ chi nhánh để biết thêm chi tiết.</p>
-            @else
-                <ul class="grid gap-4 sm:grid-cols-2 lg:col-span-8 lg:grid-cols-3">
+    {{-- Facilities: hidden (with its nav link) until the branch lists some. --}}
+    @if ($branch->amenities->isNotEmpty())
+    <section id="facilities" class="scroll-mt-32 border-y border-forest-900/10 bg-white py-12 lg:py-16">
+        <div class="container-campe grid gap-6 lg:grid-cols-12 lg:gap-10">
+            <x-section-heading class="lg:col-span-4" :eyebrow="__('Tại chỗ')" :title="__('Tiện ích')" />
+                <ul class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:col-span-8 lg:self-end">
                     @foreach ($branch->amenities as $amenity)
-                        <li class="flex items-center gap-3 text-sm">
-                            <span class="flex h-9 w-9 items-center justify-center rounded-full bg-forest-50 text-forest-700">
+                        <li class="flex min-w-0 items-center gap-3 text-sm">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest-50 text-forest-700">
                                 @if ($amenity->icon && \Illuminate\Support\Str::startsWith($amenity->icon, 'heroicon-'))
                                     <x-dynamic-component :component="$amenity->icon" class="h-4.5 w-4.5" />
                                 @else
                                     <x-heroicon-o-check class="h-4.5 w-4.5" />
                                 @endif
                             </span>
-                            {{ $amenity->name }}
+                            <span class="min-w-0">{{ $amenity->name }}</span>
                         </li>
                     @endforeach
                 </ul>
-            @endif
         </div>
     </section>
+    @endif
 
-    {{-- Location & hours --}}
-    <section id="location" class="container-campe scroll-mt-32 py-16">
-        <div class="grid gap-10 lg:grid-cols-12">
-            <div class="lg:col-span-5">
-                <x-section-heading eyebrow="Đường đến" title="Vị trí & giờ mở cửa" />
-                <p class="mt-6 text-forest-900/80">{{ $branch->address }}, {{ $branch->province->name }}</p>
-                @if ($directions = $branch->directionsUrl())
-                    <a href="{{ $directions }}" target="_blank" rel="noopener" class="btn btn-secondary mt-4">Chỉ đường <x-heroicon-m-arrow-top-right-on-square class="h-4 w-4" /></a>
+    {{-- Location & hours: with a map, hours sit under the address; without one, the hours card takes the map's column. --}}
+    <section id="location" class="container-campe scroll-mt-32 py-12 lg:py-16">
+        <div @class(['grid gap-8 lg:grid-cols-12 lg:gap-12', 'lg:items-center' => ! $hasMap])>
+            <div class="min-w-0 lg:col-span-5">
+                <x-section-heading :eyebrow="__('Đường đến')" :title="__('Vị trí & giờ mở cửa')" />
+                <p class="mt-4 flex gap-2 text-forest-900/80"><x-heroicon-o-map-pin class="mt-0.5 h-5 w-5 shrink-0 text-ember-500" /> <span>{{ $branch->address }}@if ($branch->ward), {{ $branch->ward }}@endif, {{ $branch->province->name }}</span></p>
+                <div class="mt-4 flex flex-wrap gap-3">
+                    @if ($directions = $branch->directionsUrl())
+                        <a href="{{ $directions }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">{{ __('Chỉ đường') }} <x-heroicon-m-arrow-top-right-on-square class="h-4 w-4" /></a>
+                    @endif
+                    @if ($branch->phone)
+                        <a href="tel:{{ preg_replace('/[^0-9+]/', '', $branch->phone) }}" class="btn btn-secondary btn-sm"><x-heroicon-m-phone class="h-4 w-4" /> {{ $branch->phone }}</a>
+                    @endif
+                </div>
+                @if ($hasMap)
+                    <x-branch.opening-hours :branch="$branch" :today="$today" class="mt-6" />
                 @endif
-                <table class="mt-8 w-full text-sm">
-                    <caption class="sr-only">Giờ mở cửa trong tuần</caption>
-                    <tbody class="divide-y divide-forest-900/10">
-                        @foreach ($branch->openingHours->sortBy(fn ($h) => ($h->day_of_week + 6) % 7) as $hours)
-                            <tr @class(['font-semibold' => $today && $today->is($hours)])>
-                                <th scope="row" class="py-2 text-left font-medium">{{ $hours->localDayName() }}</th>
-                                <td class="py-2 text-right tabular-nums">{{ $hours->summary() }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
             </div>
-            <div class="lg:col-span-7">
-                <x-branch.map :branch="$branch" />
+            <div class="min-w-0 lg:col-span-7">
+                @if ($hasMap)
+                    <x-branch.map :branch="$branch" />
+                @else
+                    <x-branch.opening-hours :branch="$branch" :today="$today" />
+                @endif
             </div>
         </div>
     </section>
 
     {{-- Policies --}}
-    <section id="policies" class="scroll-mt-32 bg-ivory-100 py-16">
-        <div class="container-campe grid gap-10 md:grid-cols-2">
-            <div>
-                <h2 class="font-display text-2xl">Nội quy</h2>
-                <p class="mt-4 text-sm leading-relaxed whitespace-pre-line text-forest-900/80">{{ $branch->reservation_policy ?: 'Áp dụng nội quy chung của Campe. Vui lòng hỏi nhân viên khi nhận phòng.' }}</p>
-            </div>
-            <div>
-                <h2 class="font-display text-2xl">Hủy đặt chỗ</h2>
-                <p class="mt-4 text-sm leading-relaxed whitespace-pre-line text-forest-900/80">{{ $branch->cancellation_policy ?: "Miễn phí hủy đến {$branch->free_cancellation_hours} giờ trước giờ nhận phòng." }}</p>
-                <p class="mt-3 text-xs text-forest-900/60">Thời hạn hủy miễn phí: {{ $branch->free_cancellation_hours }} giờ trước giờ nhận phòng.</p>
+    <section id="policies" class="scroll-mt-32 bg-ivory-100 py-12 lg:py-16">
+        <div class="container-campe">
+            <x-section-heading :eyebrow="__('Trước khi đến')" :title="__('Chính sách')" />
+            <div class="mt-6 grid gap-4 md:grid-cols-2 md:gap-5">
+                <div class="card p-5 sm:p-6">
+                    <h3 class="flex items-center gap-2 font-semibold"><x-heroicon-o-clipboard-document-list class="h-5 w-5 text-ember-500" /> {{ __('Nội quy') }}</h3>
+                    <p class="mt-2 text-sm leading-relaxed whitespace-pre-line text-forest-900/80">{{ $branch->reservation_policy ?: __('Áp dụng nội quy chung của Campe. Vui lòng hỏi nhân viên khi nhận phòng.') }}</p>
+                </div>
+                <div class="card p-5 sm:p-6">
+                    <h3 class="flex items-center gap-2 font-semibold"><x-heroicon-o-arrow-uturn-left class="h-5 w-5 text-ember-500" /> {{ __('Hủy đặt chỗ') }}</h3>
+                    <p class="mt-2 text-sm leading-relaxed whitespace-pre-line text-forest-900/80">{{ $branch->cancellation_policy ?: __('Miễn phí hủy đến :hours giờ trước giờ nhận phòng.', ['hours' => $branch->free_cancellation_hours]) }}</p>
+                    <p class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-forest-50 px-3 py-1 text-xs font-medium text-forest-800"><x-heroicon-m-check-circle class="h-4 w-4" /> {{ __('Hủy miễn phí trước :hours giờ', ['hours' => $branch->free_cancellation_hours]) }}</p>
+                </div>
             </div>
         </div>
     </section>
 
     {{-- Reviews --}}
     @if ($branch->publishedReviews->isNotEmpty())
-        <section id="reviews" class="container-campe scroll-mt-32 py-16">
+        <section id="reviews" class="container-campe scroll-mt-32 py-12 lg:py-16">
             <x-section-heading eyebrow="Lưu trú đã xác thực" title="Khách nói gì về chúng tôi" />
-            <ul class="mt-10 grid gap-5 md:grid-cols-3">
+            <ul class="mt-8 grid gap-4 md:grid-cols-3 md:gap-5">
                 @foreach ($branch->publishedReviews as $review)
                     <li class="card p-6">
                         <p class="text-ember-500" aria-label="{{ $review->rating }} trên 5 sao">{{ str_repeat('★', $review->rating) }}<span class="text-forest-900/20">{{ str_repeat('★', 5 - $review->rating) }}</span></p>
@@ -289,9 +292,9 @@
 
     {{-- Nearby --}}
     @if ($nearby->isNotEmpty())
-        <section class="container-campe py-16" aria-labelledby="nearby-title">
+        <section class="container-campe py-12 lg:py-16" aria-labelledby="nearby-title">
             <x-section-heading id="nearby-title" eyebrow="Cũng tại {{ $branch->province->name }}" title="Điểm đến lân cận" />
-            <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($nearby as $other)
                     <x-branch-card :branch="$other" />
                 @endforeach

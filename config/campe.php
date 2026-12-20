@@ -138,8 +138,10 @@ return [
     ],
 
     'map' => [
-        // A MapLibre style JSON URL (vector tiles). When empty, raster tiles below are used.
-        'style_url' => env('CAMPE_MAP_STYLE_URL'),
+        // A MapLibre style JSON URL (vector tiles, OpenMapTiles schema). Labels are rewritten to
+        // Vietnamese in resources/js/map/vietnamese.js (docs/MAPS.md). Default: OpenFreeMap, free
+        // and keyless. Set it to an empty string to fall back to the raster tiles below.
+        'style_url' => env('CAMPE_MAP_STYLE_URL', 'https://tiles.openfreemap.org/styles/liberty'),
         // OpenStreetMap's public tiles are for development only (see OSM tile usage policy).
         'tile_url' => env('CAMPE_MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
         'attribution' => env('CAMPE_MAP_ATTRIBUTION', '© OpenStreetMap contributors'),

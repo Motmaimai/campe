@@ -9,9 +9,11 @@ use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
 use App\Filament\Support\DomainAction;
 use App\Models\Order;
+use App\Services\Inventory\FoodInventory;
 use App\Services\Order\OrderService;
 use App\Services\Payment\PaymentService;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 
 /** Order fulfilment actions; every transition goes through OrderService. */
@@ -68,9 +70,12 @@ final class OrderActions
             ->visible(fn (Order $record) => $record->status->canTransitionTo(OrderStatus::Cancelled)
                 && $record->status !== OrderStatus::Pending
                 && auth()->user()->can('process', $record))
-            ->schema([Textarea::make('reason')->label('Lý do')->required()->maxLength(255)])
+            ->schema([
+                Textarea::make('reason')->label('Lý do')->required()->maxLength(255),
+                self::preparedChoice(),
+            ])
             ->action(fn (Order $record, array $data) => DomainAction::run(
-                fn () => app(OrderService::class)->transition(auth()->user(), $record, OrderStatus::Cancelled, $data['reason']),
+                fn () => app(OrderService::class)->transition(auth()->user(), $record, OrderStatus::Cancelled, $data['reason'], isset($data['prepared']) ? $data['prepared'] === 'yes' : null),
                 'Đã hủy đơn',
             ));
     }
@@ -91,5 +96,17 @@ final class OrderActions
                 fn () => app(PaymentService::class)->recordOfflinePayment(auth()->user(), $pending($record)),
                 'Đã ghi nhận thanh toán',
             ));
+    }
+
+    /** Asked only when the order already issued ingredients (it reached "Đang pha"). */
+    public static function preparedChoice(): Radio
+    {
+        return Radio::make('prepared')->label('Đồ đã pha chưa?')
+            ->options([
+                'yes' => 'Đã pha, phải đổ bỏ (ghi hao hụt)',
+                'no' => 'Chưa dùng nguyên liệu (hoàn lại kho)',
+            ])
+            ->default('yes')->required()
+            ->visible(fn (?Order $record) => $record !== null && app(FoodInventory::class)->wasIssued($record));
     }
 }

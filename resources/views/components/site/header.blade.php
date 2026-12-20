@@ -5,6 +5,7 @@
         [__('Điểm đến'), route('destinations.index'), request()->routeIs('destinations.*')],
         [__('Chỗ ở'), route('home').'#stays', false],
         [__('Đồ uống'), route('home').'#coffee', false],
+        [__('Tin tức'), route('articles.index'), request()->routeIs('articles.*')],
     ];
     $forest = $variant === 'forest';
     $user = auth()->user();

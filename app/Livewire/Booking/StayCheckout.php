@@ -14,6 +14,9 @@ use App\Models\AccommodationType;
 use App\Models\Branch;
 use App\Services\Analytics\WebsiteTracking;
 use App\Services\Payment\PaymentGatewayManager;
+use App\Services\Performance\ReferralService;
+use App\Services\Performance\StaffIncentivePolicyService;
+use App\Services\Promotion\PromotionService;
 use App\Services\Reservation\BookingDepositService;
 use App\Services\Reservation\BookingPolicyService;
 use App\Services\Reservation\BranchAvailabilityService;
@@ -67,7 +70,16 @@ final class StayCheckout extends Component
 
     public string $paymentMethod = '';
 
+    /** Staff referral code: pre-filled from the referral link visited in this session, or typed by the guest. */
+    public string $referralCode = '';
+
     public ?string $setupError = null;
+
+    /** What the guest is typing in the discount-code box. */
+    public string $promoInput = '';
+
+    /** The code the guest applied; re-validated on every render and again (under lock) at booking. */
+    public string $promoCode = '';
 
     /** @param array<string, mixed> $params */
     public function mount(Branch $branch, array $params): void
@@ -84,6 +96,7 @@ final class StayCheckout extends Component
         $this->guestName = (string) $user->name;
         $this->guestEmail = (string) $user->email;
         $this->guestPhone = (string) $user->phone;
+        $this->referralCode = (string) session(ReferralService::SESSION_KEY, '');
         $methods = app(PaymentGatewayManager::class)->availableMethods();
         // Suggest paying by VietQR when offered: the stay is secured within minutes.
         $this->paymentMethod = (in_array(PaymentMethod::VietQr, $methods, true) ? PaymentMethod::VietQr : ($methods[0] ?? null))?->value ?? '';
@@ -97,6 +110,8 @@ final class StayCheckout extends Component
             'guestEmail' => ['required', 'email', 'max:255'],
             'guestPhone' => ['required', 'string', 'max:20', 'regex:/^[0-9+\s().-]{8,20}$/'],
             'specialRequests' => ['nullable', 'string', 'max:1000'],
+            'referralCode' => ['nullable', 'string', 'max:16'],
+            'promoCode' => ['nullable', 'string', 'max:32'],
             'paymentMethod' => ['required', Rule::in(array_map(fn (PaymentMethod $m) => $m->value, app(PaymentGatewayManager::class)->availableMethods()))],
         ];
     }
@@ -139,11 +154,20 @@ final class StayCheckout extends Component
                 PaymentMethod::from($this->paymentMethod),
                 $this->idempotencyKey,
                 $this->policyVersion,
+                $this->promoCode !== '' ? $this->promoCode : null,
             );
         } catch (DomainException $e) {
             $this->addError('booking', $e->getMessage());
 
             return;
+        }
+
+        try {
+            if (app(ReferralService::class)->attributeBooking($reservation, $this->referralCode) !== null) {
+                session()->forget(ReferralService::SESSION_KEY);
+            }
+        } catch (\Throwable $exception) {
+            report($exception);
         }
 
         try {
@@ -153,6 +177,55 @@ final class StayCheckout extends Component
         }
 
         $this->redirectRoute('reservations.show', $reservation, navigate: false);
+    }
+
+    public function applyPromo(PromotionService $promotions, BranchAvailabilityService $availability, BookingPolicyService $policies): void
+    {
+        $this->resetErrorBag('promoInput');
+        $code = PromotionService::normalizeCode($this->promoInput);
+        if ($code === null) {
+            $this->addError('promoInput', __('Nhập mã giảm giá.'));
+
+            return;
+        }
+
+        $limiterKey = 'promo:'.auth()->id();
+        if (RateLimiter::tooManyAttempts($limiterKey, 12)) {
+            $this->addError('promoInput', __('Bạn thử quá nhiều lần. Vui lòng đợi một phút.'));
+
+            return;
+        }
+        RateLimiter::hit($limiterKey, 60);
+
+        [$branch, $type, $period] = $this->resolveStay();
+        try {
+            $quote = ($type && $period) ? $availability->check($type->setRelation('branch', $branch), $period, $this->guests, $this->quantity, $policies->effective($branch))->quote : null;
+        } catch (DomainException) {
+            $quote = null;
+        }
+        if ($quote === null) {
+            $this->addError('promoInput', __('Chưa thể áp dụng mã cho lựa chọn này.'));
+
+            return;
+        }
+
+        $result = $promotions->quote($promotions->contextForStay($type, $quote, auth()->id()), $code);
+        if ($result->codeError !== null) {
+            $this->promoCode = '';
+            $this->addError('promoInput', __($result->codeError));
+
+            return;
+        }
+
+        $this->promoCode = $code;
+        $this->promoInput = $code;
+    }
+
+    public function removePromo(): void
+    {
+        $this->promoCode = '';
+        $this->promoInput = '';
+        $this->resetErrorBag('promoInput');
     }
 
     /** @return array{0: Branch, 1: ?AccommodationType, 2: ?StayPeriod} */
@@ -199,16 +272,37 @@ final class StayCheckout extends Component
             $period = null;
         }
 
-        $deposit = $check?->quote ? $deposits->quote($check->quote->total, $rules) : null;
+        $promotion = null;
+        $grandTotal = $check?->quote?->total;
+        if ($check?->quote) {
+            $promotions = app(PromotionService::class);
+            $promotion = $promotions->quote($promotions->contextForStay($type, $check->quote, auth()->id()), $this->promoCode !== '' ? $this->promoCode : null);
+            if ($promotion->codeError !== null) {
+                // The applied code stopped working (expired, used up): show why and price without it.
+                $this->addError('promoInput', __($promotion->codeError));
+                $promotion = $promotions->quote($promotions->contextForStay($type, $check->quote, auth()->id()), null);
+                $this->promoCode = '';
+            }
+            $grandTotal = $check->quote->total->minus($promotion->discount);
+        }
+
+        $deposit = $grandTotal ? $deposits->quote($grandTotal, $rules) : null;
         $methods = array_values(array_filter($gateways->availableMethods(), fn (PaymentMethod $method): bool => $method->requiresPrepayment() || ($rules['pay_at_branch'] && ($deposit === null || $deposit->isZero()))));
 
+        $referralOn = app(StaffIncentivePolicyService::class)->effective($branch)['commission_enabled'];
+        $referralLink = $referralOn && trim($this->referralCode) !== '' ? app(ReferralService::class)->findActive($this->referralCode) : null;
+
         return view('livewire.booking.stay-checkout', [
+            'referralOn' => $referralOn,
+            'referralState' => trim($this->referralCode) === '' ? null : ($referralLink?->branch_id === $branch->id ? 'valid' : 'invalid'),
             'branch' => $branch,
             'type' => $type,
             'period' => $period,
             'check' => $check,
             'bookingRules' => $rules,
             'deposit' => $deposit,
+            'promotion' => $promotion,
+            'grandTotal' => $grandTotal,
             'methods' => $methods,
             'autoConfirm' => array_combine(
                 array_map(fn (PaymentMethod $m) => $m->value, $methods),

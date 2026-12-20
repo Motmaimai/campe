@@ -52,7 +52,7 @@
                         </div>
                         <p class="mt-3 text-xs text-forest-900/55">{{ __('Số tiền cần chuyển') }}</p>
                         <p class="text-2xl font-bold text-forest-950 tabular-nums">{{ format_money($payment->amount) }}</p>
-                        <button type="button" @click="save" :disabled="busy" class="btn btn-secondary btn-sm mt-3">
+                        <button type="button" @click="save" :disabled="busy" class="btn btn-primary mt-3 w-full md:w-auto">
                             <x-heroicon-m-arrow-down-tray class="h-4 w-4" /> {{ __('Tải ảnh mã QR') }}
                         </button>
                     </div>
@@ -62,7 +62,7 @@
                         <ol class="grid gap-2.5 text-sm">
                             @foreach ([
                                 __('Mở ứng dụng ngân hàng hoặc ví điện tử, chọn "Quét mã QR".'),
-                                __('Quét mã bên cạnh (hoặc tải ảnh và chọn "Quét từ thư viện").'),
+                                __('Quét mã QR. Nếu đang dùng chính điện thoại này: tải ảnh mã QR, rồi chọn "Quét từ thư viện ảnh" trong ứng dụng.'),
                                 __('Kiểm tra đúng số tiền và nội dung chuyển khoản, rồi xác nhận.'),
                             ] as $i => $step)
                                 <li class="flex gap-3">
@@ -81,7 +81,7 @@
                                     <dd class="flex min-w-0 items-center gap-2">
                                         <span @class(['min-w-0 text-right font-semibold break-words', 'font-mono text-ember-600' => $label === 'Transfer content', 'tabular-nums' => $label !== 'Transfer content'])>{{ $value }}</span>
                                         @if (in_array($label, $copyable, true))
-                                            <button type="button" @click="copy" class="shrink-0 rounded-lg p-1.5 text-forest-700 hover:bg-forest-50 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:outline-none"
+                                            <button type="button" @click="copy" class="-my-1 shrink-0 rounded-lg p-2.5 text-forest-700 hover:bg-forest-50 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:outline-none"
                                                     :aria-label="copied ? @js(__('Đã sao chép')) : @js(__('Sao chép :label', ['label' => mb_strtolower($labels[$label] ?? $label)]))">
                                                 <x-heroicon-m-check x-show="copied" x-cloak class="h-4 w-4 text-forest-600" />
                                                 <x-heroicon-m-document-duplicate x-show="!copied" class="h-4 w-4" />
@@ -116,7 +116,7 @@
                                     <dd class="flex min-w-0 items-center gap-2">
                                         <span class="truncate text-right font-semibold">{{ $value }}</span>
                                         @if (in_array($label, $copyable, true))
-                                            <button type="button" @click="copy" class="shrink-0 rounded-lg p-1.5 text-forest-700 hover:bg-forest-50" :aria-label="copied ? @js(__('Đã sao chép')) : @js(__('Sao chép'))">
+                                            <button type="button" @click="copy" class="-my-1 shrink-0 rounded-lg p-2.5 text-forest-700 hover:bg-forest-50" :aria-label="copied ? @js(__('Đã sao chép')) : @js(__('Sao chép'))">
                                                 <x-heroicon-m-check x-show="copied" x-cloak class="h-4 w-4 text-forest-600" />
                                                 <x-heroicon-m-document-duplicate x-show="!copied" class="h-4 w-4" />
                                             </button>

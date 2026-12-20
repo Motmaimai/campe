@@ -163,6 +163,11 @@ solely to reduce context usage.
   (or `npm run dev`) after changing them. See `docs/ADMIN_UI.md`.
 - **MapLibre's worker must be bundled explicitly** (`?worker&url` +
   `setWorkerUrl`, see `resources/js/map/branch-map.js`).
+- **Map labels are Vietnamese.** Every vector style goes through
+  `vietnameseStyle()` (`resources/js/map/vietnamese.js`): `name:vi` first, and
+  Hoàng Sa / Trường Sa always labelled as Vietnamese archipelagos. Don't add a
+  map that skips it, and don't switch to a raster style (labels baked in).
+  See `docs/MAPS.md`.
 - **MySQL/MariaDB identifiers max out at 64 characters.** Laravel's generated
   index/foreign-key names (`table_col1_col2_index`) can exceed that; SQLite
   doesn't care, so tests won't warn you. Name long composite indexes
@@ -197,6 +202,30 @@ solely to reduce context usage.
 - **Money owed on a stay comes from `FolioService`** (room + orders charged to
   the stay + surcharges − discounts − captured payments). Never sum payments
   ad hoc in views.
+- **Staff KPI comes only from `KpiService`** (database facts + the manager rating; finalized
+  months are frozen) and **referral commissions change only through `ReferralService`**
+  (one per booking, never the staff member's own booking, approved only after check-out,
+  never by the earner). See `docs/STAFF_PERFORMANCE.md`.
+- **Ingredient stock changes only through `FoodInventory`** (recipes, receipts, waste,
+  stocktakes, the branch `StockControlMode`, and order holds/issues via `reserve()` /
+  `transition()` inside `OrderService`'s transactions). Cancelling an order that already issued
+  stock must say whether the drink was made (`$prepared`: waste vs. back to stock). Screens read
+  through `InventoryOverview`, `UsageReconciliation`, `InventoryHistory`. See
+  `docs/inventory/12-AUTO-DEDUCTION.md`.
+- **Promotions and discount codes go only through `PromotionService`** (`quote()` to preview,
+  `apply()` + `record()` inside the sale's transaction, `release()` on cancel/expiry/reject).
+  Never compute a promotion discount in a Livewire component, view or JS, and never take a
+  discount amount from the browser; the POS sends the figure it showed only so the server can
+  refuse a stale one. Promotion admin writes go through `PromotionManager`. Lock order in a
+  booking: accommodation type → promotions → availability read. See `docs/PROMOTIONS.md`.
+- **Articles are written only through `ArticleService`** and rendered only through
+  `ArticleRenderer` (blocks sanitized on save and render; rich text is the one `{!! !!}`
+  output). New block types need a Builder block, a `sanitizeBlocks` case and a view in
+  `resources/views/public/articles/blocks/`. See `docs/ARTICLES.md`.
+- **Google sign-in is customers only, through `SocialLoginService`** (link by Google `sub`,
+  or by email only when Google says it is verified; staff/admin always refused and audited).
+  The controller only drives Socialite and maps errors to Vietnamese messages; secrets stay in
+  `.env`. See `docs/SOCIAL_LOGIN.md`.
 - **Sticky bottom bars** use `bottom-(--bottom-nav-h)` so they sit above the
   mobile bottom navigation, and must not cover the form the user has to fill.
 - **Business dates**: compare `Branch::today()` (timezone-free date) with

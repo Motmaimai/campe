@@ -21,14 +21,10 @@
                     {{ $activeKind === 'stays' ? 'Ngày tạo đặt chỗ' : 'Ngày tạo đơn' }}
                     <input class="field-input" wire:model.live="date" type="date">
                 </label>
-                <label class="grid gap-1.5 text-sm font-medium">
-                    Số dòng
-                    <select class="field-input" wire:model.live.number="perPage">
-                        @foreach ([25, 50, 100] as $size)
-                            <option value="{{ $size }}">{{ $size }} / trang</option>
-                        @endforeach
-                    </select>
-                </label>
+                <div class="grid gap-1.5 text-sm font-medium">
+                    <x-ui.select wire:model.live.number="perPage" :value="$perPage" label="Số dòng" button-class="min-w-36" menu-class="min-w-40" align="right"
+                        :options="collect([25, 50, 100])->map(fn ($size) => ['value' => $size, 'label' => $size.' / trang'])->all()" />
+                </div>
                 @if ($search !== '' || $date !== '')
                     <button type="button" class="btn btn-secondary btn-sm mb-1" wire:click="clearFilters">Xóa bộ lọc</button>
                 @endif

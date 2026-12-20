@@ -13,6 +13,7 @@ use App\Exceptions\Domain\DomainException;
 use App\Models\Branch;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Inventory\FoodInventory;
 use App\Services\Inventory\OrderRecipeDetails;
 use App\Services\Pos\PosOrderService;
 use App\Support\BranchScope;
@@ -56,6 +57,9 @@ final class PosOrders extends Component
     public ?string $selected = null;
 
     public string $cancelReason = '';
+
+    /** Only asked when the order already issued ingredients: yes = made and thrown away, no = unused. */
+    public string $cancelPrepared = 'yes';
 
     public bool $showRecipe = false;
 
@@ -122,8 +126,9 @@ final class PosOrders extends Component
     public function cancel(PosOrderService $pos): void
     {
         $this->validate(['cancelReason' => ['required', 'string', 'max:255']], [], ['cancelReason' => 'lý do hủy']);
-        $this->act(fn (Order $o) => $pos->cancel($this->user(), $o, $this->cancelReason), 'Đã hủy đơn.');
+        $this->act(fn (Order $o) => $pos->cancel($this->user(), $o, $this->cancelReason, $this->cancelPrepared !== 'no'), 'Đã hủy đơn.');
         $this->cancelReason = '';
+        $this->cancelPrepared = 'yes';
     }
 
     public function render(PosOrderService $pos): View
@@ -157,6 +162,7 @@ final class PosOrders extends Component
                 : null,
             'isPaid' => $detail !== null && $detail->payments->contains(fn ($p) => in_array($p->status, PaymentStatus::capturedCases(), true)),
             'canCancel' => $detail !== null && $detail->status->canTransitionTo(OrderStatus::Cancelled),
+            'cancelAsksPrepared' => $detail !== null && app(FoodInventory::class)->wasIssued($detail),
         ]);
     }
 

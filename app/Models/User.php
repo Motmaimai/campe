@@ -67,6 +67,12 @@ class User extends Authenticatable implements FilamentUser, HasName
         return $this->hasMany(Order::class);
     }
 
+    /** @return HasMany<SocialAccount, $this> */
+    public function socialAccounts(): HasMany
+    {
+        return $this->hasMany(SocialAccount::class);
+    }
+
     public function isSuperAdmin(): bool
     {
         return $this->role === UserRole::SuperAdmin;

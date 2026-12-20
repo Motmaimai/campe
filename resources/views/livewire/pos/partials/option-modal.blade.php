@@ -44,7 +44,7 @@
 
                 <section>
                     <h4 class="mb-2 text-sm font-semibold">Ghi chú cho barista</h4>
-                    <input x-model="pick.note" maxlength="120" placeholder="VD: ít ngọt, mang ra sau…" class="h-10 w-full rounded-md border-0 bg-ivory-100 text-[15px] focus:bg-white focus:ring-2 focus:ring-forest-700/30">
+                    <input x-model="pick.note" maxlength="120" placeholder="VD: ít ngọt, mang ra sau…" class="h-10 px-3 w-full rounded-md border-0 bg-ivory-100 text-[15px] focus:bg-white focus:ring-2 focus:ring-forest-700/30">
                 </section>
             </div>
 

@@ -29,6 +29,7 @@ Middleware `staff` (`EnsureStaffPortalAccess`) + quyền riêng của từng mà
 | `/handover/{uuid}/sign?token=…` | `handover.sign` | Khách ký trên điện thoại (QR, URL ký số + token dùng một lần, 30 phút) |
 | `/staff/receipts` | `staff.receipts` | In lại phiếu, cho khách xem, hóa đơn PDF |
 | `/staff/reports` | `staff.reports` | Báo cáo tác nghiệp; doanh thu POS chỉ với quyền `reports.branch` |
+| `/staff/performance` | `staff.performance` | KPI tháng của chính mình (tạm tính / đã chốt) và link giới thiệu, khai báo, hoa hồng — xem `docs/STAFF_PERFORMANCE.md` |
 
 **URL POS cũ:** `/pos` → `/staff/pos`, `/pos/orders` → `/staff/orders`, `/pos/orders/{mã}/print` → `/staff/orders/{mã}/print`
 (301, chỉ GET, giữ query; trang đích vẫn kiểm tra đăng nhập/quyền/chi nhánh). POS chưa từng có endpoint POST riêng (dùng Livewire), webhook thanh toán không đổi.

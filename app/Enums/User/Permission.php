@@ -17,6 +17,8 @@ enum Permission: string
     case ScenesManage = 'scenes.manage';
     case UsersManage = 'users.manage';
     case StaffManage = 'staff.manage';
+    /** Rate and finalize staff KPI, configure KPI weights and commission rules, approve and pay referral commissions. */
+    case StaffPerformanceManage = 'staff_performance.manage';
     case MasterDataManage = 'master_data.manage';
     case CatalogManage = 'catalog.manage';
     case MenuManage = 'menu.manage';
@@ -37,6 +39,10 @@ enum Permission: string
     case PaymentsCollectDesk = 'payments.collect_desk';
     /** Give a discount on a POS sale (reason required, audited). */
     case PosDiscount = 'pos.discount';
+    /** Create and run promotions / discount codes for one's branches (platform-wide ones: Super Admin) and see their usage report. */
+    case PromotionsManage = 'promotions.manage';
+    /** Write and publish news / journal articles (platform content). */
+    case ArticlesManage = 'articles.manage';
     /** Manage room inventory templates (what is checked at handover) and their approved terms. */
     case InventoryManage = 'inventory.manage';
     case FoodInventoryManage = 'food_inventory.manage';

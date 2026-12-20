@@ -9,6 +9,7 @@ use App\Enums\Accommodation\AccommodationStatus;
 use App\Enums\Accommodation\AccommodationUnitStatus;
 use App\Enums\Handover\HandoverStatus;
 use App\Enums\Handover\IncidentStatus;
+use App\Enums\Inventory\StockControlMode;
 use App\Enums\Order\OrderStatus;
 use App\Enums\Order\OrderType;
 use App\Enums\Payment\PaymentMethod;
@@ -101,7 +102,7 @@ final class OperationsDashboard
             ->join('menu_categories as c', 'c.id', '=', 'p.menu_category_id')
             ->join('product_variants as v', 'v.product_id', '=', 'p.id')
             ->join('food_inventory_settings as s', 's.branch_id', '=', 'm.branch_id')
-            ->whereIn('m.branch_id', $ids)->where('s.enforced', true)
+            ->whereIn('m.branch_id', $ids)->where('s.mode', StockControlMode::Enforce->value)
             ->where('m.is_available', true)->where('p.is_active', true)->where('v.is_active', true)->where('c.is_active', true)
             ->whereNotExists(fn (Builder $recipe) => $recipe->selectRaw('1')->from('food_recipe_versions as f')
                 ->whereColumn('f.branch_id', 'm.branch_id')->whereColumn('f.variant_id', 'v.id')

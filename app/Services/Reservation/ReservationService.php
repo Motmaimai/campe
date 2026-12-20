@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Reservation;
 
+use App\Data\AppliedPromotion;
 use App\Data\CheckInDetails;
 use App\Data\GuestDetails;
 use App\Data\StayPeriod;
@@ -27,6 +28,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Payment\PaymentService;
+use App\Services\Promotion\PromotionService;
 use App\Services\Stay\FolioService;
 use App\Support\CodeGenerator;
 use App\Support\Money;
@@ -53,6 +55,7 @@ final class ReservationService
         private readonly FolioService $folios,
         private readonly BookingPolicyService $bookingPolicies,
         private readonly BookingDepositService $deposits,
+        private readonly PromotionService $promotions,
     ) {}
 
     public function book(
@@ -65,10 +68,11 @@ final class ReservationService
         PaymentMethod $method,
         string $idempotencyKey,
         ?int $expectedPolicyVersion = null,
+        ?string $promotionCode = null,
     ): Reservation {
         try {
             return DB::transaction(fn (): Reservation => $this->bookWithinTransaction(
-                $customer, $type, $period, $guests, $quantity, $guest, $method, $idempotencyKey, $expectedPolicyVersion,
+                $customer, $type, $period, $guests, $quantity, $guest, $method, $idempotencyKey, $expectedPolicyVersion, $promotionCode,
             ));
         } catch (UniqueConstraintViolationException $e) {
             // A concurrent request with the same idempotency key won the race.
@@ -89,6 +93,7 @@ final class ReservationService
         PaymentMethod $method,
         string $idempotencyKey,
         ?int $expectedPolicyVersion,
+        ?string $promotionCode,
     ): Reservation {
         // The lock must be the first statement: it serializes bookings of this type,
         // and no snapshot read happens before it (see RoomInventoryService on isolation).
@@ -133,6 +138,13 @@ final class ReservationService
             throw new AccommodationUnavailable("Online bookings are limited to {$maxUnits} units. Please contact the branch for groups.");
         }
 
+        $quote = $this->pricing->quote($type, $period, $quantity, $policy['rules']['weekend_days']);
+        // Promotions are re-evaluated here under row locks; a typed code that can no longer be used aborts the booking.
+        // Lock order: accommodation type → promotions → the availability read below. Taking the
+        // promotion lock before the locking availability read keeps bookings of different types
+        // that share a code from deadlocking on the reservations index gap locks.
+        $promotionContext = $this->promotions->contextForStay($type, $quote, $customer->id);
+        $promotion = $this->promotions->apply($promotionContext, $promotionCode);
         $available = $this->inventory->availableUnits($type, $period, locking: true);
 
         if ($available < $quantity) {
@@ -145,9 +157,10 @@ final class ReservationService
             throw new PaymentException('This payment method is not available.');
         }
 
-        $quote = $this->pricing->quote($type, $period, $quantity, $policy['rules']['weekend_days']);
+        $discount = $quote->discount->plus($promotion->discount);
+        $total = $quote->subtotal->minus($discount);
         $prepay = $method->requiresPrepayment();
-        $deposit = $this->deposits->quote($quote->total, $policy['rules']);
+        $deposit = $this->deposits->quote($total, $policy['rules']);
         if (! $prepay && $deposit !== null && ! $deposit->isZero()) {
             throw new PaymentException('Lượt đặt này cần thanh toán tiền cọc để xác nhận.');
         }
@@ -171,10 +184,10 @@ final class ReservationService
             'guest_email' => $guest->email,
             'guest_phone' => $guest->phone,
             'special_requests' => $guest->specialRequests,
-            'currency' => $quote->total->currency,
+            'currency' => $total->currency,
             'subtotal' => $quote->subtotal->toDecimal(),
-            'discount_total' => $quote->discount->toDecimal(),
-            'total' => $quote->total->toDecimal(),
+            'discount_total' => $discount->toDecimal(),
+            'total' => $total->toDecimal(),
             'hold_expires_at' => $holdUntil,
             'confirmed_at' => $prepay ? null : now(),
             'idempotency_key' => $idempotencyKey,
@@ -189,8 +202,11 @@ final class ReservationService
                     'unit_price' => $night['unit_price']->toDecimal(),
                     'rate' => $night['rate'],
                 ], $quote->nights),
-                'currency' => $quote->total->currency,
-                'total' => $quote->total->toDecimal(),
+                'currency' => $total->currency,
+                'total' => $total->toDecimal(),
+                'promotions' => array_map(fn (AppliedPromotion $a): array => [
+                    'id' => $a->promotion->id, 'name' => $a->promotion->name, 'code' => $a->promotion->code, 'amount' => $a->amount->toDecimal(),
+                ], $promotion->applied),
                 'deposit' => $deposit?->toDecimal(),
                 'hold_expires_at' => $holdUntil?->toISOString(),
             ],
@@ -207,6 +223,7 @@ final class ReservationService
             ])->save();
         }
 
+        $this->promotions->record($promotion, $promotionContext, $reservation);
         $this->payments->createFor($reservation, $method, $holdUntil, $deposit);
 
         ActivityOccurred::dispatch(ActivityEvent::ReservationCreated, $reservation, ['status' => $reservation->status->value]);
@@ -608,6 +625,10 @@ final class ReservationService
         }
 
         $reservation->forceFill(['status' => $to, ...$attributes])->save();
+
+        if (in_array($to, [ReservationStatus::Cancelled, ReservationStatus::Expired], true)) {
+            $this->promotions->release($reservation, $to->value);
+        }
 
         $event = match ($to) {
             ReservationStatus::Confirmed => ActivityEvent::ReservationConfirmed,

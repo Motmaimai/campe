@@ -18,15 +18,9 @@
     <span class="h-6 w-px bg-forest-900/10"></span>
 
     @if ($branches)
-        <label class="min-w-0">
-            <span class="sr-only">Chi nhánh</span>
-            <select onchange="window.location = '{{ route('staff.pos') }}?branch=' + this.value"
-                    class="h-9 max-w-[14rem] truncate rounded-md border-0 bg-ivory-100 py-0 pr-8 pl-3 text-sm font-medium focus:ring-2 focus:ring-forest-700/30">
-                @foreach ($branches as $id => $name)
-                    <option value="{{ $id }}" @selected($id === $branch->id)>{{ $name }}</option>
-                @endforeach
-            </select>
-        </label>
+        <x-ui.select variant="compact" label="Chi nhánh" icon="heroicon-o-map-pin" button-class="h-9 max-w-[16rem]" menu-class="min-w-[16rem]"
+            :value="$branch->id" :options="collect($branches)->map(fn ($name, $id) => ['value' => $id, 'label' => $name])->values()->all()"
+            x-on:picked="window.location = {{ \Illuminate\Support\Js::from(route('staff.pos').'?branch=') }} + $event.detail.value" class="min-w-0" />
     @else
         <span class="min-w-0 truncate text-sm font-medium">{{ $branch->name }}</span>
     @endif

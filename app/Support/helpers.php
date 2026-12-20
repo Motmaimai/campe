@@ -44,3 +44,18 @@ if (! function_exists('format_menu_price')) {
         return $dong % 1000 === 0 ? number_format(intdiv($dong, 1000), 0, ',', '.').'k' : number_format($dong, 0, ',', '.');
     }
 }
+
+if (! function_exists('vn_minutes')) {
+    /** A duration in minutes as "7 giờ 30 phút", "45 phút" or "8 giờ". */
+    function vn_minutes(int $minutes): string
+    {
+        $hours = intdiv(max(0, $minutes), 60);
+        $rest = max(0, $minutes) % 60;
+
+        return match (true) {
+            $hours === 0 => $rest.' phút',
+            $rest === 0 => $hours.' giờ',
+            default => $hours.' giờ '.$rest.' phút',
+        };
+    }
+}

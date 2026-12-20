@@ -68,15 +68,9 @@
         <header class="flex h-14 shrink-0 items-center gap-3 border-b border-forest-900/8 bg-white px-4 lg:px-6">
             <button type="button" @click="drawer = true" class="-ml-1 rounded-md p-2 hover:bg-ivory-100 lg:hidden" aria-label="Mở menu"><x-heroicon-o-bars-3 class="h-5 w-5" /></button>
             @if ($staffBranches)
-                <label class="min-w-0">
-                    <span class="sr-only">Chi nhánh</span>
-                    <select onchange="const u = new URL(window.location); u.searchParams.set('branch', this.value); window.location = u"
-                            class="h-9 max-w-[15rem] truncate rounded-md border-0 bg-ivory-100 py-0 pr-8 pl-3 text-sm font-medium focus:ring-2 focus:ring-forest-700/30">
-                        @foreach ($staffBranches as $id => $name)
-                            <option value="{{ $id }}" @selected((int) $id === $staffBranch->id)>{{ $name }}</option>
-                        @endforeach
-                    </select>
-                </label>
+                <x-ui.select variant="compact" label="Chi nhánh" icon="heroicon-o-map-pin" button-class="h-9 max-w-[16rem]" menu-class="min-w-[16rem]"
+                    :value="$staffBranch->id" :options="collect($staffBranches)->map(fn ($name, $id) => ['value' => $id, 'label' => $name])->values()->all()"
+                    x-on:picked="const u = new URL(window.location); u.searchParams.set('branch', $event.detail.value); window.location = u" class="min-w-0" />
             @else
                 <p class="truncate text-sm font-semibold">{{ $staffBranch->name }}</p>
             @endif
@@ -98,12 +92,47 @@
             </div>
         </header>
 
-        <main class="min-h-0 flex-1 overflow-y-auto">
+        <main class="min-h-0 flex-1 overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
             @if (session('status'))
                 <div class="mx-4 mt-4 rounded-md bg-forest-50 px-4 py-2.5 text-sm text-forest-800 lg:mx-6" role="status">{{ session('status') }}</div>
             @endif
             {{ $slot }}
         </main>
+
+        {{-- Phones: app-style tab bar with the screens staff open most; "Thêm" opens the full menu. --}}
+        @php
+            $tabs = collect(\App\Support\StaffNavigation::items($staffUser))
+                ->filter(fn ($item) => in_array($item['route'], ['staff.dashboard', 'staff.attendance', 'staff.reservations', 'staff.pos', 'staff.orders'], true))
+                ->take(4)->values();
+        @endphp
+        <nav aria-label="{{ __('Điều hướng nhanh') }}" class="fixed inset-x-0 bottom-0 z-30 border-t border-forest-900/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+            <ul class="mx-auto grid h-16 max-w-xl" style="grid-template-columns: repeat({{ $tabs->count() + 1 }}, minmax(0, 1fr))">
+                @foreach ($tabs as $item)
+                    @php
+                        $on = request()->routeIs(...$item['active']);
+                        $count = $item['badge'] ? ($staffBadges[$item['badge']] ?? 0) : 0;
+                        $short = ['staff.dashboard' => 'Tổng quan', 'staff.attendance' => 'Chấm công', 'staff.reservations' => 'Đặt chỗ', 'staff.pos' => 'POS', 'staff.orders' => 'Đơn hàng'][$item['route']] ?? $item['label'];
+                    @endphp
+                    <li>
+                        <a href="{{ route($item['route']) }}" @if ($on) aria-current="page" @endif
+                           @class(['relative flex h-full flex-col items-center justify-center gap-0.5 text-[0.68rem] font-medium transition',
+                                   'text-forest-800' => $on, 'text-forest-900/55' => ! $on])>
+                            @if ($on)<span class="absolute top-0 h-0.5 w-8 rounded-full bg-ember-500" aria-hidden="true"></span>@endif
+                            <span class="relative">
+                                <x-dynamic-component :component="str_replace('heroicon-o-', $on ? 'heroicon-s-' : 'heroicon-o-', $item['icon'])" class="size-6" />
+                                @if ($count > 0)<span class="absolute -top-1 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-ember-500 px-1 text-[10px] font-bold text-white">{{ $count }}</span>@endif
+                            </span>
+                            {{ $short }}
+                        </a>
+                    </li>
+                @endforeach
+                <li>
+                    <button type="button" @click="drawer = true" class="flex h-full w-full flex-col items-center justify-center gap-0.5 text-[0.68rem] font-medium text-forest-900/55">
+                        <x-heroicon-o-bars-3 class="size-6" /> {{ __('Thêm') }}
+                    </button>
+                </li>
+            </ul>
+        </nav>
     </div>
 </div>
 @livewireScriptConfig

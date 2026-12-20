@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Public;
 use App\Enums\Content\DestinationMode;
 use App\Http\Controllers\Controller;
 use App\Models\AccommodationType;
+use App\Models\Article;
 use App\Models\Branch;
 use App\Models\Province;
 use App\Services\Content\DestinationService;
@@ -22,10 +23,11 @@ final class SitemapController extends Controller
     {
         $branches = $this->branches()->count();
         $stays = $this->stays()->count();
+        $articles = $this->articles()->count();
 
-        if ($branches * 4 + $stays + 100 > 49000) {
+        if ($branches * 4 + $stays + $articles + 100 > 49000) {
             $segments = [route('sitemap.segment', ['group' => 'pages', 'page' => 1])];
-            foreach (['branches' => $branches, 'stays' => $stays] as $group => $count) {
+            foreach (['branches' => $branches, 'stays' => $stays, 'articles' => $articles] as $group => $count) {
                 for ($page = 1; $page <= intdiv($count + self::PAGE_SIZE - 1, self::PAGE_SIZE); $page++) {
                     $segments[] = route('sitemap.segment', ['group' => $group, 'page' => $page]);
                 }
@@ -38,6 +40,7 @@ final class SitemapController extends Controller
             'urls' => $this->pages($destinations),
             'branches' => $this->branches()->with('scene:id,branch_id,status')->get(),
             'stays' => $this->stays()->with('branch:id,slug')->get(),
+            'articles' => $this->articles()->get(),
         ]);
     }
 
@@ -54,6 +57,7 @@ final class SitemapController extends Controller
         $items = match ($group) {
             'branches' => $this->branches()->with('scene:id,branch_id,status'),
             'stays' => $this->stays()->with('branch:id,slug'),
+            'articles' => $this->articles(),
             default => abort(404),
         };
         $rows = $items->forPage($number, self::PAGE_SIZE)->get();
@@ -84,6 +88,10 @@ final class SitemapController extends Controller
             $urls[] = route('destinations.index');
         }
 
+        if ($this->articles()->exists()) {
+            $urls[] = route('articles.index');
+        }
+
         foreach (Province::query()->whereHas('publicBranches', fn (Builder $query) => $query->where('seo_noindex', false))->get(['id', 'slug']) as $province) {
             $urls[] = route('destinations.province', $province);
         }
@@ -101,6 +109,13 @@ final class SitemapController extends Controller
         return AccommodationType::query()->active()
             ->whereHas('branch', fn (Builder $query) => $query->publiclyVisible()->where('seo_noindex', false))
             ->orderBy('id')->select(['id', 'branch_id', 'slug', 'updated_at']);
+    }
+
+    /** Live, indexable articles whose canonical is this site. */
+    private function articles(): Builder
+    {
+        return Article::query()->live()->where('noindex', false)->whereNull('canonical_url')
+            ->orderBy('id')->select(['id', 'slug', 'updated_at']);
     }
 
     private function xml(array $data): Response

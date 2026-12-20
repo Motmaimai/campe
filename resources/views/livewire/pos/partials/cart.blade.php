@@ -125,7 +125,7 @@
                 </template>
             </div>
             <input x-show="needsLocation" x-model="location" type="text" maxlength="60" placeholder="Số bàn / khu vực (VD: Bàn 5, Sân vườn)"
-                   class="h-10 w-full rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
+                   class="h-10 px-3 w-full rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
 
             {{-- Payment method --}}
             <div class="grid gap-1 rounded-lg bg-ivory-100 p-1" :style="`grid-template-columns: repeat(${methods.length}, minmax(0, 1fr))`" role="radiogroup" aria-label="Thanh toán">
@@ -140,7 +140,7 @@
                 <label class="flex items-center gap-2">
                     <span class="w-24 shrink-0 text-sm text-forest-900/70">Khách đưa</span>
                     <input x-model="tendered" inputmode="numeric" placeholder="0" @focus="$el.select()"
-                           class="h-10 w-full rounded-md border-0 bg-white text-right text-[15px] font-semibold tabular-nums ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
+                           class="h-10 px-3 w-full rounded-md border-0 bg-white text-right text-[15px] font-semibold tabular-nums ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
                 </label>
                 <div class="flex gap-1.5">
                     <template x-for="v in quickCash" :key="v">
@@ -158,14 +158,29 @@
                 <template x-if="stays === null"><p class="text-sm text-forest-900/60">Đang tải khách lưu trú…</p></template>
                 <template x-if="stays !== null && stays.length === 0"><p class="text-sm text-forest-900/60">Không có khách nào đang lưu trú.</p></template>
                 <template x-if="stays && stays.length">
-                    <select x-model.number="stayId" class="h-10 w-full rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
-                        <option value="">Chọn khách đang lưu trú…</option>
-                        <template x-for="s in stays" :key="s.id"><option :value="s.id" x-text="s.name + ' · ' + s.code + (s.units ? ' · ' + s.units : '')"></option></template>
-                    </select>
+                    <x-ui.select variant="compact" label="Khách đang lưu trú" placeholder="Chọn khách đang lưu trú…" searchable search-placeholder="Tìm tên, mã đặt chỗ, phòng…" icon="heroicon-o-home-modern"
+                        button-class="w-full bg-white ring-1 ring-forest-900/10 hover:bg-white" menu-class="min-w-full bottom-full mb-2"
+                        x-model.number="stayId" x-effect="options = stays.map((s) => ({ value: s.id, label: s.name, hint: s.code + (s.units ? ' · ' + s.units : '') }))" />
                 </template>
             </div>
 
             <p x-show="method === 'vietqr'" x-cloak class="text-sm text-forest-900/60">Mã QR hiện sau khi tạo đơn. Đơn chỉ được tính đã thanh toán khi ngân hàng/quản lý xác nhận.</p>
+
+            {{-- Promotion / discount code (server-checked) --}}
+            <div class="grid gap-1.5">
+                <div class="flex gap-2" x-show="!promoCode">
+                    <label for="pos-promo" class="sr-only">Mã khuyến mãi</label>
+                    <input id="pos-promo" x-model="promoInput" @keydown.enter.prevent="applyPromo()" maxlength="32" autocomplete="off" placeholder="Mã khuyến mãi"
+                        class="h-10 px-3 min-w-0 flex-1 rounded-md border-0 bg-white font-mono text-[15px] uppercase ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
+                    <button type="button" @click="applyPromo()" :disabled="!promoInput.trim() || promo.busy || !lines.length"
+                        class="h-10 shrink-0 rounded-md bg-forest-800 px-3 text-sm font-semibold text-ivory-50 disabled:opacity-40">Áp dụng</button>
+                </div>
+                <div x-show="promoCode" x-cloak class="flex items-center justify-between gap-2 rounded-md bg-forest-50 px-3 py-2 text-sm">
+                    <span class="font-mono font-semibold text-forest-800" x-text="promoCode"></span>
+                    <button type="button" @click="removePromo()" class="text-sm font-medium text-forest-700 underline">Bỏ mã</button>
+                </div>
+                <p x-show="promo.error" x-cloak x-text="promo.error" class="text-sm text-red-700" role="alert"></p>
+            </div>
 
             {{-- Discount + extra details --}}
             <div>
@@ -176,21 +191,24 @@
                 <div x-show="moreOpen" x-cloak class="mt-2 grid gap-2">
                     <template x-if="canDiscount">
                         <div class="grid grid-cols-[8rem_1fr] gap-2">
-                            <input x-model="discount" inputmode="numeric" placeholder="Giảm (₫)" class="h-10 rounded-md border-0 bg-white text-right text-[15px] tabular-nums ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
-                            <input x-model="discountReason" maxlength="255" placeholder="Lý do giảm giá" class="h-10 rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
+                            <input x-model="discount" inputmode="numeric" placeholder="Giảm (₫)" class="h-10 px-3 rounded-md border-0 bg-white text-right text-[15px] tabular-nums ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
+                            <input x-model="discountReason" maxlength="255" placeholder="Lý do giảm giá" class="h-10 px-3 rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
                         </div>
                     </template>
                     <div class="grid grid-cols-2 gap-2">
-                        <input x-model="customerName" maxlength="80" placeholder="Tên khách" class="h-10 rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
-                        <input x-model="customerPhone" maxlength="20" inputmode="tel" placeholder="Số điện thoại" class="h-10 rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
+                        <input x-model="customerName" maxlength="80" placeholder="Tên khách" class="h-10 px-3 rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
+                        <input x-model="customerPhone" maxlength="20" inputmode="tel" placeholder="Số điện thoại" class="h-10 px-3 rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
                     </div>
-                    <input x-model="notes" maxlength="255" placeholder="Ghi chú cho cả đơn" class="h-10 rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
+                    <input x-model="notes" maxlength="255" placeholder="Ghi chú cho cả đơn" class="h-10 px-3 rounded-md border-0 bg-white text-[15px] ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
                 </div>
             </div>
 
             {{-- Totals --}}
             <dl class="space-y-1 text-sm">
                 <div class="flex justify-between"><dt class="text-forest-900/60">Tạm tính</dt><dd class="tabular-nums" x-text="money(subtotal)"></dd></div>
+                <template x-for="p in promo.labels" :key="p.name">
+                    <div class="flex justify-between gap-2 text-forest-700"><dt class="min-w-0 truncate" x-text="p.name"></dt><dd class="shrink-0 tabular-nums" x-text="'−' + money(p.amount)"></dd></div>
+                </template>
                 <div x-show="discountValue > 0" class="flex justify-between"><dt class="text-forest-900/60">Giảm giá</dt><dd class="tabular-nums" x-text="'−' + money(discountValue)"></dd></div>
                 <div class="flex items-baseline justify-between pt-1"><dt class="font-semibold">Tổng cộng</dt><dd class="text-2xl font-bold tabular-nums" x-text="money(total)"></dd></div>
             </dl>

@@ -16,7 +16,7 @@
                    class="h-11 w-full rounded-lg border-0 bg-white pr-3 pl-10 text-[15px] ring-1 ring-forest-900/10 focus:ring-2 focus:ring-forest-700/40">
         </form>
 
-        <div @class(['grid items-start gap-5', 'xl:grid-cols-2' => $tasks['orders']->isNotEmpty()])>
+        <div @class(['grid grid-cols-1 items-start gap-5', 'xl:grid-cols-2' => $tasks['orders']->isNotEmpty()])>
         <section class="min-w-0 overflow-hidden rounded-xl border border-forest-900/10 bg-white" aria-labelledby="shift-work-heading">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-forest-900/10 px-4 py-3">
                 <h2 id="shift-work-heading" class="font-semibold">Việc cần xử lý</h2>
@@ -53,7 +53,7 @@
                     @foreach ($tasks['orders'] as $order)
                         <li><a class="flex items-center gap-3 px-4 py-3 text-sm hover:bg-forest-50" href="{{ route('staff.orders', ['order' => $order->code]) }}">
                             <strong>{{ $order->code }}</strong>
-                            <span class="flex-1 text-forest-900/65">{{ $order->channel->getLabel() }} · {{ $order->created_at->setTimezone($branch->timezone)->format('H:i d/m') }}</span>
+                            <span class="min-w-0 flex-1 truncate text-forest-900/65">{{ $order->channel->getLabel() }} · {{ $order->created_at->setTimezone($branch->timezone)->format('H:i d/m') }}</span>
                             <x-staff.badge tone="warn">{{ $order->status->getLabel() }}</x-staff.badge>
                         </a></li>
                     @endforeach
@@ -62,9 +62,9 @@
         @endif
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
             @foreach (['arrivals' => ['Cần nhận phòng', 'staff.check-in', 'Không còn khách chờ nhận phòng.'], 'departures' => ['Cần trả phòng', 'staff.check-out', 'Không có khách cần trả phòng hôm nay.']] as $key => [$heading, $route, $empty])
-                <section class="rounded-lg bg-white ring-1 ring-forest-900/6" aria-labelledby="t-{{ $key }}">
+                <section class="min-w-0 rounded-lg bg-white ring-1 ring-forest-900/6" aria-labelledby="t-{{ $key }}">
                     <div class="flex items-center justify-between border-b border-forest-900/6 px-4 py-3">
                         <h2 id="t-{{ $key }}" class="font-semibold">{{ $heading }}</h2>
                         <a href="{{ route($route) }}" class="text-sm font-medium text-forest-700 hover:underline">Xem tất cả</a>

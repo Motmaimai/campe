@@ -189,6 +189,38 @@
     .prose-campe p {
         @apply mb-4 leading-relaxed text-forest-900/80;
     }
+
+    /* Article rich text (sanitized HTML from the admin RichEditor). */
+    .article-prose {
+        @apply text-[1.0625rem] leading-[1.75] text-forest-900/85;
+    }
+    .article-prose > * + * {
+        @apply mt-4;
+    }
+    .article-prose h2 {
+        @apply mt-10 scroll-mt-28 font-display text-2xl leading-tight font-bold text-forest-950 sm:text-[1.75rem];
+    }
+    .article-prose h3 {
+        @apply mt-8 scroll-mt-28 text-xl leading-snug font-bold text-forest-950;
+    }
+    .article-prose a {
+        @apply font-semibold text-forest-700 underline decoration-forest-700/30 underline-offset-2 hover:decoration-forest-700;
+    }
+    .article-prose ul {
+        @apply list-disc space-y-1.5 pl-6;
+    }
+    .article-prose ol {
+        @apply list-decimal space-y-1.5 pl-6;
+    }
+    .article-prose blockquote {
+        @apply border-l-4 border-ember-400 pl-4 text-forest-900/75 italic;
+    }
+    .article-prose strong {
+        @apply font-semibold text-forest-950;
+    }
+    .article-prose img {
+        @apply rounded-xl;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -297,4 +329,16 @@
 
 @media (min-width: 1024px) {
     .scroll-row { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+}
+
+/* Phones on account, checkout and ordering pages: the sticky app bar (3.5rem, plus the demo
+   ribbon when shown) replaces the marketing header, so sticky offsets follow its height. */
+@media (max-width: 1023.98px) {
+    body.app-shell {
+        --site-header-h: 3.5rem !important;
+    }
+
+    body.app-shell:has(.h-7.bg-earth-700) {
+        --site-header-h: 5.25rem !important;
+    }
 }

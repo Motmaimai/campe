@@ -1,4 +1,4 @@
-<div class="grid gap-8 lg:grid-cols-12">
+<div class="grid gap-8 lg:grid-cols-12" x-data="{ cartOpen: false }" @keydown.escape.window="cartOpen = false">
     {{-- Menu --}}
     <div class="min-w-0 lg:col-span-8">
         @if (! $branch->isOrderable())
@@ -16,14 +16,14 @@
                 </ul>
             </nav>
 
-            <div class="rounded-(--radius-card) border border-forest-900/10 bg-ivory-100 p-2 shadow-(--shadow-soft)">
-                <div class="rounded-[calc(var(--radius-card)-0.4rem)] border border-dashed border-forest-900/20 bg-ivory-50 px-4 py-7 sm:px-8 sm:py-9">
-                    <div class="text-center">
+            <div class="sm:rounded-(--radius-card) sm:border sm:border-forest-900/10 sm:bg-ivory-100 sm:p-2 sm:shadow-(--shadow-soft)">
+                <div class="sm:rounded-[calc(var(--radius-card)-0.4rem)] sm:border sm:border-dashed sm:border-forest-900/20 sm:bg-ivory-50 sm:px-8 sm:py-9">
+                    <div class="hidden text-center sm:block">
                         <p class="text-xs font-semibold tracking-[0.06em] text-ember-600 uppercase">{{ $branch->name }}</p>
                         <p class="mt-1 text-3xl font-bold text-forest-950">{{ __('Thực đơn') }}</p>
                         <p class="mx-auto mt-2 flex max-w-xs items-center gap-3 text-forest-900/30" aria-hidden="true"><span class="h-px flex-1 bg-current"></span><x-icon.camp name="coffee" class="h-5 w-5 text-ember-500" /><span class="h-px flex-1 bg-current"></span></p>
                     </div>
-                    <div class="mt-8 grid gap-10">
+                    <div class="grid gap-8 sm:mt-8 sm:gap-10">
                         @foreach ($menuGroups as $group)
                             <x-menu.category :group="$group" :orderable="$branch->isOrderable()" id="cat-{{ $group['category']->slug }}" class="scroll-mt-40" />
                         @endforeach
@@ -35,13 +35,21 @@
     </div>
 
     {{-- Cart --}}
-    <aside id="cart" class="min-w-0 scroll-mt-28 lg:col-span-4" aria-labelledby="cart-title">
-        <div class="card overflow-hidden lg:sticky lg:top-[calc(var(--site-header-h)+1rem)]">
-            <div class="flex items-center justify-between gap-3 border-b border-dashed border-forest-900/15 bg-forest-50/60 px-5 py-4">
+    {{-- Phones: the cart opens as a bottom sheet from the pinned bar; from lg up it is a sticky side panel. --}}
+    <div x-show="cartOpen" x-cloak x-transition.opacity class="fixed inset-0 z-[60] bg-forest-950/55 lg:hidden" @click="cartOpen = false" aria-hidden="true"></div>
+    <aside id="cart" aria-labelledby="cart-title"
+           :class="cartOpen && 'max-lg:translate-y-0! max-lg:visible!'"
+           class="min-w-0 scroll-mt-28 transition-[transform,visibility] duration-300 ease-(--ease-out-soft) max-lg:invisible max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[70] max-lg:max-h-[88svh] max-lg:translate-y-full max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-t-2xl max-lg:bg-white max-lg:pb-[env(safe-area-inset-bottom)] max-lg:shadow-(--shadow-lift) lg:col-span-4">
+        <div class="overflow-hidden lg:rounded-(--radius-card) lg:border lg:border-forest-900/8 lg:bg-white lg:shadow-(--shadow-soft) lg:sticky lg:top-[calc(var(--site-header-h)+1rem)]">
+            <span class="mx-auto mt-2 block h-1 w-10 rounded-full bg-forest-900/20 lg:hidden" aria-hidden="true"></span>
+            <div class="flex items-center justify-between gap-3 border-b border-dashed border-forest-900/15 bg-forest-50/60 px-5 py-4 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:bg-white">
                 <h2 id="cart-title" class="flex items-center gap-2 font-bold"><x-heroicon-o-shopping-bag class="h-5 w-5 text-forest-700" /> {{ __('Đơn của bạn') }}</h2>
-                @unless ($cart->isEmpty())
-                    <span class="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold ring-1 ring-forest-900/10">{{ __(':n món', ['n' => $cart->itemCount()]) }}</span>
-                @endunless
+                <span class="flex items-center gap-2">
+                    @unless ($cart->isEmpty())
+                        <span class="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold ring-1 ring-forest-900/10">{{ __(':n món', ['n' => $cart->itemCount()]) }}</span>
+                    @endunless
+                    <button type="button" class="-mr-2 grid size-10 place-items-center rounded-full hover:bg-forest-900/5 lg:hidden" @click="cartOpen = false" aria-label="{{ __('Đóng giỏ hàng') }}"><x-heroicon-m-x-mark class="size-5" /></button>
+                </span>
             </div>
             @if ($cart->isEmpty())
                 <div class="px-5 py-10 text-center">
@@ -62,9 +70,9 @@
                                 <p class="shrink-0 font-semibold tabular-nums">{{ $line->lineTotal->format() }}</p>
                             </div>
                             <div class="mt-2 flex items-center gap-1.5">
-                                <button type="button" wire:click="decrement('{{ $line->line->id }}')" class="flex h-7 w-7 items-center justify-center rounded-full border border-forest-900/15 hover:bg-forest-900/5" aria-label="{{ __('Bớt một :name', ['name' => $line->product->name]) }}"><x-heroicon-m-minus class="h-3.5 w-3.5" /></button>
+                                <button type="button" wire:click="decrement('{{ $line->line->id }}')" class="flex size-9 items-center justify-center rounded-full border border-forest-900/15 hover:bg-forest-900/5 lg:size-7" aria-label="{{ __('Bớt một :name', ['name' => $line->product->name]) }}"><x-heroicon-m-minus class="h-3.5 w-3.5" /></button>
                                 <span class="w-7 text-center font-semibold tabular-nums" aria-label="{{ __('Số lượng') }}">{{ $line->line->quantity }}</span>
-                                <button type="button" wire:click="increment('{{ $line->line->id }}')" class="flex h-7 w-7 items-center justify-center rounded-full border border-forest-900/15 hover:bg-forest-900/5" aria-label="{{ __('Thêm một :name', ['name' => $line->product->name]) }}"><x-heroicon-m-plus class="h-3.5 w-3.5" /></button>
+                                <button type="button" wire:click="increment('{{ $line->line->id }}')" class="flex size-9 items-center justify-center rounded-full border border-forest-900/15 hover:bg-forest-900/5 lg:size-7" aria-label="{{ __('Thêm một :name', ['name' => $line->product->name]) }}"><x-heroicon-m-plus class="h-3.5 w-3.5" /></button>
                                 <button type="button" wire:click="remove('{{ $line->line->id }}')" class="ml-auto inline-flex items-center gap-1 text-xs text-forest-900/55 hover:text-red-700"><x-heroicon-m-trash class="h-3.5 w-3.5" /> {{ __('Xóa') }}</button>
                             </div>
                         </li>
@@ -95,17 +103,27 @@
     </aside>
 
     {{-- Mobile: cart summary pinned to the bottom --}}
-    @if (! $cart->isEmpty() && ! $cart->hasProblems() && $branch->isOrderable())
-        <div class="fixed inset-x-0 bottom-(--bottom-nav-h) z-40 border-t border-forest-900/10 bg-white/95 px-4 pt-3 shadow-[0_-8px_24px_rgb(13_25_18/0.08)] backdrop-blur lg:hidden" style="padding-bottom: 0.75rem">
-            <div class="mx-auto flex max-w-xl items-center gap-3">
-                <a href="#cart" class="flex min-w-0 flex-1 items-center gap-2 text-sm">
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest-800 text-xs font-bold text-ivory-50">{{ $cart->itemCount() }}</span>
-                    <span class="leading-tight"><span class="block text-xs text-forest-900/60">{{ __('Xem đơn') }}</span><span class="font-bold tabular-nums">{{ $cart->total->format() }}</span></span>
-                </a>
-                <a href="{{ $checkoutUrl }}" class="btn btn-accent">{{ __('Đặt món') }} <x-heroicon-m-arrow-right class="h-4 w-4" /></a>
+    @if (! $cart->isEmpty() && $branch->isOrderable())
+        <div class="fixed inset-x-0 bottom-(--bottom-nav-h) z-40 px-3 pb-3 lg:hidden">
+            <div class="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-forest-900 p-2 pl-3 text-ivory-50 shadow-(--shadow-lift)">
+                <button type="button" @click="cartOpen = true" aria-controls="cart" class="flex min-w-0 flex-1 items-center gap-3 text-left text-sm">
+                    <span class="relative grid size-10 shrink-0 place-items-center rounded-xl bg-white/10">
+                        <x-heroicon-o-shopping-bag class="size-5" />
+                        <span class="absolute -top-1.5 -right-1.5 grid min-w-5 place-items-center rounded-full bg-ember-500 px-1 text-[0.7rem] font-bold">{{ $cart->itemCount() }}</span>
+                    </span>
+                    <span class="leading-tight">
+                        <span class="block text-xs text-ivory-100/70">{{ $cart->hasProblems() ? __('Có món cần xem lại') : __('Xem đơn') }}</span>
+                        <span class="font-bold tabular-nums">{{ $cart->total->format() }}</span>
+                    </span>
+                </button>
+                @if ($cart->hasProblems())
+                    <button type="button" @click="cartOpen = true" class="btn btn-light h-11">{{ __('Xem lại') }}</button>
+                @else
+                    <a href="{{ $checkoutUrl }}" class="btn btn-accent h-11">{{ __('Đặt món') }} <x-heroicon-m-arrow-right class="h-4 w-4" /></a>
+                @endif
             </div>
         </div>
-        <div class="h-16 lg:hidden" aria-hidden="true"></div>
+        <div class="h-20 lg:hidden" aria-hidden="true"></div>
     @endif
 
     {{-- Item configurator --}}
@@ -166,14 +184,14 @@
                         <p class="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ $addError }}</p>
                     @endif
 
-                    <div class="flex items-center justify-between gap-4">
+                    <div class="sticky bottom-0 -mx-6 -mb-6 flex items-center justify-between gap-3 border-t border-forest-900/10 bg-ivory-50/95 px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
                         <div class="flex items-center gap-2" role="group" aria-label="Số lượng">
-                            <button type="button" wire:click="$set('quantity', {{ max(1, $quantity - 1) }})" class="rounded-full border border-forest-900/15 p-2" aria-label="Giảm số lượng"><x-heroicon-m-minus class="h-4 w-4" /></button>
+                            <button type="button" wire:click="$set('quantity', {{ max(1, $quantity - 1) }})" class="grid size-11 place-items-center rounded-full border border-forest-900/15 active:bg-forest-900/5" aria-label="Giảm số lượng"><x-heroicon-m-minus class="h-4 w-4" /></button>
                             <span class="w-8 text-center font-semibold tabular-nums">{{ $quantity }}</span>
-                            <button type="button" wire:click="$set('quantity', {{ min((int) config('campe.orders.max_line_quantity'), $quantity + 1) }})" class="rounded-full border border-forest-900/15 p-2" aria-label="Tăng số lượng"><x-heroicon-m-plus class="h-4 w-4" /></button>
+                            <button type="button" wire:click="$set('quantity', {{ min((int) config('campe.orders.max_line_quantity'), $quantity + 1) }})" class="grid size-11 place-items-center rounded-full border border-forest-900/15 active:bg-forest-900/5" aria-label="Tăng số lượng"><x-heroicon-m-plus class="h-4 w-4" /></button>
                         </div>
-                        <button type="submit" class="btn btn-primary btn-lg" wire:loading.attr="disabled" wire:target="add">
-                            Thêm vào đơn hàng
+                        <button type="submit" class="btn btn-primary btn-lg min-w-0 flex-1 px-4 sm:flex-none" wire:loading.attr="disabled" wire:target="add">
+                            <span class="hidden sm:inline">Thêm vào đơn hàng</span><span class="sm:hidden">Thêm</span>
                             @if ($preview && ! $preview->hasProblems())· {{ $preview->total->format() }}@endif
                         </button>
                     </div>

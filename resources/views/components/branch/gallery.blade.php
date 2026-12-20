@@ -4,9 +4,9 @@
 @if ($images->isNotEmpty())
             <div x-data="gallery({{ $images->count() }})" {{ $attributes }}>
                 <h2 class="sr-only">Thư viện ảnh</h2>
-                <ul class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <ul class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
                     @foreach ($images as $i => $image)
-                        <li @class(['md:col-span-2 md:row-span-2' => $i === 0])>
+                        <li @class(['col-span-2 md:row-span-2' => $i === 0, 'max-md:col-span-2' => $i > 0 && $i === $images->count() - 1 && $images->count() % 2 === 0])>
                             <button type="button" @click="show({{ $i }})" class="block h-full w-full overflow-hidden rounded-xl">
                                 <img src="{{ $image->url() }}" alt="{{ $image->alt_text }}" loading="lazy" decoding="async" class="aspect-[4/3] h-full w-full object-cover transition hover:scale-[1.02]">
                             </button>

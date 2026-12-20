@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Livewire\Ordering;
 
 use App\Data\CheckoutDetails;
+use App\Data\PricedCart;
+use App\Data\PromotionContext;
 use App\Enums\Order\OrderType;
 use App\Enums\Payment\PaymentMethod;
+use App\Enums\Promotion\PromotionChannel;
 use App\Exceptions\Domain\DomainException;
 use App\Models\Branch;
 use App\Models\Reservation;
@@ -15,6 +18,7 @@ use App\Services\Order\OrderPricingService;
 use App\Services\Order\OrderService;
 use App\Services\Order\QrOrderingService;
 use App\Services\Payment\PaymentGatewayManager;
+use App\Services\Promotion\PromotionService;
 use App\Services\Stay\StayLocator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
@@ -57,6 +61,12 @@ final class OrderCheckout extends Component
     public string $notes = '';
 
     public string $paymentMethod = 'pay_at_branch';
+
+    /** What the guest is typing in the discount-code box. */
+    public string $promoInput = '';
+
+    /** The applied code; re-validated on every render and again (under lock) when the order is placed. */
+    public string $promoCode = '';
 
     /** The guest's in-house stay at this branch, re-checked by OrderService. */
     #[Locked]
@@ -176,6 +186,7 @@ final class OrderCheckout extends Component
                 PaymentMethod::from($this->paymentMethod),
                 $this->idempotencyKey,
                 $guest ? hash_hmac('sha256', $this->qrToken.'|'.$this->idempotencyKey, session('qr_guest_secret')) : null,
+                $this->promoCode !== '' ? $this->promoCode : null,
             );
         } catch (DomainException $e) {
             $this->addError('order', $e->getMessage());
@@ -196,14 +207,73 @@ final class OrderCheckout extends Component
             : route('orders.show', $order));
     }
 
-    public function render(CartService $cart, OrderPricingService $pricing, PaymentGatewayManager $gateways): View
+    public function applyPromo(CartService $cart, OrderPricingService $pricing, PromotionService $promotions): void
+    {
+        $this->resetErrorBag('promoInput');
+        $code = PromotionService::normalizeCode($this->promoInput);
+        if ($code === null) {
+            $this->addError('promoInput', __('Nhập mã giảm giá.'));
+
+            return;
+        }
+
+        $limiterKey = 'promo:'.(auth()->id() ?? hash('sha256', (string) session()->getId()));
+        if (RateLimiter::tooManyAttempts($limiterKey, 12)) {
+            $this->addError('promoInput', __('Bạn thử quá nhiều lần. Vui lòng đợi một phút.'));
+
+            return;
+        }
+        RateLimiter::hit($limiterKey, 60);
+
+        $branch = Branch::query()->findOrFail($this->branchId);
+        $priced = $pricing->price($branch, $cart->forLocation($this->qrLocationId)->lines($branch));
+        $result = $promotions->quote($this->promotionContext($promotions, $branch, $priced), $code);
+
+        if ($result->codeError !== null) {
+            $this->promoCode = '';
+            $this->addError('promoInput', __($result->codeError));
+
+            return;
+        }
+
+        $this->promoCode = $code;
+        $this->promoInput = $code;
+    }
+
+    public function removePromo(): void
+    {
+        $this->promoCode = '';
+        $this->promoInput = '';
+        $this->resetErrorBag('promoInput');
+    }
+
+    private function promotionContext(PromotionService $promotions, Branch $branch, PricedCart $priced): PromotionContext
+    {
+        $user = auth()->user();
+
+        return $promotions->contextForCart(PromotionChannel::OnlineOrder, $branch->id, $priced, $user?->id, $user !== null ? $this->phone : null);
+    }
+
+    public function render(CartService $cart, OrderPricingService $pricing, PaymentGatewayManager $gateways, PromotionService $promotions): View
     {
         $branch = Branch::query()->findOrFail($this->branchId);
         $methods = $this->methods();
+        $priced = $pricing->price($branch, $cart->forLocation($this->qrLocationId)->lines($branch));
+        $promotion = null;
+        if (! $priced->hasProblems() && $priced->lines !== []) {
+            $promotion = $promotions->quote($this->promotionContext($promotions, $branch, $priced), $this->promoCode !== '' ? $this->promoCode : null);
+            if ($promotion->codeError !== null) {
+                $this->addError('promoInput', __($promotion->codeError));
+                $this->promoCode = '';
+                $promotion = $promotions->quote($this->promotionContext($promotions, $branch, $priced), null);
+            }
+            $priced = $priced->withDiscount($promotion->discount);
+        }
 
         return view('livewire.ordering.order-checkout', [
             'branch' => $branch,
-            'cart' => $pricing->price($branch, $cart->forLocation($this->qrLocationId)->lines($branch)),
+            'cart' => $priced,
+            'promotion' => $promotion,
             'menuUrl' => $this->qrToken === null ? route('branches.menu', $branch) : route('qr.menu', $this->qrToken),
             'types' => $this->types($branch),
             'methods' => $methods,

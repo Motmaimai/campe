@@ -14,4 +14,7 @@
     @foreach ($stays ?? [] as $stay)
         <url><loc>{{ \App\Support\PublicSeo::canonical(route('branches.accommodation', ['branch' => $stay->branch, 'stay' => $stay->slug])) }}</loc><lastmod>{{ $stay->updated_at->toAtomString() }}</lastmod></url>
     @endforeach
+    @foreach ($articles ?? [] as $article)
+        <url><loc>{{ \App\Support\PublicSeo::canonical(route('articles.show', $article)) }}</loc><lastmod>{{ $article->updated_at->toAtomString() }}</lastmod></url>
+    @endforeach
 </urlset>

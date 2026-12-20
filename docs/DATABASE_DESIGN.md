@@ -141,15 +141,38 @@ The folio (what a stay owes) is computed by `FolioService`, never stored.
 | Table | Purpose / key constraints |
 |---|---|
 | `hero_banners` | Homepage carousel slides managed by Super Admins: image (public disk), alt text, title/subtitle/eyebrow, optional CTA (only `/path` or `https://` links, enforced by `HeroBannerService`), `is_active` plus optional `starts_at`/`ends_at` window, `sort_order`. Up to 6 live banners rotate; with none, an illustrated slide is shown. |
+| `article_categories` | News categories: name, `slug UNIQUE`, description, `sort_order`. |
+| `articles` | News/guide articles: `slug UNIQUE`, optional category and branch, `blocks` JSON (sanitized `{type, data}` list), `tags` + `tag_slugs` JSON, `status` (`ArticleStatus`), `published_at` (scheduled goes live when it passes), SEO fields (`meta_title`, `meta_description`, `og_image_path`, `canonical_url`, `noindex`), `reading_minutes`, `author_id`. Written only by `ArticleService`. See `ARTICLES.md`. |
+
+## Promotions
+
+| Table | Purpose / key constraints |
+|---|---|
+| `promotions` | Automatic promotions (`code` null) and discount codes (`code UNIQUE`). `branch_id` null = global. `discount_type` percent/fixed, `discount_value`, `max_discount`, `min_subtotal` (all `decimal(12,2)`), `channels` + item target id lists (JSON), `starts_at`/`ends_at`, `usage_limit`, `per_customer_limit`, `used_count` (only `PromotionService`, under row lock), `is_stackable`, `priority`, `is_active`. See `PROMOTIONS.md`. |
+| `promotion_redemptions` | One row per promotion used on a sale (morph `redeemable`: `reservation` / `order`), `UNIQUE(promotion_id, redeemable_type, redeemable_id)`, `customer_key` (user or hashed phone), channel, code, subtotal, `amount`, `status` applied/released, `released_at`. |
 
 ## Workforce
 
 Lịch ca, chấm công, duyệt thay đổi và xác minh QR được mô tả trong [thiết kế dữ liệu Workforce](workforce/DATABASE_DESIGN.md).
 
+## Staff performance
+
+- `staff_incentive_policies` (PK `branch_id`): KPI weights (json, total 100), service/sales targets, commission on/off, rate `decimal(5,2)`, attribution days.
+- `referral_links`: staff member × branch × channel, unique `code`, `clicks`, `archived_at`.
+- `commissions`: one per reservation (unique `reservation_id`), staff `user_id`, `source`, `channel`, `status` (`CommissionStatus`), `base_amount`/`amount` `decimal(12,2)`, `rate`, decision and payout columns.
+- `kpi_scorecards`: unique (`branch_id`, `user_id`, `period` YYYY-MM), manager rating/note, `status` (`KpiScorecardStatus`); finalized rows hold the frozen `metrics` json, `score`, `grade`.
+
+See `docs/STAFF_PERFORMANCE.md`.
+
 ## Framework tables
 `users` (+ `phone`, `role`, `is_active`), `password_reset_tokens`,
 `sessions`, `cache`, `jobs`, `failed_jobs`, `job_batches` from the Laravel
 skeleton.
+
+`social_accounts` — a customer's Google link: `user_id → users CASCADE`,
+`provider`, `provider_user_id` (Google `sub`), last seen `email`,
+`last_login_at`; `UNIQUE(provider, provider_user_id)`, `UNIQUE(user_id,
+provider)`. No OAuth tokens stored. See `docs/SOCIAL_LOGIN.md`.
 
 ## Intentionally not modeled (yet)
 - **Coupons/promotions** — `discount_total` columns exist and are always 0;

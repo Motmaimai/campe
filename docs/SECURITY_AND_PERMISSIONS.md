@@ -45,6 +45,7 @@ to permissions is defined once in `UserRole::permissions()`. Policies call
 | `scenes.manage` — 3D scene and hotspots | ✔ | own | |
 | `users.manage` — all users and role assignment | ✔ | | |
 | `staff.manage` — staff of a branch | ✔ | own (staff only) | |
+| `staff_performance.manage` — rate/finalize KPI, KPI & commission settings, approve/pay referral commissions (never one's own) | ✔ | own | |
 | `master_data.manage` — provinces, amenities, categories | ✔ | | |
 | `catalog.manage` — shared (all-branch) products | ✔ | | |
 | `menu.manage` — branch menu + branch-exclusive products | ✔ | own | |
@@ -62,12 +63,14 @@ to permissions is defined once in `UserRole::permissions()`. Policies call
 | `pos.discount` — discount a POS sale (reason required, audited) | ✔ | own | |
 | `inventory.manage` — room inventory templates and their approved terms | ✔ | own | |
 | `handover.resolve` — approve incident charges, close without charge, record a guest as absent | ✔ | own | |
+| `promotions.manage` — promotions and discount codes; global ones are Super Admin only (read-only to Branch Admins); usage report | ✔ | own | |
 | `refunds.create` | ✔ | own | |
 | `reviews.moderate` | ✔ | own | |
 | `reports.branch` | ✔ | own | |
 | `booking_policies.manage` — global defaults and locks, or unlocked branch overrides and scoped history | ✔ | own | |
 | `reports.global` — cross-branch revenue/comparison | ✔ | | |
 | `audit.view` | ✔ | | |
+| `articles.manage` — news articles and categories, preview of unpublished articles | ✔ | | |
 | `settings.manage` — payment settings, email templates, Telegram channels, platform settings, homepage banners, destination layout | ✔ | | |
 
 "own" = only records whose `branch_id` is in `User::accessibleBranchIds()`.
@@ -102,17 +105,19 @@ from staff in the admin UI.
 |---|---|
 | CSRF | Laravel `PreventRequestForgery` on `web`; webhooks are excluded and signature-verified instead. |
 | Authentication | Session guard, bcrypt, session regeneration on login, `throttle:login` (5/min per email+IP). |
+| Google sign-in | Customers only, through `SocialLoginService`: Socialite `state` checked on callback; links to an existing account or creates one only when Google reports the email verified; staff/admin accounts are always refused (so Google never opens `/admin` or `/staff`) and the refusal is audited. See `docs/SOCIAL_LOGIN.md`. |
 | Rate limiting | `throttle:bookings`, `throttle:orders`, `throttle:webhooks` named limiters in `AppServiceProvider`. |
 | Validation | Form Requests / Livewire `validate()` with explicit rules; enums validated with `Rule::enum`. |
 | Mass assignment | `#[Fillable]` whitelists. Status, totals, role, and `branch_id` are never filled from request arrays directly. |
 | Prices | Recomputed server-side at checkout; client totals are ignored. |
 | IDOR | Route-model binding by public `code`/`slug`, policies, and scoped queries. |
 | Uploads | Images only (`image`, `mimes:jpg,jpeg,png,webp`, max 5 MB), GLB/GLTF for scenes (max 30 MB, mime-checked), stored on the `public` disk under randomized names. Payment artifacts would go to the private `local` disk. |
-| Output escaping | Blade `{{ }}` everywhere; no `{!! !!}` with user content. Scene config is passed through `@js()`/`Js::from`. |
+| Output escaping | Blade `{{ }}` everywhere; no `{!! !!}` with user content, except article rich text, which `ArticleRenderer` sanitizes (`Str::sanitizeHtml`) on save and again on render. Scene config is passed through `@js()`/`Js::from`. |
 | Webhooks | Gateway-specific verification with constant-time comparison: HMAC-SHA256 + timestamp tolerance (sandbox), `Authorization: Apikey` token (SePay/VietQR). Replays de-duplicated by `(gateway, event_id)`; a payment is only confirmed when the reference belongs to that gateway and the amount matches exactly. |
 | Payment truth | Only `PaymentService::markSucceeded()` sets a payment to `succeeded`, called from a verified webhook or an authorized offline-recording action. Return URLs only display status. |
 | SePay reconciliation | `sepay_transactions.view` enables the read-only ledger. Branch users only see events linked to payments in their branch scope. Unassigned events are visible to Super Admin only. |
-| Concurrency | Transactions + `lockForUpdate()` on the accommodation type (bookings) and on the payment row (webhooks). |
+| Concurrency | Transactions + `lockForUpdate()` on the accommodation type (bookings) and on the payment row (webhooks). Promotion usage limits: promotion rows locked by primary key + locking per-customer count inside the sale transaction (`ConcurrentPromotionTest`). |
+| Promotions | Discount amounts are computed only on the server (`PromotionService`); a forged code/amount cannot lower a price. `branch_id` and target ids of a promotion are authorized in `PromotionManager`; a branch's code is refused at another branch. Code checks at the customer checkouts are rate-limited (12/min); the POS preview is staff-only (`pos.operate`). |
 | Errors | `APP_DEBUG=false` in production; domain exceptions render user-safe messages. |
 | Stay folio & desk payments | Recording money at the desk (`PaymentService::recordDeskPayment`) needs `payments.record_offline` + branch access (Branch Admin and above; **Staff cannot**). Check-out is refused while the folio has a balance; only a user who can record payments may override, and it is audit-logged. Surcharges/discounts need `reservations.manage`. |
 | Online check-in/out | Customers only *request*; staff (`reservations.check_in`) complete check-in/out after verifying ID. Requests are owner-only and time-boxed (from the day before arrival). |
@@ -121,7 +126,7 @@ from staff in the admin UI.
 | Telegram | Bot token encrypted, never shown again or serialized; errors scrub the token; messages contain a masked phone and no email/notes. Super Admin only. |
 | Payment settings | VietQR account and SePay API key are stored encrypted (`encrypted:array`, APP_KEY) in `payment_settings`; only `settings.manage` (Super Admin) can view/change them; the key is never echoed back to the form or written to the audit log. |
 | Secrets | `.env` only; `.env.example` contains no real values. Sandbox gateway refuses to run when `APP_ENV=production`. |
-| Audit | Branch create/update/status, user role/branch changes, offline payments, refunds, reservation/order cancellations by staff. |
+| Audit | Branch create/update/status, user role/branch changes, offline payments, refunds, reservation/order cancellations by staff, Google account link/registration and refused staff Google sign-ins. |
 
 | POS (counter sales) | Branch from `BranchScope::resolve` (locked on the component, re-checked each request); submitted `branch_id` is ignored. Server reprices every line and refuses a total that changed since display. Cash below the total is refused (no debt mechanism). Opening a VietQR code never marks it paid; manual confirmation needs `payments.record_offline` and is audited. Cancelling a paid POS order needs `refunds.create` and records the refund first. See `docs/POS.md`. |
 

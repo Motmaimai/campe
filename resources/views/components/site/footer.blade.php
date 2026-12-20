@@ -32,6 +32,7 @@
             <h2 class="eyebrow text-ember-300">{{ __('Hỗ trợ') }}</h2>
             <ul class="mt-4 grid gap-2 text-sm text-ivory-100/80">
                 <li><a href="{{ route('destinations.index') }}" class="hover:text-ivory-50">{{ __('Tất cả điểm đến') }}</a></li>
+                <li><a href="{{ route('articles.index') }}" class="hover:text-ivory-50">{{ __('Tin tức & cẩm nang') }}</a></li>
                 <li><a href="{{ route('policies') }}" class="hover:text-ivory-50">{{ __('Đặt chỗ & hủy') }}</a></li>
                 <li><a href="{{ route('policies') }}#privacy" class="hover:text-ivory-50">{{ __('Quyền riêng tư') }}</a></li>
                 {{-- Revealed by the analytics script on pages that measure. --}}

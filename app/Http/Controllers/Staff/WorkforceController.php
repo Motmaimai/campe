@@ -61,7 +61,14 @@ final class WorkforceController
         $first = $from->startOfMonth();
         $calendarStart = $first->startOfWeek(CarbonImmutable::MONDAY);
         $calendarLength = (int) $calendarStart->diffInDays($first->endOfMonth()->endOfWeek(CarbonImmutable::SUNDAY)->startOfDay()) + 1;
-        $selectedShift = $manage ? null : $shifts->firstWhere('id', (int) ($filters['open'] ?? $request->old('shift_id')));
+        // A failed punch from the shift card at the top stays there instead of reopening the shift sheet.
+        $reopen = $request->old('from') === 'focus' ? null : $request->old('shift_id');
+        $selectedShift = $manage ? null : $shifts->firstWhere('id', (int) ($filters['open'] ?? $reopen));
+        $highlights = $manage ? collect() : $timesheets->highlights($actor, $branch, $now);
+        // The shift the employee acts on now (current, else next), with its timesheet figures, whatever month is shown.
+        $focus = $highlights->first();
+        $focusShift = $focus === null ? null : $timesheets->forPeriod($actor, $branch, $focus->start, $focus->start->addMinute(), false)
+            ->firstWhere('id', $focus->id);
         $calendarShifts = $shifts;
         if (! $manage) {
             $colleagues = DB::table('workforce_shifts as s')
@@ -90,7 +97,9 @@ final class WorkforceController
             'openDate' => $selectedShift?->start->toDateString(),
             'previousMonth' => $first->subMonth()->format('Y-m'), 'nextMonth' => $first->addMonth()->format('Y-m'),
             'today' => $now->toDateString(),
-            'shiftHighlights' => $manage ? collect() : $timesheets->highlights($actor, $branch, $now),
+            'shiftHighlights' => $highlights, 'focusShift' => $focusShift, 'focusKind' => $highlights->keys()->first(),
+            'pendingRequests' => $manage ? $shifts->flatMap(fn ($shift) => $shift->requests->whereNull('reviewer_id')
+                ->map(fn ($item) => (object) ['request' => $item, 'shift' => $shift]))->values() : collect(),
             'policy' => $policy, 'gpsRequired' => (bool) ($policy->gps_required ?? true),
             'punchHistory' => $manage ? AuditLog::query()->with('user:id,name')->where('branch_id', $branch->id)
                 ->whereIn('action', ['workforce.clock_in', 'workforce.clock_out'])
@@ -143,8 +152,20 @@ final class WorkforceController
             'swap-review', 'swap-reply' => $this->swaps->decide($actor, $branch, (int) $data['swap_id'], (bool) $data['approved'], $manage),
         };
 
-        return redirect()->route('staff.attendance', ['branch' => $branch->id, 'month' => $month, 'open' => $data['shift_id'] ?? null])
-            ->with('workforce_status', 'Đã lưu thao tác.');
+        $local = CarbonImmutable::now($branch->timezone)->format('H:i');
+        $message = match ($action) {
+            'punch' => ($data['purpose'] === 'in' ? 'Đã nhận ca lúc ' : 'Đã trả ca lúc ').$local.'.',
+            'request' => 'Đã gửi yêu cầu. Quản lý sẽ xem và phản hồi.',
+            'review' => (bool) $data['approved'] ? 'Đã duyệt yêu cầu.' : 'Đã từ chối yêu cầu.',
+            'swap' => 'Đã gửi đề nghị đổi ca. Chờ đồng nghiệp đồng ý rồi quản lý duyệt.',
+            'swap-reply' => (bool) $data['approved'] ? 'Đã đồng ý đổi ca. Chờ quản lý duyệt.' : 'Đã từ chối đề nghị đổi ca.',
+            'swap-review' => (bool) $data['approved'] ? 'Đã duyệt đổi ca.' : 'Đã từ chối đổi ca.',
+        };
+        // After a punch the employee lands back on the shift card; other actions reopen the shift they concern.
+        $open = $action === 'punch' ? null : ($data['shift_id'] ?? null);
+
+        return redirect()->route('staff.attendance', ['branch' => $branch->id, 'month' => $month, 'open' => $open])
+            ->with('workforce_status', $message);
     }
 
     private function punch(Request $request, Branch $branch, array $data): void

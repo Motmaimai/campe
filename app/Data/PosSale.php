@@ -28,5 +28,8 @@ final readonly class PosSale
         public ?string $discountReason = null,
         public ?Money $tendered = null,
         public ?int $reservationId = null,
+        public ?string $promotionCode = null,
+        /** Promotion discount the screen showed (whole đồng); a different server figure refuses the sale. */
+        public ?int $expectedPromotionDiscount = null,
     ) {}
 }

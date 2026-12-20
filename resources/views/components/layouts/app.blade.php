@@ -3,6 +3,7 @@
     'description' => null,
     'canonical' => null,
     'ogImage' => null,
+    'ogType' => 'website',
     'noindex' => false,
     'robots' => null,
     'overlayHeader' => false,
@@ -34,7 +35,7 @@
     <meta property="og:title" content="{{ $fullTitle }}">
     <meta property="og:description" content="{{ $description }}">
     <meta property="og:url" content="{{ $canonical }}">
-    <meta property="og:type" content="website">
+    <meta property="og:type" content="{{ $ogType }}">
     <meta property="og:locale" content="{{ str_replace('-', '_', app()->getLocale()) === 'vi' ? 'vi_VN' : app()->getLocale() }}">
     @if ($ogImage)
         <meta property="og:image" content="{{ $ogImage }}">
@@ -60,10 +61,14 @@
     <script>window.CampeMapConfig = @js(['styleUrl' => config('campe.map.style_url'), 'tileUrl' => config('campe.map.tile_url'), 'attribution' => config('campe.map.attribution')]);</script>
     {{ $head ?? '' }}
 </head>
-<body @class(['min-h-screen flex flex-col', 'has-bottom-nav' => $bottomNav]) style="--site-header-h: {{ config('campe.demo_mode') ? '6.25rem' : '4.5rem' }}">
+@php
+    // Set by <x-checkout.header>: the page brings its own app bar, so phones skip the marketing header and footer.
+    $appShell = (bool) request()->attributes->get('campe.app_shell');
+@endphp
+<body @class(['min-h-screen flex flex-col', 'has-bottom-nav' => $bottomNav, 'app-shell' => $appShell]) style="--site-header-h: {{ config('campe.demo_mode') ? '6.25rem' : '4.5rem' }}">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] btn btn-light">{{ __('Bỏ qua đến nội dung') }}</a>
 
-    <x-site.header :overlay="$overlayHeader" :variant="$headerVariant" />
+    <div @class(['max-lg:hidden' => $appShell])><x-site.header :overlay="$overlayHeader" :variant="$headerVariant" /></div>
 
     <main id="main" class="flex-1" tabindex="-1">
         {{-- Flash messages float under the header so they never push page bands around. --}}
@@ -89,7 +94,7 @@
         {{ $slot }}
     </main>
 
-    <x-site.footer />
+    <div @class(['max-lg:hidden' => $appShell])><x-site.footer /></div>
 
     @if ($bottomNav)
         <x-site.bottom-nav />
@@ -97,23 +102,22 @@
 
     @livewireScriptConfig
     @if (config('campe.analytics.enabled') && request()->routeIs('home', 'search', 'destinations.index', 'branches.show', 'branches.rooms', 'branches.accommodation', 'checkout.stay'))
-        @php($analyticsPromptHidden = (int) session('analytics.consent_prompt_until', 0) > now()->timestamp)
+        {{-- Measurement runs by default; this panel stays closed and is opened only from the footer link "Cài đặt đo lường". --}}
         <div class="pointer-events-none fixed right-3 bottom-[calc(var(--bottom-nav-h,0px)+0.75rem)] left-3 z-50 flex flex-col items-end gap-2 text-sm sm:right-6 sm:left-auto sm:w-96" data-campe-analytics
              data-events="{{ route('analytics.events') }}" data-consent="{{ route('analytics.consent') }}"
-             data-allowed="{{ session('analytics.consent') === true ? 'yes' : (session('analytics.consent') === false ? 'no' : '') }}">
+             data-allowed="{{ session('analytics.consent') === false ? 'no' : 'yes' }}">
             <div id="analytics-choices" role="region" aria-labelledby="analytics-heading"
-                 class="pointer-events-auto w-full rounded-2xl border border-forest-900/15 bg-white p-4 shadow-(--shadow-lift)" @if ($analyticsPromptHidden) hidden @endif>
+                 class="pointer-events-auto w-full rounded-2xl border border-forest-900/15 bg-white p-4 shadow-(--shadow-lift)" hidden>
                 <h2 id="analytics-heading" class="font-semibold text-forest-950">{{ __('Cài đặt đo lường') }}</h2>
-                <p class="mt-1.5 text-forest-900/75">{{ __('Bạn có muốn cho phép Campe đo lượt xem và hành trình đặt chỗ trên trình duyệt này?') }}</p>
+                <p class="mt-1.5 text-forest-900/75">{{ __('Campe đo lượt xem và hành trình đặt chỗ (ẩn danh, không gồm thông tin cá nhân) để cải thiện website. Bạn có thể tắt trên trình duyệt này.') }}</p>
                 <div class="mt-3 flex flex-wrap gap-2">
-                    <button type="button" class="btn btn-primary btn-sm" data-analytics-choice="yes">{{ __('Đồng ý') }}</button>
-                    <button type="button" class="btn btn-secondary btn-sm" data-analytics-choice="no">{{ __('Từ chối hoặc rút lại') }}</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-analytics-choice="yes">{{ __('Tiếp tục đo') }}</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-analytics-choice="no">{{ __('Tắt đo lường') }}</button>
                 </div>
                 <p role="status" class="text-xs not-empty:mt-2" data-analytics-status></p>
             </div>
-            {{-- Shown only while the panel is open; once collapsed, the footer link reopens it. --}}
             <button type="button" class="btn btn-secondary btn-sm pointer-events-auto bg-white shadow-sm" data-analytics-settings aria-controls="analytics-choices"
-                    @if ($analyticsPromptHidden) hidden @endif aria-expanded="{{ $analyticsPromptHidden ? 'false' : 'true' }}">{{ __('Cài đặt đo lường') }}</button>
+                    hidden aria-expanded="false">{{ __('Đóng') }}</button>
         </div>
     @endif
 </body>

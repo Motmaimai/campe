@@ -21,41 +21,24 @@ final class WebsiteAnalyticsTest extends TestCase
     use BuildsCampeFixtures;
     use RefreshDatabase;
 
-    public function test_consent_panel_starts_open_even_after_a_saved_choice(): void
+    public function test_measurement_is_on_by_default_and_the_panel_starts_closed(): void
     {
         config(['campe.analytics.enabled' => true]);
 
         foreach ([null, true, false] as $consent) {
             $this->withSession(['analytics.consent' => $consent])->get(route('home'))->assertOk()
-                ->assertSee('data-allowed="'.match ($consent) {
-                    true => 'yes', false => 'no', default => ''
-                }.'"', false)
-                ->assertSee('aria-expanded="true">Cài đặt đo lường', false);
+                ->assertSee('data-allowed="'.($consent === false ? 'no' : 'yes').'"', false)
+                ->assertSee('aria-expanded="false">Đóng', false)
+                ->assertDontSee('Bạn có muốn cho phép');
         }
     }
 
-    public function test_consent_choice_collapses_the_panel_for_one_hour(): void
-    {
-        config(['campe.analytics.enabled' => true]);
-
-        foreach ([true, false] as $allowed) {
-            $this->postJson(route('analytics.consent'), ['allowed' => $allowed])->assertNoContent();
-            $this->travel(59)->minutes();
-            $this->get(route('home'))->assertOk()->assertSee('aria-expanded="false">Cài đặt đo lường', false);
-            $this->travel(1)->minutes();
-            $this->get(route('home'))->assertOk()->assertSee('aria-expanded="true">Cài đặt đo lường', false);
-        }
-    }
-
-    public function test_collection_requires_consent_and_deduplicates_then_removes_session(): void
+    public function test_collection_runs_without_asking_until_turned_off_and_deduplicates(): void
     {
         $branch = $this->branch();
         $event = ['id' => (string) Str::uuid(), 'name' => 'page_view', 'path' => '/co-so/'.$branch->slug];
         $data = ['events' => [$event], 'source' => 'email', 'device' => 'mobile', 'campaign' => 'mua-he'];
 
-        $this->postJson(route('analytics.events'), $data)->assertNoContent();
-        $this->assertDatabaseCount('analytics_events', 0);
-        $this->postJson(route('analytics.consent'), ['allowed' => true])->assertNoContent();
         $this->withHeader('User-Agent', 'ExampleBot')->postJson(route('analytics.events'), $data)->assertNoContent();
         $this->assertDatabaseCount('analytics_events', 0);
         $this->withHeader('User-Agent', 'Mozilla/5.0')->postJson(route('analytics.events'), $data)->assertNoContent();
@@ -68,10 +51,20 @@ final class WebsiteAnalyticsTest extends TestCase
         $data['events'][0]['name'] = 'page_view';
         $data['events'][0]['email'] = 'pii@example.test';
         $this->postJson(route('analytics.events'), $data)->assertUnprocessable();
+        unset($data['events'][0]['email']);
 
+        // Turning it off deletes this browser's data and stops collection.
         $this->postJson(route('analytics.consent'), ['allowed' => false])->assertNoContent();
         $this->assertDatabaseCount('analytics_sessions', 0);
         $this->assertDatabaseCount('analytics_events', 0);
+        $data['events'][0]['id'] = (string) Str::uuid();
+        $this->postJson(route('analytics.events'), $data)->assertNoContent();
+        $this->assertDatabaseCount('analytics_events', 0);
+
+        // Turning it back on resumes.
+        $this->postJson(route('analytics.consent'), ['allowed' => true])->assertNoContent();
+        $this->postJson(route('analytics.events'), $data)->assertNoContent();
+        $this->assertDatabaseCount('analytics_events', 1);
     }
 
     public function test_report_counts_a_server_booking_once_and_scopes_branch_traffic(): void

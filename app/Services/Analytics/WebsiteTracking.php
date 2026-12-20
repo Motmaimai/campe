@@ -14,9 +14,18 @@ final class WebsiteTracking
 {
     public const CLIENT_EVENTS = ['page_view', 'booking_started', 'booking_submitted', 'availability_search', 'user_engagement', 'payment_started'];
 
+    /**
+     * Measurement is on by default; only a visitor who turned it off in
+     * "Cài đặt đo lường" (consent === false) is excluded.
+     */
+    public static function allowed(Session $session): bool
+    {
+        return $session->get('analytics.consent') !== false;
+    }
+
     public function collect(Session $session, array $events, string $source, ?string $campaign, string $device): void
     {
-        if (! $session->get('analytics.consent')) {
+        if (! self::allowed($session)) {
             return;
         }
 
@@ -81,7 +90,7 @@ final class WebsiteTracking
 
     public function attribute(Session $session, Reservation $reservation): void
     {
-        if (! config('campe.analytics.enabled') || ! $session->get('analytics.consent') || ! $session->get('analytics.id')) {
+        if (! config('campe.analytics.enabled') || ! self::allowed($session) || ! $session->get('analytics.id')) {
             return;
         }
 

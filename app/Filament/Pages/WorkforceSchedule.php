@@ -241,7 +241,7 @@ final class WorkforceSchedule extends Page
             ->fillForm(fn (array $arguments): array => ['date' => $arguments['date'] ?? null, 'end_date' => $arguments['date'] ?? null])
             ->schema([
                 Select::make('user_id')->label('Nhân viên')->options(fn (): array => $this->employees())->searchable()->required(),
-                Select::make('template_id')->label('Mẫu ca')->options(fn (): array => $this->templates()->orderBy('name')->pluck('name', 'id')->all())->searchable()->required(),
+                Select::make('template_id')->label('Mẫu ca')->options(fn (): array => $this->templateOptions())->searchable()->required(),
                 DatePicker::make('date')->label('Ngày bắt đầu')->native(false)->displayFormat('d/m/Y')->required(),
                 DatePicker::make('end_date')->label('Ngày kết thúc')->native(false)->displayFormat('d/m/Y')->required()
                     ->helperText('Tạo một ca theo mẫu cho mỗi ngày, tính cả ngày kết thúc.'),
@@ -344,6 +344,18 @@ final class WorkforceSchedule extends Page
 
         return DB::table('workforce_templates')->whereNull('archived_at')
             ->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branch->id));
+    }
+
+    /** Template options labelled with their hours, e.g. "CA 1 · 05:25–11:25" or "Ca đêm · 22:00–06:00 (hôm sau)". */
+    private function templateOptions(): array
+    {
+        return $this->templates()->orderBy('starts_at')->orderBy('name')->get(['id', 'name', 'starts_at', 'ends_at'])
+            ->mapWithKeys(function (object $template): array {
+                $hours = substr($template->starts_at, 0, 5).'–'.substr($template->ends_at, 0, 5);
+                $overnight = $template->ends_at < $template->starts_at ? ' (hôm sau)' : '';
+
+                return [$template->id => "{$template->name} · {$hours}{$overnight}"];
+            })->all();
     }
 
     private function employees(): array

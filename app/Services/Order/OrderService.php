@@ -15,6 +15,7 @@ use App\Enums\Order\OrderStatus;
 use App\Enums\Order\OrderType;
 use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentStatus;
+use App\Enums\Promotion\PromotionChannel;
 use App\Enums\Reservation\ReservationStatus;
 use App\Enums\User\Permission;
 use App\Events\ActivityOccurred;
@@ -35,6 +36,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Inventory\FoodInventory;
 use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Payment\PaymentService;
+use App\Services\Promotion\PromotionService;
 use App\Support\CodeGenerator;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -60,6 +62,7 @@ final class OrderService
         private readonly PaymentGatewayManager $gateways,
         private readonly AuditLogger $audit,
         private readonly FoodInventory $inventory,
+        private readonly PromotionService $promotions,
     ) {}
 
     /**
@@ -76,13 +79,14 @@ final class OrderService
         PaymentMethod $method,
         string $idempotencyKey,
         ?string $guestHash = null,
+        ?string $promotionCode = null,
     ): Order {
         if ($customer === null && ($guestHash === null || $details->qrToken === null
             || ! in_array($method, $this->guestQrMethods(), true))) {
             throw new InvalidOrder('Đơn khách vãng lai cần mã QR hợp lệ và phương thức thanh toán tại chỗ.');
         }
         try {
-            return DB::transaction(fn (): Order => $this->placeWithinTransaction($customer, $branch, $lines, $details, $method, $idempotencyKey, $guestHash));
+            return DB::transaction(fn (): Order => $this->placeWithinTransaction($customer, $branch, $lines, $details, $method, $idempotencyKey, $guestHash, $promotionCode));
         } catch (UniqueConstraintViolationException $e) {
             return Order::query()
                 ->when($customer, fn ($q) => $q->where('user_id', $customer->id)->where('idempotency_key', $idempotencyKey),
@@ -100,6 +104,7 @@ final class OrderService
         PaymentMethod $method,
         string $idempotencyKey,
         ?string $guestHash,
+        ?string $promotionCode,
     ): Order {
         $existing = $customer ? Order::query()->where('user_id', $customer->id)->where('idempotency_key', $idempotencyKey)->first()
             : Order::query()->where('guest_checkout_hash', $guestHash)->first();
@@ -172,6 +177,10 @@ final class OrderService
             throw new MenuItemUnavailable('Some items in your cart changed or are unavailable. Please review your cart.');
         }
 
+        $promotionContext = $this->promotions->contextForCart(PromotionChannel::OnlineOrder, $branch->id, $priced, $customer?->id, $customer !== null ? $details->phone : null);
+        $promotion = $this->promotions->apply($promotionContext, $promotionCode);
+        $priced = $priced->withDiscount($promotion->discount);
+
         $online = $method->requiresPrepayment();
         $dueBy = $online ? now()->addMinutes($this->gateways->orderPaymentWindowMinutes($method)) : null;
 
@@ -204,6 +213,7 @@ final class OrderService
             $this->snapshotLine($order, $line);
         }
 
+        $this->promotions->record($promotion, $promotionContext, $order);
         $this->inventory->reserve($order);
         if ($method !== PaymentMethod::ChargeToStay) {
             $this->payments->createFor($order, $method, $dueBy);
@@ -216,8 +226,13 @@ final class OrderService
         return $order;
     }
 
-    /** Staff/admin move an order through its lifecycle. */
-    public function transition(User $actor, Order $order, OrderStatus $to, ?string $reason = null): Order
+    /**
+     * Staff/admin move an order through its lifecycle. $prepared only matters
+     * when cancelling an order whose ingredients were already issued: true =
+     * the drink was made and thrown away (waste), false = ingredients unused
+     * (back to stock), null = unknown (treated as waste).
+     */
+    public function transition(User $actor, Order $order, OrderStatus $to, ?string $reason = null, ?bool $prepared = null): Order
     {
         if (! $actor->hasPermission(Permission::OrdersProcess) || ! $actor->canAccessBranch($order->branch_id)) {
             throw new AuthorizationException('You may not update orders for this branch.');
@@ -227,14 +242,14 @@ final class OrderService
             throw new InvalidOrder('Please give a reason.');
         }
 
-        return DB::transaction(function () use ($actor, $order, $to, $reason): Order {
+        return DB::transaction(function () use ($actor, $order, $to, $reason, $prepared): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($order->status === OrderStatus::AwaitingPayment && $to !== OrderStatus::Cancelled) {
                 throw new InvalidStateTransition('This order has not been paid yet.');
             }
 
-            $this->apply($order, $to, $actor, $reason);
+            $this->apply($order, $to, $actor, $reason, $prepared);
 
             if (in_array($to, [OrderStatus::Cancelled, OrderStatus::Rejected], true)) {
                 $this->payments->closePendingFor($order);
@@ -418,7 +433,7 @@ final class OrderService
         return $count;
     }
 
-    private function apply(Order $order, OrderStatus $to, ?User $actor = null, ?string $reason = null): void
+    private function apply(Order $order, OrderStatus $to, ?User $actor = null, ?string $reason = null, ?bool $prepared = null): void
     {
         if (! $order->status->canTransitionTo($to)) {
             throw InvalidStateTransition::between('order', $order->status, $to);
@@ -435,8 +450,12 @@ final class OrderService
             $attributes['cancellation_reason'] = $reason ? mb_substr($reason, 0, 255) : null;
         }
 
-        $this->inventory->transition($order, $to, $actor);
+        $this->inventory->transition($order, $to, $actor, $prepared);
         $order->forceFill($attributes)->save();
+
+        if (in_array($to, [OrderStatus::Cancelled, OrderStatus::Rejected], true)) {
+            $this->promotions->release($order, $to->value);
+        }
 
         $event = match ($to) {
             OrderStatus::Pending => ActivityEvent::OrderCreated, // paid online: now in the branch queue

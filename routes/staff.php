@@ -15,6 +15,7 @@ use App\Livewire\Staff\HandoverChecklist;
 use App\Livewire\Staff\ReservationBoard;
 use App\Livewire\Staff\ReservationDetail;
 use App\Livewire\Staff\SepayTransactions;
+use App\Livewire\Staff\StaffPerformance;
 use App\Livewire\Staff\StaffReceipts;
 use App\Livewire\Staff\StaffReports;
 use Illuminate\Http\Request;
@@ -54,6 +55,7 @@ Route::middleware(['auth', 'staff', 'throttle:240,1'])->prefix('staff')->name('s
     Route::get('/receipts', StaffReceipts::class)->name('receipts');
     Route::get('/sepay', SepayTransactions::class)->name('sepay');
     Route::get('/reports', StaffReports::class)->name('reports');
+    Route::get('/performance', StaffPerformance::class)->name('performance');
 });
 
 /*

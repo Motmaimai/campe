@@ -6,14 +6,18 @@ namespace App\Providers;
 
 use App\Http\Middleware\EnsureStaffPortalAccess;
 use App\Models\AccommodationType;
+use App\Models\Article;
+use App\Models\ArticleCategory;
 use App\Models\Branch;
 use App\Models\BranchMenuItem;
 use App\Models\BranchScene;
+use App\Models\Commission;
 use App\Models\DestinationSetting;
 use App\Models\HeroBanner;
 use App\Models\HomepageSetting;
 use App\Models\InventoryTemplate;
 use App\Models\Invoice;
+use App\Models\KpiScorecard;
 use App\Models\MenuCategory;
 use App\Models\ModifierGroup;
 use App\Models\ModifierOption;
@@ -22,10 +26,14 @@ use App\Models\Payment;
 use App\Models\PaymentSetting;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\Promotion;
+use App\Models\PromotionRedemption;
+use App\Models\ReferralLink;
 use App\Models\Reservation;
 use App\Models\Review;
 use App\Models\RoomHandover;
 use App\Models\RoomInspectionIncident;
+use App\Models\StaffIncentivePolicy;
 use App\Models\StayCharge;
 use App\Models\TelegramChannel;
 use App\Models\User;
@@ -102,6 +110,14 @@ class AppServiceProvider extends ServiceProvider
             'invoice' => Invoice::class,
             'stay_charge' => StayCharge::class,
             'telegram_channel' => TelegramChannel::class,
+            'referral_link' => ReferralLink::class,
+            'commission' => Commission::class,
+            'kpi_scorecard' => KpiScorecard::class,
+            'staff_incentive_policy' => StaffIncentivePolicy::class,
+            'promotion' => Promotion::class,
+            'promotion_redemption' => PromotionRedemption::class,
+            'article' => Article::class,
+            'article_category' => ArticleCategory::class,
         ]);
 
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());

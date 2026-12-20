@@ -1,65 +1,47 @@
 @use(App\Support\InventoryNumber)
-@use(Brick\Math\BigDecimal)
 @use(App\Enums\Inventory\MovementKind)
+@use(App\Enums\Inventory\StockControlMode)
+@use(App\Services\Inventory\InventoryOverview)
+@use(App\Services\Inventory\UsageReconciliation)
 @use(Carbon\CarbonImmutable)
 
 <x-filament-panels::page>
-    <style>
-        .food-tools { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
-        .food-tools { margin-bottom:1rem; }
-        .food-field { display:grid; gap:.375rem; }
-        .food-field-label { font-size:.875rem; font-weight:600; }
-        .food-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.625rem; }
-        .food-controls > .fi-input-wrp { min-width:0; min-height:2.375rem; }
-        .food-controls > .fi-btn { min-height:2.375rem; }
-        .food-date-control > .fi-input-wrp { width:min(100%,12rem); }
-        .food-tabs { margin-inline:0 auto; max-width:100%; }
-        .food-kpis { margin-top:.875rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr)); }
-        .food-kpis > div { display:flex; flex-direction:column; gap:.25rem; padding:.75rem .9rem; border-radius:.625rem; background:color-mix(in srgb,currentColor 5%,transparent); }
-        .food-kpis .campe-stat-value { margin-top:auto; }
-        .food-guide { margin-bottom:1rem; padding:.85rem 1rem; border-radius:.625rem; background:color-mix(in srgb,var(--primary-500) 9%,transparent); font-size:.875rem; }
-        .food-guide h3,.food-inspector h3 { font-weight:650; margin-bottom:.3rem; }
-        .food-steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.65rem; margin:.5rem 0; list-style:decimal inside; }
-        .food-steps li { padding:.55rem .65rem; border-radius:.5rem; background:color-mix(in srgb,currentColor 5%,transparent); }
-        .food-work-table { min-width:42rem; }
-        .food-work-table th { background:color-mix(in srgb,currentColor 4%,transparent); }
-        .food-work-table :is(th,td) { padding:.625rem .7rem; }
-        .food-work-table td { vertical-align:top; }
-        .food-version { margin:.35rem 0; padding:.35rem .55rem; border-radius:.5rem; background:color-mix(in srgb,currentColor 4%,transparent); }
-        .food-version summary { cursor:pointer; padding:.2rem 0; }
-        .food-version .food-tools { margin:.5rem 0 0; }
-        .food-inspector { margin-top:1rem; padding:.8rem; border-radius:.6rem; background:color-mix(in srgb,currentColor 4%,transparent); }
-        .food-empty { padding:1rem 0; max-width:43rem; }
-        .food-empty p { margin-top:.4rem; }
-    </style>
-
     <x-filament::section heading="Phạm vi kho" icon="heroicon-o-building-storefront" compact>
-        <div class="food-field">
-            <div class="food-controls">
-                <x-filament.branch-picker :options="$branches" model="branchId" :value="$branchId" :locked="count($branches) === 1 && (bool) $selectedBranch"
-                    :hint="$selectedBranch ? $balances->count().' nguyên liệu trong sổ' : null" />
+        <div class="inv-toolbar" style="margin-bottom:0">
+            <x-filament.branch-picker :options="$branches" model="branchId" :value="$branchId" :locked="count($branches) === 1 && (bool) $selectedBranch"
+                :hint="$selectedBranch ? $kpis['tracked'].' nguyên liệu theo dõi' : null" />
             @if ($selectedBranch)
-                <x-filament::badge :color="$enforced ? 'success' : 'gray'">{{ $enforced ? 'Đang kiểm soát bán' : 'Kiểm soát bán đang tắt' }}</x-filament::badge>
+                <x-filament::badge :color="$mode->getColor()" :tooltip="$mode->getDescription()">{{ $mode->badge() }}</x-filament::badge>
+                <span class="inv-spacer"></span>
+                {{ $this->getAction('mode') }}
             @endif
-            @if ($productId)
-                <x-filament::link :href="\App\Filament\Pages\FoodInventoryPage::getUrl()">Xem toàn bộ món</x-filament::link>
-            @endif
-            </div>
         </div>
         <p wire:loading.delay role="status" class="campe-muted">Đang tải dữ liệu kho…</p>
         @if ($selectedBranch)
-        <div class="campe-stat-grid food-kpis" aria-label="Tổng quan kho">
-            <div><span>Nguyên liệu trong sổ</span><div class="campe-stat-value">{{ $balances->count() }}</div></div>
-            <div><span>Chưa kiểm kê hôm nay</span><div class="campe-stat-value">{{ $balances->where('checked', false)->count() }}</div></div>
-            <div><span>Hết tồn khả dụng</span><div class="campe-stat-value">{{ $balances->where('depleted', true)->count() }}</div></div>
-            <div><span>Size thiếu công thức</span><div class="campe-stat-value">{{ $missingRecipes }}</div></div>
-        </div>
+            <div class="inv-kpis" aria-label="Tổng quan kho">
+                <button type="button" class="inv-kpi {{ $kpis['out'] ? 'is-danger' : '' }}" wire:click="filterStock('out')">
+                    <span>Hết hàng{{ $kpis['negative'] ? ' / âm kho' : '' }}</span><strong>{{ $kpis['out'] }}</strong>
+                </button>
+                <button type="button" class="inv-kpi {{ $kpis['low'] ? 'is-warning' : '' }}" wire:click="filterStock('low')">
+                    <span>Sắp hết</span><strong>{{ $kpis['low'] }}</strong>
+                </button>
+                <button type="button" class="inv-kpi" wire:click="filterStock('unchecked')">
+                    <span>Chưa kiểm kê hôm nay</span><strong>{{ $kpis['unchecked'] }}</strong>
+                </button>
+                <button type="button" class="inv-kpi {{ $kpis['missing'] ? 'is-warning' : '' }}" wire:click="openWorkArea('recipe')">
+                    <span>Size đang bán chưa có công thức</span><strong>{{ $kpis['missing'] }}</strong>
+                </button>
+                <div class="inv-kpi"><span>Giá trị tồn kho</span><strong>{{ InventoryNumber::vnd($kpis['value']) }}</strong></div>
+            </div>
+            @if ($mode === StockControlMode::Enforce && $kpis['missing'] > 0)
+                <p class="inv-error" role="alert">Đang kiểm soát bán: {{ $kpis['missing'] }} size chưa có công thức đang bị tạm hết món. Hãy lập công thức hoặc chuyển chế độ "vẫn cho bán khi thiếu".</p>
+            @endif
         @endif
     </x-filament::section>
 
     @if ($selectedBranch)
-        <x-filament::tabs label="Công việc kho" class="food-tabs">
-            @foreach (['stock' => ['Kiểm kê và tồn kho', 'heroicon-o-clipboard-document-check'], 'recipe' => ['Công thức', 'heroicon-o-beaker'], 'usage' => ['Đối soát tiêu hao', 'heroicon-o-scale'], 'history' => ['Sổ biến động', 'heroicon-o-rectangle-stack']] as $area => [$label, $icon])
+        <x-filament::tabs label="Công việc kho">
+            @foreach (['stock' => ['Tồn kho', 'heroicon-o-archive-box'], 'recipe' => ['Công thức món', 'heroicon-o-beaker'], 'usage' => ['Thất thoát & đối soát', 'heroicon-o-scale'], 'history' => ['Lịch sử kho', 'heroicon-o-clock']] as $area => [$label, $icon])
                 <x-filament::tabs.item :active="$workArea === $area" :icon="$icon" wire:click="openWorkArea('{{ $area }}')">{{ $label }}</x-filament::tabs.item>
             @endforeach
         </x-filament::tabs>
@@ -68,28 +50,75 @@
     @endif
 
     @if ($selectedBranch && $workArea === 'stock')
-        <x-filament::section heading="Kiểm kê và tồn kho" icon="heroicon-o-clipboard-document-check">
-            <aside class="food-guide">
-                <h3>Kiểm kê cuối ca hoặc cuối ngày</h3>
-                <ol class="food-steps"><li>Chọn nguyên liệu cần kiểm</li><li>Đếm lượng còn trong kho theo đơn vị gốc</li><li>Đối chiếu và xác nhận ghi sổ</li></ol>
-                <p><strong>Khả dụng = Tồn sổ − Đang giữ.</strong> Hàng mới nhập hoặc hàng hỏng cần ghi chứng từ tương ứng.</p>
-            </aside>
-            <div class="food-tools">{{ $this->getAction('count') }} {{ $this->getAction('post_stock') }} {{ $this->getAction('ingredient') }}</div>
-            @if ($balances->isEmpty())
-                <div class="food-empty"><strong>Chưa có nguyên liệu trong sổ kho</strong><p>Tạo mã nguyên liệu rồi ghi chứng từ nhập tồn đầu cho chi nhánh để lập danh sách kiểm kê.</p></div>
+        <x-filament::section>
+            <details class="inv-help">
+                <summary>Cách đọc bảng tồn kho</summary>
+                <ul>
+                    <li><b>Tồn trên sổ</b>: lượng đang có theo sổ sách. Tự giảm khi đơn chuyển sang "Đang pha" (theo công thức món).</li>
+                    <li><b>Giữ cho đơn</b>: lượng đã hẹn cho các đơn đã đặt nhưng chưa pha.</li>
+                    <li><b>Còn bán được</b> = Tồn trên sổ − Giữ cho đơn.</li>
+                    <li>Hàng mới về: <b>Nhập hàng</b>. Hỏng, đổ vỡ: <b>Báo hao hụt</b>. Cuối ngày: <b>Phiếu kiểm kê</b> để biết thất thoát.</li>
+                </ul>
+            </details>
+            <div class="inv-toolbar">
+                {{ $this->getAction('receive') }} {{ $this->getAction('waste') }} {{ $this->getAction('countSheet') }} {{ $this->getAction('ingredient') }}
+            </div>
+            <div class="inv-toolbar">
+                <div class="inv-chips" role="group" aria-label="Lọc nguyên liệu">
+                    @foreach (['all' => 'Tất cả', 'out' => 'Hết / âm', 'low' => 'Sắp hết', 'unchecked' => 'Chưa kiểm hôm nay'] as $filter => $label)
+                        <button type="button" class="inv-chip" aria-pressed="{{ $stockFilter === $filter ? 'true' : 'false' }}" wire:click="filterStock('{{ $filter }}')">{{ $label }}</button>
+                    @endforeach
+                </div>
+                <span class="inv-spacer"></span>
+                <x-filament::input.wrapper prefix-icon="heroicon-m-magnifying-glass">
+                    <x-filament::input type="search" wire:model.live.debounce.300ms="stockSearch" placeholder="Tìm nguyên liệu" aria-label="Tìm nguyên liệu" />
+                </x-filament::input.wrapper>
+            </div>
+            @if ($kpis['tracked'] === 0)
+                <div class="inv-empty"><strong>Chưa có nguyên liệu nào</strong>Tạo nguyên liệu, rồi dùng "Nhập hàng" để ghi tồn đầu kỳ.</div>
+            @elseif ($stock->isEmpty())
+                <div class="inv-empty"><strong>Không có nguyên liệu phù hợp bộ lọc</strong></div>
             @else
                 <div class="campe-scroll">
-                    <table class="campe-table food-work-table">
-                        <thead><tr><th>Nguyên liệu</th><th>Tồn sổ</th><th>Đang giữ</th><th>Khả dụng</th><th>Giá trị tồn</th><th>Kiểm kê hôm nay</th><th>Thao tác</th></tr></thead>
+                    <table class="inv-table">
+                        <thead><tr>
+                            <th>Nguyên liệu</th><th class="num">Tồn trên sổ</th><th class="num">Giữ cho đơn</th><th class="num">Còn bán được</th>
+                            <th class="num">Mức tối thiểu</th><th class="num">Giá trị</th><th>Kiểm kê hôm nay</th><th><span class="sr-only">Thao tác</span></th>
+                        </tr></thead>
                         <tbody>
-                            @foreach ($balances as $row)
-                                <tr wire:key="ingredient-{{ $row->ingredient_id }}">
-                                    <td><strong>{{ $row->name }}</strong><div class="campe-muted">{{ $row->code }} · {{ $row->unit }}</div></td>
-                                    <td>{{ InventoryNumber::whole($row->on_hand) }}</td><td>{{ InventoryNumber::whole($row->reserved) }}</td>
-                                    <td>@if ($row->depleted)<x-filament::badge color="warning">Hết khả dụng</x-filament::badge>@else {{ InventoryNumber::whole($row->available) }} @endif</td>
-                                    <td>{{ InventoryNumber::vnd($row->value) }}</td>
+                            @foreach ($stock as $row)
+                                <tr wire:key="stock-{{ $row->ingredient_id }}" class="is-{{ $row->status }}">
+                                    <td>
+                                        <strong>{{ $row->name }}</strong>
+                                        <div class="campe-muted">{{ $row->code }} · {{ $row->unit }}</div>
+                                    </td>
+                                    <td class="num">{{ InventoryNumber::quantity($row->on_hand) }}</td>
+                                    <td class="num">{{ InventoryNumber::quantity($row->reserved) }}</td>
+                                    <td class="num">
+                                        @switch($row->status)
+                                            @case(InventoryOverview::STATUS_NEGATIVE)<x-filament::badge color="danger">Âm {{ InventoryNumber::quantity($row->available) }}</x-filament::badge>@break
+                                            @case(InventoryOverview::STATUS_OUT)<x-filament::badge color="danger">Hết hàng</x-filament::badge>@break
+                                            @case(InventoryOverview::STATUS_LOW)<x-filament::badge color="warning">Sắp hết · {{ InventoryNumber::quantity($row->available) }}</x-filament::badge>@break
+                                            @default {{ InventoryNumber::quantity($row->available) }}
+                                        @endswitch
+                                    </td>
+                                    <td class="num">
+                                        <x-filament::link tag="button" size="sm" wire:click="mountAction('minLevel', { ingredient: {{ (int) $row->ingredient_id }} })">
+                                            {{ $row->min_level === null ? 'Đặt mức' : InventoryNumber::quantity($row->min_level) }}
+                                        </x-filament::link>
+                                    </td>
+                                    <td class="num">{{ InventoryNumber::vnd($row->value) }}</td>
                                     <td><x-filament::badge :color="$row->checked ? 'success' : 'gray'">{{ $row->checked ? 'Đã kiểm' : 'Chờ kiểm' }}</x-filament::badge></td>
-                                    <td><x-filament::button size="sm" color="gray" wire:click="mountAction('count', { ingredient: {{ (int) $row->ingredient_id }} })">{{ $row->checked ? 'Đếm lại' : 'Bắt đầu đếm' }}</x-filament::button></td>
+                                    <td>
+                                        <div class="inv-row-actions">
+                                            <x-filament::button size="xs" color="gray" wire:click="mountAction('receive', { ingredient: {{ (int) $row->ingredient_id }} })">Nhập</x-filament::button>
+                                            <x-filament::button size="xs" color="gray" wire:click="mountAction('waste', { ingredient: {{ (int) $row->ingredient_id }} })">Hao hụt</x-filament::button>
+                                            <x-filament::button size="xs" color="gray" wire:click="mountAction('count', { ingredient: {{ (int) $row->ingredient_id }} })">{{ $row->checked ? 'Đếm lại' : 'Kiểm kê' }}</x-filament::button>
+                                            @if (auth()->user()->isSuperAdmin())
+                                                <x-filament::icon-button size="sm" color="gray" icon="heroicon-m-pencil-square" label="Sửa nguyên liệu" wire:click="mountAction('editIngredient', { ingredient: {{ (int) $row->ingredient_id }} })" />
+                                            @endif
+                                        </div>
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -98,203 +127,240 @@
             @endif
         </x-filament::section>
     @elseif ($selectedBranch && $workArea === 'recipe')
-        <x-filament::section heading="Công thức theo size" icon="heroicon-o-beaker">
-            <aside class="food-guide">
-                <h3>Thiết lập định mức trước khi bán</h3>
-                <p>Chọn món và size, khai báo lượng nguyên liệu cho một phần, rồi áp dụng phiên bản cần dùng. Kiểm tra công suất và các size còn thiếu công thức trước khi bật kiểm soát bán.</p>
-            </aside>
-            <div class="food-tools">{{ $this->getAction('enforcement') }}</div>
-            <div class="campe-scroll">
-                <table class="campe-table food-work-table">
-                    <thead><tr><th>Món · Size / SKU</th><th>Phiên bản công thức</th><th>Thao tác</th></tr></thead>
-                    <tbody>
-                        @forelse ($variants as $id => $name)
-                            @php
-                                $availableVersions = $versions->get($id, collect());
-                                $applied = $availableVersions->firstWhere('enabled', true);
-                            @endphp
-                            <tr wire:key="recipe-variant-{{ $id }}">
-                                <td><strong>{{ $name }}</strong></td>
-                                <td>
-                                    @unless ($applied)<x-filament::badge color="warning">{{ $availableVersions->isEmpty() ? 'Chưa có công thức' : 'Chưa áp dụng' }}</x-filament::badge>@endunless
-                                    @foreach ($availableVersions as $version)
-                                        <details class="food-version" @if ($applied?->id === $version->id) open @endif>
-                                            <summary>
-                                                Phiên bản {{ $version->version }} · {{ $applied?->id === $version->id ? 'Đang áp dụng' : 'Chưa áp dụng' }}
-                                            </summary>
-                                            @if (filled($version->notes))<p style="white-space:pre-wrap">{{ $version->notes }}</p>@endif
-                                            <ul class="campe-muted">
-                                                @foreach (json_decode($version->lines, true, flags: JSON_THROW_ON_ERROR) as $line)
-                                                    <li>{{ $line['name'] ?? $line['code'] }} · {{ InventoryNumber::whole($line['net']) }} {{ $line['unit'] }}</li>
-                                                @endforeach
-                                            </ul>
-                                            @if ($applied?->id !== $version->id)
-                                                <div class="food-tools">
-                                                    <x-filament::button size="xs" color="gray" wire:click="mountAction('applyVersion', { variant: {{ $id }}, version: {{ $version->id }} })">Áp dụng</x-filament::button>
-                                                    <x-filament::button size="xs" color="gray" wire:click="mountAction('publish', { variant: {{ $id }}, version: {{ $version->id }} })">Sửa</x-filament::button>
-                                                    <x-filament::button size="xs" color="danger" wire:click="mountAction('archiveVersion', { variant: {{ $id }}, version: {{ $version->id }} })">Xóa</x-filament::button>
-                                                </div>
-                                            @endif
-                                        </details>
-                                    @endforeach
-                                </td>
-                                <td>
-                                    <div class="food-tools">
-                                        <x-filament::button size="sm" wire:click="mountAction('publish', { variant: {{ $id }} })">{{ $availableVersions->isEmpty() ? 'Tạo công thức' : 'Thêm phiên bản' }}</x-filament::button>
-                                        @if ($applied)<x-filament::button size="sm" color="gray" wire:click="inspectRecipe({{ $id }})">Xem công suất</x-filament::button>@endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="3">Chi nhánh chưa có món trong thực đơn hoặc lịch sử bán.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
+        <x-filament::section>
+            <details class="inv-help">
+                <summary>Công thức dùng để làm gì?</summary>
+                <ul>
+                    <li>Mỗi ly bán ra, hệ thống trừ kho đúng lượng nguyên liệu trong công thức của size đó (khi đơn chuyển "Đang pha").</li>
+                    <li><b>Hao hụt khi pha</b>: phần mất đi khi pha (bã, dính ly). Ví dụ dùng 18 g, hao hụt 10% → kho trừ 20 g.</li>
+                    <li><b>Topping</b>: "Cộng thêm" trừ thêm nguyên liệu; "Thay thế cho…" dùng nguyên liệu này thay nguyên liệu gốc (ví dụ sữa yến mạch thay sữa tươi).</li>
+                </ul>
+            </details>
+            <livewire:inventory.recipe-editor :branch-id="(int) $selectedBranch->id" :product-id="$productId" :key="'recipes-'.$selectedBranch->id" />
+        </x-filament::section>
+    @elseif ($selectedBranch && $workArea === 'usage')
+        <x-filament::section>
+            <details class="inv-help" open>
+                <summary>Thất thoát được tính thế nào?</summary>
+                <ul>
+                    <li><b>Theo công thức</b>: lượng các đơn đã pha lẽ ra phải dùng.</li>
+                    <li><b>Hao hụt đã báo</b>: hỏng, đổ vỡ, đồ pha bị hủy mà nhân viên đã ghi.</li>
+                    <li><b>Thất thoát</b>: phần <b>thiếu khi kiểm kê</b> — không giải thích được bằng bán hàng hay hao hụt. Số âm nghĩa là kiểm kê thấy thừa.</li>
+                    <li>Cần <b>kiểm kê</b> trong kỳ thì mới đối soát được. Mức {{ UsageReconciliation::OK_PERCENT }}% trở xuống là bình thường, trên {{ UsageReconciliation::WATCH_PERCENT }}% là bất thường.</li>
+                </ul>
+            </details>
+            <div class="inv-toolbar">
+                <div class="inv-chips" role="group" aria-label="Chọn kỳ">
+                    <button type="button" class="inv-chip" wire:click="usagePeriod('yesterday')">Hôm qua</button>
+                    <button type="button" class="inv-chip" wire:click="usagePeriod('7days')">7 ngày</button>
+                    <button type="button" class="inv-chip" wire:click="usagePeriod('month')">Tháng này</button>
+                </div>
+                <label class="flex items-center gap-2 text-sm">Từ
+                    <x-filament::input.wrapper><x-filament::input type="date" wire:model.live="usageFrom" /></x-filament::input.wrapper>
+                </label>
+                <label class="flex items-center gap-2 text-sm">đến
+                    <x-filament::input.wrapper><x-filament::input type="date" wire:model.live="usageTo" /></x-filament::input.wrapper>
+                </label>
+                <span class="inv-spacer"></span>
+                {{ $this->getAction('countSheet') }}
             </div>
-            @if ($recipe)
-                <div class="food-inspector">
-                <h3>Công suất và định mức · Phiên bản {{ $recipe->version }}</h3>
-                <p>Công suất {{ $capacity['capacity'] === null ? 'không giới hạn bởi kho' : InventoryNumber::whole($capacity['capacity']) }}</p>
-                <p>Giá vốn ước tính theo nguyên liệu theo dõi kho · {{ $capacity['estimated_cost'] === null ? 'Chưa đủ dữ liệu' : InventoryNumber::vnd($capacity['estimated_cost']) }}</p>
-                @if ($capacity['limiting'])<p>Nguyên liệu giới hạn {{ implode(', ', $capacity['limiting']) }}</p>@endif
+            @if ($usageError)
+                <p class="inv-error" role="alert">{{ $usageError }}</p>
+            @elseif ($usage->isEmpty())
+                <div class="inv-empty"><strong>Kỳ này chưa có biến động kho</strong>Chọn kỳ khác hoặc kiểm tra chế độ trừ kho.</div>
+            @else
+                @php
+                    $lossTotal = $usage->reduce(fn ($sum, $row) => $sum->plus($row['loss']), \Brick\Math\BigDecimal::zero());
+                @endphp
+                <div class="inv-chips" style="margin-bottom:.75rem">
+                    <x-filament::badge color="danger">{{ $usage->where('status', UsageReconciliation::ALERT)->count() }} bất thường</x-filament::badge>
+                    <x-filament::badge color="warning">{{ $usage->where('status', UsageReconciliation::WATCH)->count() }} cần xem</x-filament::badge>
+                    <x-filament::badge color="gray">{{ $usage->where('status', UsageReconciliation::UNCOUNTED)->count() }} chưa kiểm kê</x-filament::badge>
+                    <x-filament::badge :color="$lossTotal->isPositive() ? 'danger' : 'success'">Tổng thất thoát {{ InventoryNumber::vnd((string) $lossTotal) }}</x-filament::badge>
+                </div>
                 <div class="campe-scroll">
-                    <table class="campe-table">
-                        <thead><tr><th>Mã nguyên liệu</th><th>Tùy chọn</th><th>Lượng dùng</th><th>Hiệu suất</th><th>Lượng xuất</th></tr></thead>
+                    <table class="inv-table">
+                        <thead><tr>
+                            <th>Nguyên liệu</th><th class="num">Nhập trong kỳ</th><th class="num">Theo công thức</th><th class="num">Hao hụt đã báo</th>
+                            <th class="num">Thực tế dùng</th><th class="num">Thất thoát</th><th class="num">Giá trị</th><th>Đánh giá</th>
+                        </tr></thead>
                         <tbody>
-                            @foreach ($recipeLines as $line)
-                                <tr><td>{{ $line['code'] }}</td><td>{{ $line['option_id'] ?? 'Mặc định' }}</td><td>{{ InventoryNumber::whole($line['net']) }} {{ $line['unit'] }}</td><td>{{ InventoryNumber::whole(BigDecimal::of($line['yield'])->multipliedBy(100)) }}%</td><td>{{ InventoryNumber::whole($line['gross']) }} {{ $line['unit'] }}</td></tr>
+                            @foreach ($usage as $row)
+                                <tr wire:key="usage-{{ $row['ingredient_id'] }}" class="is-{{ $row['status'] }}">
+                                    <td>
+                                        <x-filament::link tag="button" wire:click="toggleUsageDetail({{ $row['ingredient_id'] }})">{{ $row['name'] }}</x-filament::link>
+                                        <div class="campe-muted">{{ $row['unit'] }}{{ $row['counted_at'] ? ' · kiểm kê lúc '.$row['counted_at']->format('H:i d/m') : '' }}</div>
+                                    </td>
+                                    <td class="num">{{ InventoryNumber::quantity($row['received']) }}</td>
+                                    <td class="num">{{ InventoryNumber::quantity($row['recipe']) }}</td>
+                                    <td class="num">{{ InventoryNumber::quantity($row['waste']) }}</td>
+                                    <td class="num">{{ $row['actual'] === null ? '—' : InventoryNumber::quantity($row['actual']) }}</td>
+                                    <td class="num">
+                                        @if ($row['shortage'] === null)
+                                            —
+                                        @else
+                                            {{ InventoryNumber::quantity($row['shortage']) }}@if ($row['percent'] !== null) <span class="campe-muted">({{ str_replace('.', ',', $row['percent']) }}%)</span>@endif
+                                        @endif
+                                    </td>
+                                    <td class="num">{{ $row['shortage'] === null ? '—' : InventoryNumber::vnd($row['loss']) }}</td>
+                                    <td>
+                                        @switch($row['status'])
+                                            @case(UsageReconciliation::ALERT)<x-filament::badge color="danger">Bất thường</x-filament::badge>@break
+                                            @case(UsageReconciliation::WATCH)<x-filament::badge color="warning">Cần xem</x-filament::badge>@break
+                                            @case(UsageReconciliation::OK)<x-filament::badge color="success">Bình thường</x-filament::badge>@break
+                                            @default
+                                                <x-filament::button size="xs" color="gray" wire:click="mountAction('count', { ingredient: {{ $row['ingredient_id'] }} })">Chưa kiểm kê · Kiểm ngay</x-filament::button>
+                                        @endswitch
+                                    </td>
+                                </tr>
+                                @if ($usageDetail === $row['ingredient_id'])
+                                    <tr wire:key="usage-detail-{{ $row['ingredient_id'] }}">
+                                        <td colspan="8">
+                                            @forelse ($usageDetailRows as $move)
+                                                @php $kind = MovementKind::from($move->kind); @endphp
+                                                <div class="campe-list-row">
+                                                    <span><x-filament::badge size="sm" :color="$kind->getColor()">{{ $kind->getLabel() }}</x-filament::badge>
+                                                        {{ $move->order_code ? 'Đơn '.$move->order_code.' · ' : '' }}{{ $kind === MovementKind::Stocktake ? InventoryNumber::stocktakeNote($move->reason ?? '') : $move->reason }}</span>
+                                                    <span class="campe-muted">{{ InventoryNumber::quantity($move->quantity) }} {{ $row['unit'] }} · {{ CarbonImmutable::parse($move->created_at, 'UTC')->setTimezone($selectedBranch->timezone)->format('H:i d/m') }}</span>
+                                                </div>
+                                            @empty
+                                                <p class="campe-muted">Không có nhập, hao hụt hay kiểm kê trong kỳ.</p>
+                                            @endforelse
+                                        </td>
+                                    </tr>
+                                @endif
                             @endforeach
                         </tbody>
                     </table>
                 </div>
-                </div>
-            @elseif ($variantId)
-                <div class="food-empty"><strong>Size này chưa có công thức</strong><p>Phát hành định mức nguyên liệu và bao bì trước khi bật kiểm soát bán.</p></div>
             @endif
-        </x-filament::section>
-    @elseif ($selectedBranch && $workArea === 'usage')
-        <x-filament::section heading="Đối soát tiêu hao theo ngày" icon="heroicon-o-scale">
-            <aside class="food-guide">
-                <h3>Đối chiếu lượng kho đã xuất với lượng thực sự dùng</h3>
-                <ol class="food-steps">
-                    <li>Chọn ngày đã kết thúc để xem lượng xuất theo đơn bán</li>
-                    <li>Ghi tổng lượng nguyên liệu đã dùng và nguồn số liệu</li>
-                    <li>Rà soát chênh lệch với phiếu đo và công thức</li>
-                </ol>
-                <p><strong>Chênh lệch = Thực đo − Định mức đã xuất.</strong> Ví dụ xuất 30 g đường, thực dùng 35 g thì chênh +5 g. Chưa đo nghĩa là chưa có số liệu để so sánh. Số đo chỉ dùng để đối soát. Muốn điều chỉnh tồn, dùng kiểm kê hoặc chứng từ kho phù hợp.</p>
-            </aside>
-            <div class="food-field" style="margin-bottom:1rem">
-                <label for="food-report-date" class="food-field-label">Ngày đối soát</label>
-                <div class="food-controls food-date-control">
-                    <x-filament::input.wrapper><x-filament::input id="food-report-date" type="date" wire:model.live="reportDate" /></x-filament::input.wrapper>
-                    @if ($reportDate && $reportDate < $selectedBranch->today()->toDateString())
-                        {{ $this->getAction('measure') }}
-                    @else
-                        <p class="campe-muted">Có thể ghi số đo cho một ngày đã kết thúc.</p>
-                    @endif
-                </div>
-            </div>
-            @if ($usage->isNotEmpty())
-                <p class="food-tools">
-                    <x-filament::badge color="gray">{{ $usage->count() }} nguyên liệu</x-filament::badge>
-                    <x-filament::badge color="warning">{{ $usage->whereNull('actual')->count() }} chưa đo</x-filament::badge>
-                    <x-filament::badge color="info">{{ $usage->filter(fn ($row) => $row['variance'] !== null && ! BigDecimal::of($row['variance'])->isZero())->count() }} có chênh lệch</x-filament::badge>
-                </p>
-            @endif
-            <div class="campe-scroll">
-                <table class="campe-table food-work-table">
-                    <thead><tr><th>Nguyên liệu</th><th>Định mức đã xuất</th><th>Đo thực tế</th><th>Chênh lệch</th><th>Nguồn đo</th></tr></thead>
-                    <tbody>
-                        @forelse ($usage as $row)
-                            <tr wire:key="usage-{{ $row['ingredient_id'] }}">
-                                <td><strong>{{ $row['name'] }}</strong><div class="campe-muted">{{ $row['unit'] }}</div></td>
-                                <td>{{ InventoryNumber::whole($row['expected']) }}</td>
-                                <td>
-                                    @if ($row['actual'] === null)
-                                        <x-filament::badge color="warning">Chưa đo</x-filament::badge>
-                                    @else
-                                        {{ InventoryNumber::whole($row['actual']) }}
-                                    @endif
-                                </td>
-                                <td>
-                                    @if ($row['variance'] === null)
-                                        —
-                                    @else
-                                        @php
-                                            $variance = BigDecimal::of($row['variance']);
-                                        @endphp
-                                        <x-filament::badge :color="$variance->isZero() ? 'success' : 'warning'">
-                                            {{ $variance->isPositive() ? '+' : '' }}{{ InventoryNumber::whole($row['variance']) }} @if ($row['percent'] !== null) ({{ InventoryNumber::whole($row['percent']) }}%) @endif
-                                        </x-filament::badge>
-                                    @endif
-                                </td>
-                                <td>
-                                    @if ($row['actual'] === null && $reportDate < $selectedBranch->today()->toDateString())
-                                        <x-filament::button size="xs" color="gray" wire:click="mountAction('measure', { ingredient: {{ $row['ingredient_id'] }} })">Ghi số đo</x-filament::button>
-                                    @else
-                                        {{ $row['source'] ?? '—' }}
-                                    @endif
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="5">{{ $reportDate ? 'Ngày này chưa có xuất kho hoặc số đo.' : 'Chọn ngày cần đối soát.' }}</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
         </x-filament::section>
     @elseif ($selectedBranch && $workArea === 'history')
-        <x-filament::section heading="Sổ biến động" icon="heroicon-o-rectangle-stack" description="25 nhóm biến động gần nhất theo đơn hoặc chứng từ kho.">
-            <aside class="food-guide">
-                <h3>Truy lại lý do tồn kho thay đổi</h3>
-                <p>Mở chi tiết của một đơn để xem nguyên liệu theo từng món. Số lượng âm là xuất hoặc giảm tồn. Giá trị biến động là giá trị nguyên liệu trong kho. Tổng tiền đơn là số tiền bán hàng.</p>
-            </aside>
-            <div class="campe-scroll">
-                <table class="campe-table food-work-table">
-                    <thead><tr><th>Đơn / Chứng từ</th><th>Món và nguyên liệu</th><th>Giá trị biến động</th></tr></thead>
-                    <tbody>
-                        @forelse ($history as $entry)
-                            @php $order = $entry['order']; $first = $entry['movements']->first(); @endphp
-                            <tr>
-                                <td>
-                                    @if ($order)
-                                        <strong>Đơn {{ $order->code }}</strong>
-                                        <div>Tổng tiền đơn · {{ InventoryNumber::vnd($order->total) }}</div>
-                                    @else
-                                        <strong>{{ $first->name }}</strong>
-                                        <div class="campe-muted">{{ $first->kind === MovementKind::Stocktake->value ? InventoryNumber::stocktakeNote($first->reason ?? '') : ($first->reason ?? '—') }}</div>
-                                    @endif
-                                    <div class="campe-muted">{{ CarbonImmutable::parse($entry['movements']->max('created_at'), 'UTC')->setTimezone($selectedBranch->timezone)->format('H:i d/m/Y') }}</div>
-                                </td>
-                                <td>
-                                    @if ($order && $entry['items']->isNotEmpty())
-                                        <details class="food-version">
-                                        <summary>Chi tiết theo món</summary>
-                                    @endif
-                                    @foreach ($entry['items'] as $recipeItem)
-                                        <div><strong>{{ $recipeItem['item']->quantity }} × {{ $recipeItem['item']->product_name }} · {{ $recipeItem['item']->variant_name }}</strong></div>
-                                        <ul class="campe-muted">
-                                            @foreach ($recipeItem['lines']->where('tracked', true) as $line)
-                                                <li>{{ $line['name'] }} · {{ InventoryNumber::whole($line['gross_total']) }} {{ $line['unit'] }}</li>
-                                            @endforeach
-                                        </ul>
-                                    @endforeach
-                                    @if ($order && $entry['items']->isNotEmpty())</details>@endif
-                                    @if ($order)<div class="campe-muted">Tổng xuất theo nguyên liệu</div>@endif
-                                    <ul>
-                                        @foreach ($entry['movements'] as $row)
-                                            <li>{{ $order ? $row->name.' · ' : '' }}{{ InventoryNumber::whole($row->quantity) }} {{ $row->unit }}</li>
-                                        @endforeach
-                                    </ul>
-                                </td>
-                                <td>{{ InventoryNumber::vnd($entry['value']) }}</td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="3">Chưa có chứng từ.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
+        <x-filament::section>
+            <div class="inv-toolbar">
+                <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model.live="historyKind" aria-label="Loại biến động">
+                        <option value="">Mọi loại</option>
+                        @foreach (MovementKind::cases() as $kind)<option value="{{ $kind->value }}">{{ $kind->getLabel() }}</option>@endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model.live="historyIngredient" aria-label="Nguyên liệu">
+                        <option value="">Mọi nguyên liệu</option>
+                        @foreach ($ingredientNames as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+                <x-filament::input.wrapper><x-filament::input type="date" wire:model.live="historyFrom" aria-label="Từ ngày" /></x-filament::input.wrapper>
+                <x-filament::input.wrapper><x-filament::input type="date" wire:model.live="historyTo" aria-label="Đến ngày" /></x-filament::input.wrapper>
+                <x-filament::input.wrapper prefix-icon="heroicon-m-magnifying-glass">
+                    <x-filament::input type="search" wire:model.live.debounce.400ms="historySearch" placeholder="Mã đơn hoặc ghi chú" aria-label="Tìm theo mã đơn hoặc ghi chú" />
+                </x-filament::input.wrapper>
             </div>
+            @if ($history->isEmpty())
+                <div class="inv-empty"><strong>Chưa có biến động phù hợp</strong></div>
+            @else
+                @php
+                    $marginClass = fn (?string $margin, string $profit) => str_starts_with($profit, '-') ? 'inv-pct-alert'
+                        : ($margin === null ? '' : ((float) $margin < 50 ? 'inv-pct-watch' : 'inv-pct-ok'));
+                @endphp
+                <div class="inv-summary" aria-label="Tổng các đơn theo bộ lọc">
+                    <div><span>Đơn có xuất kho</span><strong>{{ $historyTotals['orders'] }}</strong></div>
+                    <div><span>Doanh thu (trước thuế)</span><strong>{{ InventoryNumber::vnd($historyTotals['revenue']) }}</strong></div>
+                    <div><span>Giá vốn nguyên liệu</span><strong>{{ InventoryNumber::vnd($historyTotals['cost']) }}</strong></div>
+                    <div><span>Lãi gộp</span><strong class="{{ $marginClass($historyTotals['margin'], $historyTotals['profit']) }}">{{ InventoryNumber::vnd($historyTotals['profit']) }}@if ($historyTotals['margin'] !== null) <small>· {{ str_replace('.', ',', $historyTotals['margin']) }}%</small>@endif</strong></div>
+                </div>
+                <p class="campe-muted" style="margin-bottom:.5rem">Giá vốn chỉ gồm nguyên liệu có theo dõi kho, tính theo giá nhập bình quân lúc xuất. Đơn đã hủy không tính doanh thu; nếu đồ đã pha bị đổ bỏ thì vẫn tính giá vốn.</p>
+                <div class="campe-scroll">
+                    <table class="inv-table inv-ledger">
+                        <thead><tr>
+                            <th>Thời gian</th><th>Đơn / chứng từ</th><th>Món và nguyên liệu đã xuất</th>
+                            <th class="num">Doanh thu</th><th class="num">Giá vốn NL</th><th class="num">Lãi gộp</th><th>Người thực hiện</th>
+                        </tr></thead>
+                        <tbody>
+                            @foreach ($history as $entry)
+                                @if ($entry['order'] !== null || isset($entry['ingredients']))
+                                    @php $order = $entry['order']; @endphp
+                                    <tr wire:key="entry-order-{{ $order?->id ?? $entry['movements']->first()->order_id }}">
+                                        <td class="num">{{ CarbonImmutable::parse($entry['created_at'], 'UTC')->setTimezone($selectedBranch->timezone)->format('H:i d/m/Y') }}</td>
+                                        <td>
+                                            <strong>Đơn {{ $order?->code ?? '#'.$entry['movements']->first()->order_id }}</strong>
+                                            <div class="inv-chips" style="margin-top:.25rem">
+                                                @if ($order)<x-filament::badge size="sm" :color="$order->status->getColor()">{{ $order->status->getLabel() }}</x-filament::badge>@endif
+                                                @foreach ($entry['kinds'] as $kind)
+                                                    @continue($kind === MovementKind::Sale)
+                                                    <x-filament::badge size="sm" :color="$kind->getColor()">{{ $kind->getLabel() }}</x-filament::badge>
+                                                @endforeach
+                                            </div>
+                                        </td>
+                                        <td>
+                                            @if ($order)
+                                                <ul class="inv-items">
+                                                    @foreach ($order->items as $item)
+                                                        <li><b>{{ $item->quantity }} ×</b> {{ $item->product_name }} · {{ $item->variant_name }}@if ($item->modifiers->isNotEmpty())<span class="campe-muted"> ({{ $item->modifiers->pluck('option_name')->join(', ') }})</span>@endif</li>
+                                                    @endforeach
+                                                </ul>
+                                            @endif
+                                            <div class="inv-ingredients">
+                                                @foreach ($entry['ingredients'] as $ingredient)
+                                                    <span>{{ $ingredient['name'] }} <b>{{ InventoryNumber::quantity($ingredient['quantity']) }} {{ $ingredient['unit'] }}</b></span>
+                                                @endforeach
+                                            </div>
+                                            <details class="inv-ledger-detail">
+                                                <summary>Chi tiết xuất kho</summary>
+                                                <table class="inv-table">
+                                                    @foreach ($entry['movements'] as $move)
+                                                        @php $kind = MovementKind::from($move->kind); @endphp
+                                                        <tr>
+                                                            <td><x-filament::badge size="sm" :color="$kind->getColor()">{{ $kind->getLabel() }}</x-filament::badge></td>
+                                                            <td>{{ $move->name }}</td>
+                                                            <td class="num">{{ str_starts_with((string) $move->quantity, '-') ? '' : '+' }}{{ InventoryNumber::quantity($move->quantity) }} {{ $move->unit }}</td>
+                                                            <td class="num campe-muted">còn {{ InventoryNumber::quantity($move->balance_after) }}</td>
+                                                            <td class="num">{{ InventoryNumber::vnd($move->value) }}</td>
+                                                        </tr>
+                                                    @endforeach
+                                                </table>
+                                            </details>
+                                        </td>
+                                        <td class="num">{{ InventoryNumber::vnd($entry['revenue']) }}</td>
+                                        <td class="num">{{ InventoryNumber::vnd($entry['cost']) }}</td>
+                                        <td class="num">
+                                            <strong class="{{ $marginClass($entry['margin'], $entry['profit']) }}">{{ InventoryNumber::vnd($entry['profit']) }}</strong>
+                                            @if ($entry['margin'] !== null)<div class="campe-muted">{{ str_replace('.', ',', $entry['margin']) }}%</div>@endif
+                                        </td>
+                                        <td>{{ $entry['actor'] ?? 'Hệ thống' }}</td>
+                                    </tr>
+                                @else
+                                    @php $move = $entry['movements']->first(); $kind = MovementKind::from($move->kind); @endphp
+                                    <tr wire:key="entry-move-{{ $move->id }}">
+                                        <td class="num">{{ CarbonImmutable::parse($move->created_at, 'UTC')->setTimezone($selectedBranch->timezone)->format('H:i d/m/Y') }}</td>
+                                        <td>
+                                            <x-filament::badge :color="$kind->getColor()">{{ $kind->getLabel() }}</x-filament::badge>
+                                            <div class="campe-muted" style="margin-top:.25rem">{{ $kind === MovementKind::Stocktake ? InventoryNumber::stocktakeNote($move->reason ?? '') : $move->reason }}</div>
+                                        </td>
+                                        <td>
+                                            <div class="inv-ingredients">
+                                                <span>{{ $move->name }} <b>{{ str_starts_with((string) $move->quantity, '-') ? '' : '+' }}{{ InventoryNumber::quantity($move->quantity) }} {{ $move->unit }}</b></span>
+                                                <span class="campe-muted">còn {{ InventoryNumber::quantity($move->balance_after) }} {{ $move->unit }}</span>
+                                            </div>
+                                        </td>
+                                        <td class="num campe-muted">—</td>
+                                        <td class="num">{{ InventoryNumber::vnd($move->value) }}</td>
+                                        <td class="num campe-muted">—</td>
+                                        <td>{{ $move->actor ?? 'Hệ thống' }}</td>
+                                    </tr>
+                                @endif
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <nav class="inv-pager" aria-label="Phân trang">
+                    <span class="campe-muted">Trang {{ $history->currentPage() }} / {{ $history->lastPage() }} · {{ $history->total() }} mục</span>
+                    <span class="inv-chips">
+                        <x-filament::button size="sm" color="gray" :disabled="$history->onFirstPage()" wire:click="historyGo({{ $history->currentPage() - 1 }})">Trước</x-filament::button>
+                        <x-filament::button size="sm" color="gray" :disabled="! $history->hasMorePages()" wire:click="historyGo({{ $history->currentPage() + 1 }})">Sau</x-filament::button>
+                    </span>
+                </nav>
+            @endif
         </x-filament::section>
     @endif
 </x-filament-panels::page>

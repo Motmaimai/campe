@@ -19,7 +19,12 @@ export function registerSelect(Alpine) {
         typedTimer: null,
 
         get selected() {
-            return this.options.find((o) => String(o.value) === String(this.value)) || null;
+            return this.options.find((o) => this.isSelected(o.value)) || null;
+        },
+
+        /** null/undefined (e.g. an empty nullable Livewire property) matches the '' option. */
+        isSelected(value) {
+            return String(value ?? '') === String(this.value ?? '');
         },
 
         get filtered() {
@@ -51,7 +56,7 @@ export function registerSelect(Alpine) {
         show() {
             this.open = true;
             this.query = '';
-            const current = this.filtered.findIndex((o) => String(o.value) === String(this.value));
+            const current = this.filtered.findIndex((o) => this.isSelected(o.value));
             this.active = current >= 0 ? current : 0;
             this.$nextTick(() => {
                 (this.searchable ? this.$refs.search : this.$refs.listbox)?.focus();
@@ -80,6 +85,7 @@ export function registerSelect(Alpine) {
             if (!option || option.disabled) return;
             this.value = option.value;
             this.$dispatch('change', { value: option.value });
+            this.$dispatch('picked', { value: option.value });
             this.close(true);
         },
 

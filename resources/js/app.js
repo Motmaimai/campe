@@ -12,6 +12,7 @@ import { registerDateRange } from './ui/date-range.js';
 import { registerPaymentHelpers } from './ui/payment.js';
 import { registerPos } from './pos/terminal.js';
 import { registerSignaturePad } from './ui/signature.js';
+import { registerAttendance } from './ui/attendance.js';
 
 if (document.querySelector('[data-campe-analytics]')) {
     import('./analytics/website.js').catch(() => {});
@@ -26,6 +27,7 @@ registerDateRange(Alpine);
 registerPaymentHelpers(Alpine);
 registerPos(Alpine);
 registerSignaturePad(Alpine);
+registerAttendance(Alpine);
 
 /* Header that becomes solid after scrolling past the hero. */
 Alpine.data('siteHeader', () => ({
@@ -58,3 +60,20 @@ Alpine.data('gallery', (count) => ({
 }));
 
 Livewire.start();
+
+/* App bar back button: return to the previous page of this site when there is one
+   (keeps filters and scroll position), otherwise follow the link to the parent page. */
+document.addEventListener('click', (event) => {
+    const link = event.target.closest('[data-app-back]');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    try {
+        const previous = document.referrer ? new URL(document.referrer) : null;
+        const skip = previous && /^\/(login|register|forgot-password|reset-password|payments)\b/.test(previous.pathname);
+        if (previous && !skip && previous.origin === window.location.origin && previous.href !== window.location.href && window.history.length > 1) {
+            event.preventDefault();
+            window.history.back();
+        }
+    } catch {
+        // Fall back to the link.
+    }
+});

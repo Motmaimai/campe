@@ -1,6 +1,7 @@
 <x-layouts.app :title="__('Tạo tài khoản')" :noindex="true">
     <x-auth-card :title="__('Tham gia Campe')" :lead="__('Một tài khoản cho đặt chỗ, gọi đồ uống, nhận/trả phòng và lịch sử chuyến đi.')">
-        <form method="POST" action="{{ url('/register') }}" class="grid gap-5">
+        <x-auth.google-button />
+        <form method="POST" action="{{ url('/register') }}" class="mt-5 grid gap-5">
             @csrf
             <x-field name="name" :label="__('Họ và tên')" autocomplete="name" required />
             <x-field name="email" :label="__('Email')" type="email" inputmode="email" autocomplete="email" required />

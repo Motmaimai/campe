@@ -6,12 +6,14 @@ namespace App\Services\Pos;
 
 use App\Data\CartLine;
 use App\Data\PosSale;
+use App\Data\PromotionQuote;
 use App\Enums\Order\OrderChannel;
 use App\Enums\Order\OrderStatus;
 use App\Enums\Order\OrderType;
 use App\Enums\Payment\PaymentMethod;
 use App\Enums\Payment\PaymentPurpose;
 use App\Enums\Payment\PaymentStatus;
+use App\Enums\Promotion\PromotionChannel;
 use App\Enums\Reservation\ReservationStatus;
 use App\Enums\User\Permission;
 use App\Exceptions\Domain\InvalidOrder;
@@ -30,6 +32,7 @@ use App\Services\Order\OrderService;
 use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\RefundService;
+use App\Services\Promotion\PromotionService;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -56,6 +59,7 @@ final class PosOrderService
         private readonly PaymentGatewayManager $gateways,
         private readonly RefundService $refunds,
         private readonly AuditLogger $audit,
+        private readonly PromotionService $promotions,
     ) {}
 
     /** Throw unless $staff may run the POS of $branch. */
@@ -124,9 +128,26 @@ final class PosOrderService
             throw new PosPriceChanged('Giá món vừa được cập nhật ('.$priced->subtotal->format().'). Vui lòng kiểm tra lại giỏ hàng.');
         }
 
-        $discount = $sale->discount ?? Money::zero($priced->subtotal->currency);
+        $stay = null;
+        if ($sale->method === PaymentMethod::ChargeToStay) {
+            $stay = Reservation::query()->lockForUpdate()->whereKey($sale->reservationId)
+                ->where('branch_id', $branch->id)->where('status', ReservationStatus::CheckedIn)->first()
+                ?? throw new PaymentException('Chỉ ghi vào hóa đơn lưu trú của khách đang lưu trú tại chi nhánh này.');
+        }
 
-        if (! $discount->isZero() && ! $priced->subtotal->greaterThan($discount)) {
+        // Promotions are re-evaluated under lock; the screen's figure only detects a change.
+        $promotionContext = $this->promotions->contextForCart(PromotionChannel::Pos, $branch->id, $priced, $stay?->user_id, $sale->customerPhone);
+        $promotion = $this->promotions->apply($promotionContext, $sale->promotionCode);
+
+        if ($sale->expectedPromotionDiscount !== null
+            && ! $promotion->discount->equals(Money::of($sale->expectedPromotionDiscount, $priced->subtotal->currency))) {
+            throw new PosPriceChanged('Ưu đãi vừa thay đổi (giảm '.$promotion->discount->format().'). Vui lòng kiểm tra lại giỏ hàng.');
+        }
+
+        $manual = $sale->discount ?? Money::zero($priced->subtotal->currency);
+        $discount = $promotion->discount->plus($manual);
+
+        if (! $manual->isZero() && ! $priced->subtotal->greaterThan($discount)) {
             throw new InvalidOrder('Giảm giá phải nhỏ hơn tổng tiền hàng.');
         }
 
@@ -134,13 +155,6 @@ final class PosOrderService
 
         if ($sale->method === PaymentMethod::Cash && ($sale->tendered === null || $priced->total->greaterThan($sale->tendered))) {
             throw new PaymentException('Khách đưa chưa đủ tiền ('.$priced->total->format().').');
-        }
-
-        $stay = null;
-        if ($sale->method === PaymentMethod::ChargeToStay) {
-            $stay = Reservation::query()->lockForUpdate()->whereKey($sale->reservationId)
-                ->where('branch_id', $branch->id)->where('status', ReservationStatus::CheckedIn)->first()
-                ?? throw new PaymentException('Chỉ ghi vào hóa đơn lưu trú của khách đang lưu trú tại chi nhánh này.');
         }
 
         $dueBy = $sale->method === PaymentMethod::VietQr
@@ -153,9 +167,11 @@ final class PosOrderService
             $dueBy,
         );
 
-        if (! $discount->isZero()) {
+        $this->promotions->record($promotion, $promotionContext, $order);
+
+        if (! $manual->isZero()) {
             $this->audit->log('pos.discount_applied', $order, [
-                'amount' => $discount->toDecimal(),
+                'amount' => $manual->toDecimal(),
                 'reason' => mb_substr((string) $sale->discountReason, 0, 255),
             ], $staff);
         }
@@ -168,6 +184,26 @@ final class PosOrderService
         };
 
         return $order->refresh();
+    }
+
+    /**
+     * What a typed code (and any automatic promotion) takes off the current
+     * cart, for the counter screen. Nothing is reserved until checkout.
+     *
+     * @param  list<CartLine>  $lines
+     */
+    public function previewPromotion(User $staff, Branch $branch, array $lines, ?string $code, ?string $customerPhone, ?int $reservationId = null): PromotionQuote
+    {
+        $this->authorize($staff, $branch);
+        $priced = $this->pricing->price($branch, $lines);
+        $userId = $reservationId !== null
+            ? Reservation::query()->whereKey($reservationId)->where('branch_id', $branch->id)->where('status', ReservationStatus::CheckedIn)->value('user_id')
+            : null;
+
+        return $this->promotions->quote(
+            $this->promotions->contextForCart(PromotionChannel::Pos, $branch->id, $priced, $userId, $customerPhone),
+            $code,
+        );
     }
 
     /** Cash is in the drawer: record it as captured right away (the sale is paid). */
@@ -248,8 +284,10 @@ final class PosOrderService
     /**
      * Cancel a counter sale. Unpaid: staff with orders.process. Already paid:
      * also needs refunds.create — the money is refunded and recorded first.
+     * Refund and stock are separate: $prepared says whether an order whose
+     * ingredients were already issued was made (waste) or not (back to stock).
      */
-    public function cancel(User $staff, Order $order, string $reason): Order
+    public function cancel(User $staff, Order $order, string $reason, ?bool $prepared = null): Order
     {
         $this->authorize($staff, $order->branch_id);
 
@@ -257,7 +295,7 @@ final class PosOrderService
             throw new InvalidOrder('Vui lòng nhập lý do hủy.');
         }
 
-        return DB::transaction(function () use ($staff, $order, $reason): Order {
+        return DB::transaction(function () use ($staff, $order, $reason, $prepared): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if (! $order->status->canTransitionTo(OrderStatus::Cancelled)) {
@@ -275,7 +313,7 @@ final class PosOrderService
                 $this->refunds->refund($staff, $payment, $payment->netCapturedMoney()->toDecimal(), 'Hủy đơn tại quầy: '.$reason);
             }
 
-            return $this->orders->transition($staff, $order, OrderStatus::Cancelled, $reason);
+            return $this->orders->transition($staff, $order, OrderStatus::Cancelled, $reason, $prepared);
         });
     }
 

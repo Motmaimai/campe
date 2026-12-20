@@ -89,6 +89,8 @@ final class PosTerminal extends Component
                 discountReason: $this->text($sale['discount_reason'] ?? null, 255),
                 tendered: $method === PaymentMethod::Cash ? Money::of(max(0, (int) ($sale['tendered'] ?? 0)), $currency) : null,
                 reservationId: isset($sale['reservation_id']) ? (int) $sale['reservation_id'] : null,
+                promotionCode: $this->text($sale['promo_code'] ?? null, 32),
+                expectedPromotionDiscount: isset($sale['promo_discount']) ? max(0, (int) $sale['promo_discount']) : null,
             ));
 
             return ['ok' => true, 'order' => $this->summary($order)];
@@ -98,6 +100,32 @@ final class PosTerminal extends Component
             return ['ok' => false, 'error' => __($e->getMessage())];
         } catch (\ValueError|\TypeError) {
             return ['ok' => false, 'error' => 'Dữ liệu đơn không hợp lệ.'];
+        }
+    }
+
+    /**
+     * Promotion preview for the current cart: automatic promotions plus the
+     * typed code. The server applies it again (under lock) at checkout.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return array<string, mixed>
+     */
+    #[Renderless]
+    public function previewPromotion(array $lines, ?string $code, ?string $phone, ?int $reservationId, PosOrderService $pos): array
+    {
+        try {
+            $quote = $pos->previewPromotion($this->staff(), $this->branch(), $this->cartLines($lines), $this->text($code, 32), $this->text($phone, 20), $reservationId);
+
+            return [
+                'ok' => $quote->codeError === null,
+                'error' => $quote->codeError !== null ? __($quote->codeError) : null,
+                'discount' => intdiv($quote->discount->minor, 100),
+                'labels' => array_map(fn ($a) => ['name' => $a->label(), 'amount' => intdiv($a->amount->minor, 100)], $quote->applied),
+            ];
+        } catch (DomainException|AuthorizationException $e) {
+            return ['ok' => false, 'error' => __($e->getMessage()), 'discount' => 0, 'labels' => []];
+        } catch (\ValueError|\TypeError) {
+            return ['ok' => false, 'error' => 'Dữ liệu đơn không hợp lệ.', 'discount' => 0, 'labels' => []];
         }
     }
 

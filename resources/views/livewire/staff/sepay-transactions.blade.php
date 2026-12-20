@@ -16,12 +16,8 @@
                 </label>
                 <label class="field-label">Từ ngày <input class="field-input mt-1" wire:model.live="from" type="date"></label>
                 <label class="field-label">Đến ngày <input class="field-input mt-1" wire:model.live="through" type="date"></label>
-                <label class="field-label">Kết quả đối soát
-                    <select class="field-input mt-1" wire:model.live="result">
-                        <option value="">Tất cả</option>
-                        @foreach ($results as $option)<option value="{{ $option->value }}">{{ $option->getLabel() }}</option>@endforeach
-                    </select>
-                </label>
+                <x-ui.select wire:model.live="result" :value="$result" label="Kết quả đối soát"
+                    :options="[['value' => '', 'label' => 'Tất cả'], ...collect($results)->map(fn ($o) => ['value' => $o->value, 'label' => $o->getLabel()])->values()->all()]" />
             </div>
             <p wire:loading class="mt-2 text-sm" role="status">Đang cập nhật giao dịch…</p>
             @if ($filterError)<p class="mt-2 text-sm text-red-700" role="alert">{{ $filterError }}</p>@endif

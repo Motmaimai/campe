@@ -1,7 +1,10 @@
 {{--
-    One category of a branch menu, laid out like a printed menu: item name, a
-    dotted leader and the price per size in aligned columns ("Vừa  Lớn").
-    `orderable` adds an add-to-order button (inside the MenuBoard Livewire component).
+    One category of a branch menu.
+    From sm up it reads like a printed menu: item name, a dotted leader and the
+    price per size in aligned columns ("Vừa  Lớn"). On phones each item is an
+    app-style row: photo, full name, description, prices by size and a large
+    add button. `orderable` adds the add-to-order button (inside the MenuBoard
+    Livewire component).
 --}}
 @props(['group', 'orderable' => false, 'limit' => null, 'moreUrl' => null])
 @php
@@ -21,7 +24,7 @@
             <span class="h-1.5 w-1.5 rotate-45 bg-ember-500" aria-hidden="true"></span>{{ $category->name }}
         </h3>
         @if ($columns->isNotEmpty())
-            <div class="flex shrink-0 text-xs font-semibold text-forest-900/55" aria-hidden="true">
+            <div class="hidden shrink-0 text-xs font-semibold text-forest-900/55 sm:flex" aria-hidden="true">
                 @foreach ($columns as $size)<span class="w-14 text-right">{{ $size }}</span>@endforeach
                 @if ($orderable)<span class="w-11"></span>@endif
             </div>
@@ -37,10 +40,11 @@
                 $product = $item->product;
                 $variants = $product->variants->keyBy('name');
                 $available = $item->is_available;
+                $sorted = $product->variants->sortBy(fn ($v) => $sizeRank[$v->name] ?? 99, SORT_NUMERIC)->values();
             @endphp
-            <li wire:key="menu-item-{{ $product->id }}" class="flex items-start gap-3 border-b border-dashed border-forest-900/10 py-3 last:border-b-0">
+            <li wire:key="menu-item-{{ $product->id }}" class="flex items-start gap-3 border-b border-dashed border-forest-900/10 py-3.5 last:border-b-0 sm:py-3">
                 @if ($orderable && $product->imageUrl())
-                    <img src="{{ $product->imageUrl() }}" alt="" loading="lazy" class="h-14 w-14 shrink-0 rounded-lg object-cover">
+                    <img src="{{ $product->imageUrl() }}" alt="" loading="lazy" @class(['size-20 shrink-0 rounded-xl object-cover sm:size-14 sm:rounded-lg', 'opacity-50 grayscale' => ! $available])>
                 @endif
                 <div class="min-w-0 flex-1">
                     <div class="flex items-baseline gap-2">
@@ -51,17 +55,36 @@
                         @unless ($available)
                             <span class="shrink-0 rounded-full bg-forest-900/5 px-1.5 py-px text-[0.62rem] font-bold text-forest-900/55">{{ __('Tạm hết') }}</span>
                         @endunless
-                        <span class="min-w-4 flex-1 -translate-y-1 border-b border-dotted border-forest-900/30" aria-hidden="true"></span>
+                        <span class="hidden min-w-4 flex-1 -translate-y-1 border-b border-dotted border-forest-900/30 sm:block" aria-hidden="true"></span>
                     </div>
                     @if ($product->description)
                         <p class="mt-0.5 line-clamp-2 text-xs leading-relaxed text-forest-900/60">{{ $product->description }}</p>
                     @endif
                     @if ($columns->isEmpty() && $product->variants->count() === 1 && ! in_array($product->variants->first()->name, ['Vừa', 'Mặc định', 'Default'], true))
-                        <p class="mt-0.5 text-[0.7rem] text-forest-900/45">{{ $product->variants->first()->name }}</p>
+                        <p class="mt-0.5 hidden text-[0.7rem] text-forest-900/45 sm:block">{{ $product->variants->first()->name }}</p>
                     @endif
+
+                    {{-- Phones: prices by size under the name, add button on the right. --}}
+                    <div class="mt-2 flex items-end justify-between gap-3 sm:hidden">
+                        <p @class(['flex flex-wrap gap-x-3 gap-y-0.5 text-sm tabular-nums', 'text-forest-950' => $available, 'text-forest-900/40' => ! $available])>
+                            @foreach ($sorted as $variant)
+                                <span>
+                                    @if ($sorted->count() > 1 || ! in_array($variant->name, ['Vừa', 'Mặc định', 'Default'], true))<span class="text-xs text-forest-900/55">{{ $variant->name }}</span>@endif
+                                    <span class="font-bold">{{ format_menu_price($variant->price) }}</span>
+                                </span>
+                            @endforeach
+                        </p>
+                        @if ($orderable && $available)
+                            <button type="button" wire:click="configure({{ $product->id }})" aria-haspopup="dialog"
+                                    class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-forest-800 text-ivory-50 shadow-sm transition active:scale-90 focus-visible:ring-4 focus-visible:ring-forest-600/25 focus-visible:outline-none"
+                                    aria-label="{{ __('Thêm :name', ['name' => $product->name]) }}">
+                                <x-heroicon-m-plus class="size-5" />
+                            </button>
+                        @endif
+                    </div>
                 </div>
 
-                <div @class(['flex shrink-0 items-baseline font-semibold tabular-nums', 'text-forest-950' => $available, 'text-forest-900/40' => ! $available])>
+                <div @class(['hidden shrink-0 items-baseline font-semibold tabular-nums sm:flex', 'text-forest-950' => $available, 'text-forest-900/40' => ! $available])>
                     @if ($columns->isNotEmpty())
                         @foreach ($columns as $size)
                             <span class="w-14 text-right">
@@ -74,7 +97,7 @@
                 </div>
 
                 @if ($orderable)
-                    <div class="w-11 shrink-0 text-right">
+                    <div class="hidden w-11 shrink-0 text-right sm:block">
                         @if ($available)
                             <button type="button" wire:click="configure({{ $product->id }})" aria-haspopup="dialog"
                                     class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-forest-800 text-ivory-50 transition hover:bg-forest-700 focus-visible:ring-4 focus-visible:ring-forest-600/25 focus-visible:outline-none"
